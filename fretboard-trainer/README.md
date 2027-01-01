@@ -1,38 +1,31 @@
 # Guitar Fretboard Trainer
 
-Phase 1 of the redesign: audit the current app and compare three visual directions. The full rebuild waits until a direction is chosen.
+Studio-direction redesign of the fretboard trainer. This is a static React + TypeScript + Vite app. It does not depend on Grok hosting.
 
-## Current app
-
-- Live: https://guitar-fretboard-trainer-uirg.pages.grok.bot/
-- Archived source: [`current/trainer.canvas.tsx`](current/trainer.canvas.tsx)
-- Audit: [`AUDIT.md`](AUDIT.md)
-
-## Concepts
-
-Open [`concepts/index.html`](concepts/index.html) locally:
+## Run locally
 
 ```bash
-cd fretboard-trainer/concepts
-python3 -m http.server 8765
+cd fretboard-trainer
+npm ci
+npm run dev
 ```
 
-Then visit `http://127.0.0.1:8765/`.
+## What is included
 
-| Concept | Folder | Desktop | Mobile |
-| --- | --- | --- | --- |
-| A · The Studio | `concepts/a-studio/` | `concepts/screenshots/a-studio-desktop.png` | `concepts/screenshots/a-studio-mobile.png` |
-| B · The Modern Musician | `concepts/b-modern/` | `concepts/screenshots/b-modern-desktop.png` | `concepts/screenshots/b-modern-mobile.png` |
-| C · The Performance Lab | `concepts/c-lab/` | `concepts/screenshots/c-lab-desktop.png` | `concepts/screenshots/c-lab-mobile.png` |
+- Explore, Train, Practice, and Progress
+- Name the note and Find the fret, with the original scoring rules
+- The six practice lessons and their teaching copy
+- Karplus-Strong note playback and a lookahead metronome
+- Dark and light Studio themes
+- Local progress, streaks, and preferences, with no account
+- Installable PWA shell
 
-Each concept is a real training screen: interactive SVG fretboard, Name the note controls, and a compact metronome. These are mockups, not the finished app.
+Phase 1 audit and concepts remain in `AUDIT.md`, `RECOMMENDATION.md`, and `concepts/`.
 
-Recommendation: [`RECOMMENDATION.md`](RECOMMENDATION.md) — Concept A, The Studio.
+## Deploy
 
-## Out of scope for this phase
+See [DEPLOYMENT.md](DEPLOYMENT.md). Recommended host: Cloudflare Pages. Do not publish without approval.
 
-- Full redesign and feature rebuild
-- Deploy, publish, or hosting changes
-- Anything under `fret-path/`
+## QA
 
-Later hosting target: static files on Cloudflare Pages or Vercel. No Grok hosting dependency.
+See [QA.md](QA.md).
