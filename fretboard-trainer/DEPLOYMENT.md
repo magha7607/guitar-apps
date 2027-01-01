@@ -13,7 +13,7 @@ npm test
 npm run build
 ```
 
-The production files are written to `fretboard-trainer/dist`.
+The production files are written to `fretboard-trainer/dist`. The upload set includes `_headers` and does not include source maps.
 
 Local check:
 
@@ -21,7 +21,7 @@ Local check:
 npm run preview
 ```
 
-The production build uses base path `/`, so it is meant to be served at the root of the site, including `https://trainer.murtazaagha.com/`. Hash routes (`#/train`, `#/practice`, `#/progress`) mean the host does not need SPA rewrite rules. The build includes a Cloudflare Pages `_headers` file. It does not include `_redirects`.
+The production build uses base path `/`, so it is meant to be served at the root of the site, including `https://trainer.murtazaagha.com/`. Hash routes (`#/train`, `#/practice`, `#/chords`, `#/tabs`, `#/progress`) mean the host does not need SPA rewrite rules. The build includes a Cloudflare Pages `_headers` file. It does not include `_redirects`.
 
 ## Cloudflare Pages
 

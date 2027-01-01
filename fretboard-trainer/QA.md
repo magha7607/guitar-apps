@@ -1,3 +1,24 @@
+# QA — Fretboard Trainer
+
+## Chords and Tabs
+
+Tested against the production build at `http://127.0.0.1:4173/`. Nothing was deployed.
+
+### Verified
+- Navigation includes Explore, Train, Practice, Chords, Tabs, and Progress on desktop and in the mobile tab bar.
+- Chords shows diagrams with fingers 1–4 and T, muted and open strings, barres, and a starting fret. Filtering by type keeps the detail panel on a chord in that filter.
+- Selecting a chord highlights its fretted and open strings on the existing fretboard. Strum uses the Karplus-Strong player.
+- The campfire pattern is notated `D · D · U U D U` with counts `1 & 2 & 3 & 4 &`. Play with metronome starts the clock, highlights a slot, and sets the meter to match the pattern.
+- Campfire songs show chords over public-domain lyrics and a six-line intro tab. Pearl Jam and Guns N' Roses lists show study notes and Songsterr / Ultimate Guitar search links, with no lyric sheet or tab block.
+- Chrome layouts checked: 1440×900, 390×844, 844×390, and light theme. Those views had no horizontal overflow.
+- `npm test` passed, 20 tests. `npm run build` wrote `_headers` and no source maps. The service worker cache is `fretboard-studio-v6`.
+- Explore, Train, Practice, and Progress still open.
+
+### Not verified
+- Audible strum timing and metronome click by ear.
+- Songsterr and Ultimate Guitar pages themselves. Only the search URLs were checked.
+- Safari, Firefox, real phones, and screen readers.
+
 # QA — Fretboard Trainer Phase 2
 
 Tested against the production build served locally at `http://127.0.0.1:4173/`. Nothing was deployed, published, or changed on any host.
