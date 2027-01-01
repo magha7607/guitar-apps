@@ -1,13 +1,14 @@
-const CACHE = "fretboard-studio-v3";
+const CACHE = "fretboard-studio-v4";
 const PRECACHE = [
-  "./",
-  "./index.html",
-  "./manifest.webmanifest",
-  "./favicon.svg",
-  "./apple-touch-icon.png",
-  "./icon-192.png",
-  "./icon-512.png",
-  "./fonts/fonts.css",
+  "/",
+  "/index.html",
+  "/manifest.webmanifest",
+  "/favicon.svg",
+  "/apple-touch-icon.png",
+  "/icon-192.png",
+  "/icon-512.png",
+  "/og-image.png",
+  "/fonts/fonts.css",
 ];
 
 self.addEventListener("install", (event) => {
@@ -23,6 +24,8 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET") return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
   event.respondWith(
     caches.match(req).then((hit) => {
       const fetched = fetch(req)

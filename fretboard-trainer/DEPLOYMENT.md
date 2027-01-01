@@ -21,7 +21,7 @@ Local check:
 npm run preview
 ```
 
-Hash routes (`#/train`, `#/practice`, `#/progress`) mean the host does not need SPA rewrite rules.
+The production build uses base path `/`, so it is meant to be served at the root of the site, including `https://trainer.murtazaagha.com/`. Hash routes (`#/train`, `#/practice`, `#/progress`) mean the host does not need SPA rewrite rules. The build includes a Cloudflare Pages `_headers` file. It does not include `_redirects`.
 
 ## Cloudflare Pages
 
@@ -53,7 +53,7 @@ The finished app is a static bundle of HTML, CSS, JavaScript, fonts, and icons. 
 
 ## After deploy
 
-- Confirm `https://your-domain/` loads Explore.
-- Confirm the manifest and service worker load from the same origin.
+- Confirm `https://trainer.murtazaagha.com/` loads Explore.
+- Confirm `/manifest.webmanifest`, `/sw.js`, the icons, and `https://trainer.murtazaagha.com/og-image.png` load from that origin.
 - Install the PWA from the browser menu if you want offline practice after the first visit.
 - Progress remains on that device and browser. Clearing site data clears it.
