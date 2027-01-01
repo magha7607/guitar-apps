@@ -1,0 +1,299 @@
+I want you to act as a world-class product designer, UX architect, frontend engineer, and musician.
+
+Your assignment is to completely redesign my existing Guitar Fretboard Trainer into a beautiful, modern, premium-quality web application that feels like something people would happily pay for.
+
+Current website:
+https://guitar-fretboard-trainer-uirg.pages.grok.bot/
+
+I plan to host the finished application on Cloudflare or Vercel.
+
+First, thoroughly inspect the existing application, source code, functionality, and user experience. Preserve all existing functionality, musical accuracy, exercises, audio capabilities, and training logic. Work in a separate branch or copy so the existing application remains recoverable.
+
+I want a substantial redesign. You have creative freedom to rethink the entire experience.
+
+## 1. DESIGN VISION
+
+The application should feel like a combination of:
+
+- Apple Music's visual polish and simplicity
+- Fender's premium instrument craftsmanship
+- Duolingo's engaging learning experience
+- Linear's attention to typography and interaction design
+- The tactile experience of a beautiful electric guitar
+
+The design should feel sophisticated, immersive, musical, and intentional.
+
+Avoid generic AI-generated website aesthetics, excessive gradients, endless rounded cards, oversized marketing headlines, unnecessary decorative elements, and cluttered dashboards.
+
+The guitar itself should be the visual centerpiece.
+
+## 2. VISUAL IDENTITY
+
+Develop a distinctive visual identity, including an original logo, favicon, and app icon.
+
+Explore a premium dark theme using:
+
+- Midnight charcoal background — #0D1014
+- Elevated graphite surfaces — #181D24
+- Warm ivory typography — #F5F2EB
+- Champagne gold accents — #D8AB63
+- Vibrant teal highlights — #38D9B4
+- Subtle rosewood and brushed-metal details
+
+Use restrained color, generous spacing, beautiful typography, subtle depth, and carefully crafted interactions.
+
+Consider DM Sans or Manrope for the main interface and a complementary monospaced font for fret numbers, BPM, and statistics.
+
+Include a beautifully designed light theme and respect system preferences.
+
+## 3. REBUILD THE FRETBOARD
+
+This is the most important visual element in the application. Make it exceptional.
+
+Create an original, interactive, high-fidelity guitar fretboard featuring:
+
+- Realistic, subtle rosewood or ebony grain
+- Individually rendered metallic strings with accurate variations in thickness
+- Wound bass strings
+- Polished nickel frets
+- An ivory-colored nut
+- Beautiful mother-of-pearl fret markers
+- Accurate single and double-dot inlays
+- Realistic lighting and subtle dimensional shadows
+- Crisp, legible note indicators
+- Smooth, responsive interaction feedback
+
+When someone plays a note, the selected position should illuminate tastefully, the string should subtly vibrate, and the corresponding note should sound immediately.
+
+Allow users to highlight every occurrence of a selected note across the neck.
+
+Maintain accurate musical relationships and ensure visual effects never compromise usability.
+
+Use scalable SVG, Canvas, or another appropriate high-performance rendering technique. Avoid using a flattened image as the interactive fretboard.
+
+## 4. RETHINK THE DESKTOP EXPERIENCE
+
+The current website uses a narrow vertical column and leaves significant desktop space unused.
+
+Redesign the desktop experience around a beautiful, horizontal guitar neck spanning most of the available width.
+
+Create a focused application layout with:
+
+- A minimal branded navigation bar
+- A prominent interactive fretboard
+- A compact training-mode selector
+- Contextual controls relevant to the current activity
+- An elegant statistics and progress area
+- Easily accessible sound and metronome controls
+
+The user should be able to see the question, interact with the fretboard, submit an answer, and receive feedback without scrolling.
+
+Support switching between horizontal and vertical fretboard orientations.
+
+## 5. DESIGN A PURPOSE-BUILT MOBILE EXPERIENCE
+
+Mobile deserves its own carefully considered design.
+
+The existing mobile experience requires too much scrolling before users can practice. In quiz mode, configuration controls occupy almost the entire first screen, and answer buttons appear beneath the full fretboard.
+
+Solve this.
+
+- Use a vertical fretboard in portrait mode.
+- Offer an immersive horizontal fretboard in landscape.
+- Place primary navigation within comfortable thumb reach.
+- Move secondary configuration into an expandable bottom sheet.
+- Keep the current question visible.
+- Keep answer controls accessible while viewing the relevant fret.
+- Use touch targets of at least 44px wherever practical.
+- Allow focused fret ranges without losing access to the full neck.
+- Avoid accidental scrolling during practice.
+- Respect device safe areas.
+
+Design specifically for someone holding a guitar who may have only one hand available to operate their phone.
+
+## 6. REORGANIZE THE APPLICATION
+
+Create four primary destinations:
+
+EXPLORE
+- Interactive fretboard
+- All notes, natural notes, and hidden notes
+- Sharps and flats
+- Note highlighting
+- String selection
+- Fret range selection
+- Note playback
+
+TRAIN
+- Name the Note
+- Find the Fret
+- Difficulty presets
+- Custom string and fret ranges
+- Score, accuracy, streak, and personal best
+- Immediate visual and audible feedback
+- Optional timed challenges
+- End-of-session results
+
+PRACTICE
+- Find every occurrence of a note
+- Octave shapes
+- Chromatic warm-ups
+- E minor pentatonic exercises
+- Alternate picking
+- Guided 20-minute daily routine
+
+PROGRESS
+- Practice history
+- Accuracy trends
+- Personal records
+- Time spent practicing
+- Fretboard mastery heatmap
+- Recommended areas for improvement
+
+Preserve the existing exercises and their educational content. Present them as interactive learning experiences with clear steps, illustrations, and progress indicators.
+
+## 7. MAKE PRACTICING ENJOYABLE
+
+Create a learning experience that encourages people to return every day.
+
+Introduce tasteful features such as:
+
+- Daily practice goals
+- Streaks
+- Personal records
+- Mastery percentages
+- Short, achievable challenges
+- Intelligent repetition of frequently missed notes
+- A personalized "Continue practicing" action
+
+When a user answers correctly, provide a satisfying but restrained animation.
+
+When a user answers incorrectly, clearly show the correct answer and explain it in a helpful way.
+
+Avoid childish gamification, excessive confetti, distracting effects, or punitive feedback.
+
+Store progress and preferences locally by default. Do not require an account to start practicing.
+
+## 8. REDESIGN THE METRONOME
+
+The metronome should be a first-class feature accessible throughout the application.
+
+Include:
+
+- Large, beautifully rendered BPM display
+- Tap tempo
+- Precise tempo controls
+- Play and pause
+- Animated beat indicators
+- Adjustable time signatures
+- Adjustable volume
+- Optional accented beats
+- A compact persistent player during exercises
+- An expanded dedicated metronome view
+
+Use accurate Web Audio scheduling. Ensure the visual indicators remain synchronized with the audio.
+
+## 9. AUDIO AND MICROINTERACTIONS
+
+Improve the quality of the existing note playback where possible.
+
+Aim for convincing, clean guitar tones using original synthesis or properly licensed samples.
+
+Include:
+
+- Low-latency note playback
+- Subtle string vibration
+- Smooth transitions between modes
+- Responsive button states
+- Elegant loading states
+- Restrained animation timings
+- Optional haptic feedback on supported devices
+- Reduced-motion accessibility support
+
+Every interaction should feel deliberate and satisfying.
+
+## 10. TECHNICAL ARCHITECTURE AND HOSTING
+
+Prepare the application for deployment on either Cloudflare or Vercel.
+
+Inspect the existing technology stack before choosing whether to retain it or migrate.
+
+If rebuilding is justified, consider React, TypeScript, Vite, and Tailwind CSS or an equally appropriate lightweight stack.
+
+Prioritize:
+
+- Minimal hosting costs
+- Fast initial loading
+- Static deployment where practical
+- No unnecessary backend infrastructure
+- No dependency on Grok's hosting environment
+- Reusable components
+- Centralized design tokens
+- Local progress persistence
+- Responsive layouts
+- Accessible keyboard navigation
+- Screen reader support
+- WCAG 2.2 AA accessibility
+- Excellent performance on mobile devices
+
+Make the application installable as a Progressive Web App, with offline practice capabilities where practical.
+
+Include a polished favicon, Apple touch icon, web app manifest, social sharing preview image, page metadata, and proper browser theme colors.
+
+Provide deployment instructions for both Cloudflare and Vercel, along with your recommendation based on the actual architecture.
+
+Do not publish or change my production hosting without approval.
+
+## 11. DESIGN AND IMPLEMENTATION PROCESS
+
+Before rebuilding, create three genuinely distinct high-fidelity visual concepts using the actual application content.
+
+Concept A — The Studio
+Dark, sophisticated, premium recording-studio aesthetic with warm wood, champagne accents, and realistic instrument details.
+
+Concept B — The Modern Musician
+Minimal, elegant, Apple-inspired interface with beautiful typography, clean surfaces, and an understated fretboard.
+
+Concept C — The Performance Lab
+Immersive, contemporary music-training experience with graphite surfaces, luminous accents, and sophisticated progress visualization.
+
+Show each concept in both desktop and mobile layouts.
+
+Show the actual application screens, including the interactive fretboard and training controls. Do not spend time designing a generic marketing landing page.
+
+Recommend the strongest direction and explain why. Let me select a direction before committing to the full redesign.
+
+## 12. QUALITY ASSURANCE
+
+After implementation, test every existing feature and every new feature.
+
+Verify:
+
+- All 96 string and fret positions from frets 0 through 15
+- Correct note identification and enharmonic spelling
+- Quiz scoring and answer validation
+- String and fret filtering
+- Note playback
+- Metronome accuracy
+- Progress persistence
+- Portrait and landscape layouts
+- Touch, mouse, and keyboard interactions
+- iPhone, Android, iPad, laptop, and large desktop layouts
+- Chrome, Safari, Firefox, and Edge compatibility
+- Production build and deployment readiness
+
+Capture actual screenshots of the finished application at multiple screen sizes. Review them critically, fix visual defects, and repeat until the experience is polished.
+
+Clearly distinguish completed tests from anything you could not verify.
+
+## FINAL QUALITY STANDARD
+
+Imagine this application is competing for an Apple Design Award in the music education category.
+
+A professional guitarist should appreciate its craftsmanship. A beginner should understand how to start within five seconds.
+
+The experience should be beautiful enough that someone would send a screenshot to another guitarist simply because of how good it looks.
+
+Make the instrument the hero. Make learning effortless. Make practicing addictive in a healthy way.
+
+Start by auditing the existing application and producing the three visual concepts.

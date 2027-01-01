@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Concept A · The Studio · Fretboard Trainer</title>
+  <link rel="stylesheet" href="../fonts/fonts.css" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body data-theme="studio" data-start-mode="quiz" data-spelling="sharps">
+  <div class="app">
+    <aside class="rail" aria-label="Primary">
+      <div class="mark" aria-hidden="true">
+        <svg viewBox="0 0 40 40" width="36" height="36">
+          <rect x="4" y="8" width="32" height="24" rx="3" fill="#2a1c14" stroke="#d8ab63" stroke-width="1.2"/>
+          <line x1="10" y1="12" x2="10" y2="28" stroke="#e2c79a" stroke-width="1.6"/>
+          <line x1="16" y1="12" x2="16" y2="28" stroke="#e2c79a" stroke-width="1.3"/>
+          <line x1="22" y1="12" x2="22" y2="28" stroke="#eceeef" stroke-width="1"/>
+          <line x1="28" y1="12" x2="28" y2="28" stroke="#eceeef" stroke-width="0.8"/>
+          <circle cx="20" cy="20" r="2.4" fill="#f3ead6"/>
+        </svg>
+      </div>
+      <nav>
+        <button type="button">Explore</button>
+        <button type="button" class="is-on">Train</button>
+        <button type="button">Practice</button>
+        <button type="button">Progress</button>
+      </nav>
+    </aside>
+
+    <div class="stage">
+      <header class="top">
+        <div class="brand">
+          <span class="word">Fretboard</span>
+          <span class="sub">Studio</span>
+        </div>
+        <div class="modes" role="tablist" aria-label="Training mode">
+          <button type="button" data-mode="explore">Explore</button>
+          <button type="button" data-mode="quiz" aria-pressed="true">Name the note</button>
+          <button type="button" data-mode="reverse">Find the fret</button>
+        </div>
+        <div class="metro">
+          <span class="bpm">70</span>
+          <span class="unit">BPM</span>
+          <span class="beats" aria-hidden="true"><i class="on"></i><i></i><i></i><i></i></span>
+          <button type="button" id="metro-toggle" aria-pressed="false">Play</button>
+        </div>
+      </header>
+
+      <section class="prompt-row">
+        <div>
+          <p class="kicker" id="hint">Name the note · all strings · frets 0 to 15</p>
+          <h1 id="prompt">Which note is on the D string, fret 5?</h1>
+        </div>
+        <p class="stats" id="readout">Score 11/13 · Streak 4 · Best 9</p>
+      </section>
+
+      <div class="neck-wrap desktop-only">
+        <div id="fretboard-desktop" class="neck"></div>
+      </div>
+      <div class="neck-wrap mobile-only">
+        <div id="fretboard-mobile" class="neck"></div>
+      </div>
+
+      <div id="explore-controls" class="chips" hidden>
+        <button type="button" data-show="all" aria-pressed="true">All notes</button>
+        <button type="button" data-show="natural">Natural notes</button>
+        <button type="button" data-show="none">Hide notes</button>
+        <button type="button" id="flats" aria-pressed="false">Sharps and flats</button>
+      </div>
+
+      <div id="train-controls" class="chips">
+        <button type="button" class="is-on">All strings</button>
+        <button type="button">Low E and A</button>
+        <button type="button">0 to 15</button>
+        <button type="button">0 to 5</button>
+        <button type="button" id="sheet-toggle" class="mobile-only">More</button>
+      </div>
+
+      <div id="answers" class="answers">
+        <button type="button" data-pc="0">C</button>
+        <button type="button" data-pc="1">C#</button>
+        <button type="button" data-pc="2">D</button>
+        <button type="button" data-pc="3">D#</button>
+        <button type="button" data-pc="4">E</button>
+        <button type="button" data-pc="5">F</button>
+        <button type="button" data-pc="6">F#</button>
+        <button type="button" data-pc="7">G</button>
+        <button type="button" data-pc="8">G#</button>
+        <button type="button" data-pc="9">A</button>
+        <button type="button" data-pc="10">A#</button>
+        <button type="button" data-pc="11">B</button>
+      </div>
+
+      <footer class="foot">
+        <p id="feedback">Choose the note. The marked fret stays in view.</p>
+        <button type="button" id="next">Next</button>
+      </footer>
+    </div>
+  </div>
+
+  <nav class="tabbar mobile-only" aria-label="Primary">
+    <button type="button">Explore</button>
+    <button type="button" class="is-on">Train</button>
+    <button type="button">Practice</button>
+    <button type="button">Progress</button>
+  </nav>
+
+  <script src="../shared/music.js"></script>
+  <script src="../shared/fretboard.js"></script>
+  <script src="../shared/mock.js"></script>
+</body>
+</html>

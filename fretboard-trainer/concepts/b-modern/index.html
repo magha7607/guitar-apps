@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Concept B · The Modern Musician · Fretboard Trainer</title>
+  <link rel="stylesheet" href="../fonts/fonts.css" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body data-theme="modern" data-start-mode="quiz" data-spelling="sharps">
+  <div class="shell">
+    <header class="nav">
+      <div class="logo">
+        <svg viewBox="0 0 28 28" width="22" height="22" aria-hidden="true">
+          <circle cx="14" cy="14" r="12" fill="none" stroke="#1d1d1f" stroke-width="1.4"/>
+          <circle cx="14" cy="14" r="3.2" fill="#1d1d1f"/>
+        </svg>
+        <span>Fretboard</span>
+      </div>
+      <nav class="dest">
+        <a href="#explore">Explore</a>
+        <a href="#train" class="is-on">Train</a>
+        <a href="#practice">Practice</a>
+        <a href="#progress">Progress</a>
+      </nav>
+      <div class="nav-right">
+        <button type="button" class="ghost">Sound on</button>
+        <div class="metro">
+          <span>70</span>
+          <button type="button" id="metro-toggle" aria-pressed="false">Play</button>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <div class="modes" role="tablist">
+        <button type="button" data-mode="explore">Explore</button>
+        <button type="button" data-mode="quiz" aria-pressed="true">Name the note</button>
+        <button type="button" data-mode="reverse">Find the fret</button>
+      </div>
+
+      <p class="kicker" id="hint">Name the note · all strings · frets 0 to 15</p>
+      <h1 id="prompt">Which note is on the D string, fret 5?</h1>
+      <p class="stats" id="readout">Score 11/13 · Streak 4 · Best 9</p>
+
+      <div class="neck-wrap desktop-only"><div id="fretboard-desktop"></div></div>
+      <div class="neck-wrap mobile-only"><div id="fretboard-mobile"></div></div>
+
+      <div id="explore-controls" class="chips" hidden>
+        <button type="button" data-show="all" aria-pressed="true">All notes</button>
+        <button type="button" data-show="natural">Natural notes</button>
+        <button type="button" data-show="none">Hide notes</button>
+        <button type="button" id="flats" aria-pressed="false">Sharps and flats</button>
+      </div>
+      <div id="train-controls" class="chips">
+        <button type="button" class="is-on">All strings</button>
+        <button type="button">Low E and A</button>
+        <button type="button">Frets 0 to 15</button>
+        <button type="button" id="sheet-toggle" class="mobile-only">Filters</button>
+      </div>
+
+      <div id="answers" class="answers">
+        <button type="button" data-pc="0">C</button>
+        <button type="button" data-pc="1">C♯</button>
+        <button type="button" data-pc="2">D</button>
+        <button type="button" data-pc="3">D♯</button>
+        <button type="button" data-pc="4">E</button>
+        <button type="button" data-pc="5">F</button>
+        <button type="button" data-pc="6">F♯</button>
+        <button type="button" data-pc="7">G</button>
+        <button type="button" data-pc="8">G♯</button>
+        <button type="button" data-pc="9">A</button>
+        <button type="button" data-pc="10">A♯</button>
+        <button type="button" data-pc="11">B</button>
+      </div>
+
+      <div class="foot">
+        <p id="feedback">Choose the note. The marked fret stays in view.</p>
+        <button type="button" id="next">Next</button>
+      </div>
+    </main>
+  </div>
+
+  <nav class="tabbar mobile-only">
+    <button type="button">Explore</button>
+    <button type="button" class="is-on">Train</button>
+    <button type="button">Practice</button>
+    <button type="button">Progress</button>
+  </nav>
+
+  <script src="../shared/music.js"></script>
+  <script src="../shared/fretboard.js"></script>
+  <script src="../shared/mock.js"></script>
+</body>
+</html>
