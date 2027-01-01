@@ -193,6 +193,35 @@ h1 { margin: 2px 0 0; font-size: 26px; letter-spacing: -0.03em; line-height: 1.1
 .finger-row div { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px; text-align: center; }
 .finger-row b { display: block; color: var(--gold); font-family: "IBM Plex Mono", monospace; }
 
+.library { display: flex; flex-direction: column; gap: 12px; }
+.chord-layout, .song-layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 14px; align-items: start; }
+.chord-list { display: flex; flex-direction: column; gap: 6px; }
+.chord-list .chip { text-align: left; }
+.chord-detail h2, .library h2 { margin: 0 0 6px; font-family: "Instrument Serif", serif; font-weight: 400; font-size: 32px; }
+.chord-detail p, .library p { margin: 0 0 8px; color: var(--mute); line-height: 1.45; }
+.chord-detail b, .band-card b { color: var(--ivory); }
+.chord-hero { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 16px; align-items: start; }
+.chord-diagram { width: 168px; height: auto; color: var(--ivory); }
+.chord-diagram .chord-start, .chord-diagram .chord-string, .chord-diagram .chord-mark { fill: var(--mute); font-family: "IBM Plex Mono", monospace; font-size: 11px; }
+.chord-diagram .chord-dot { fill: var(--gold); }
+.chord-diagram .chord-barre { fill: color-mix(in srgb, var(--gold) 78%, transparent); }
+.chord-diagram .chord-finger { fill: #1a140c; font-size: 11px; font-weight: 700; }
+.chord-neck { min-height: 220px; height: 240px; }
+.chord-neck .fretboard { min-height: 0; }
+.strum-grid { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; margin: 12px 0; }
+.strum-cell { background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 4px; text-align: center; }
+.strum-cell b { display: block; font-family: "IBM Plex Mono", monospace; font-size: 20px; }
+.strum-cell span { color: var(--mute); font-family: "IBM Plex Mono", monospace; font-size: 12px; }
+.strum-cell.on { border-color: var(--gold); background: color-mix(in srgb, var(--gold) 18%, var(--surface)); }
+.lyric-sheet p { display: flex; flex-direction: column; gap: 2px; margin-bottom: 10px; }
+.chord-line { color: var(--gold); font-family: "IBM Plex Mono", monospace; font-size: 13px; }
+.tab-block { margin: 0; padding: 12px; overflow: auto; background: var(--surface-2); border-radius: 10px; font-family: "IBM Plex Mono", monospace; font-size: 13px; line-height: 1.35; }
+.band-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.band-card { background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+.band-card h3 { margin: 0 0 4px; font-size: 16px; }
+.band-links { display: flex; gap: 12px; }
+.band-links a { color: var(--teal); }
+
 .sr-only {
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); border: 0;
 }
@@ -216,7 +245,9 @@ h1 { margin: 2px 0 0; font-size: 26px; letter-spacing: -0.03em; line-height: 1.1
 }
 
 @media (max-width: 900px) {
-  .practice-grid, .progress-grid, .metro-full { grid-template-columns: 1fr; }
+  .practice-grid, .progress-grid, .metro-full, .chord-layout, .song-layout, .chord-hero, .band-list { grid-template-columns: 1fr; }
+  .chord-list { flex-direction: row; flex-wrap: nowrap; overflow-x: auto; }
+  .chord-list .chip { white-space: nowrap; }
   .metrics { grid-template-columns: repeat(2, 1fr); }
   .practice-nav { flex-direction: row; flex-wrap: nowrap; overflow-x: auto; }
   .practice-nav button { white-space: nowrap; }
@@ -254,13 +285,13 @@ h1 { margin: 2px 0 0; font-size: 26px; letter-spacing: -0.03em; line-height: 1.1
   .fretboard { min-height: 0; }
   .fretboard-vertical { max-width: none; }
   .tabbar {
-    display: grid; grid-template-columns: repeat(4, 1fr);
+    display: grid; grid-template-columns: repeat(6, 1fr);
     padding: 4px 8px calc(6px + env(safe-area-inset-bottom));
     border-top: 1px solid var(--line);
     background: color-mix(in srgb, var(--bg) 94%, transparent);
   }
   .tabbar button {
-    min-height: 48px; border: 0; background: transparent; color: var(--mute); font-weight: 700; font-size: 12px;
+    min-height: 48px; border: 0; background: transparent; color: var(--mute); font-weight: 700; font-size: 11px; padding: 0 2px;
   }
   .tabbar button[aria-current="page"] { color: var(--gold); }
   .sheet.open {
@@ -278,7 +309,19 @@ h1 { margin: 2px 0 0; font-size: 26px; letter-spacing: -0.03em; line-height: 1.1
   .brand strong { font-size: 18px; }
   .brand span, .stats, .desktop-controls, .tabbar, .metro-open, .kicker { display: none; }
   .dest { display: flex; }
+  .dest button { padding: 0 8px; }
   .dest button, .icon-btn, .metro-chip .quiet { min-height: 36px; }
+  .library { gap: 6px; }
+  .library .panel { padding: 8px 10px; }
+  .strum-grid { gap: 4px; margin: 6px 0; }
+  .strum-cell { padding: 6px 2px; }
+  .strum-cell b { font-size: 16px; }
+  .chord-neck { height: 180px; min-height: 180px; }
+  .chord-layout, .song-layout { grid-template-columns: 150px minmax(0, 1fr); }
+  .chord-hero { grid-template-columns: 132px minmax(0, 1fr); }
+  .chord-list { flex-direction: column; max-height: 250px; overflow: auto; }
+  .chord-diagram { width: 124px; }
+  .library h1 { font-size: 16px; }
   .stage { padding: 4px 8px; gap: 4px; overflow: hidden; }
   .stage.scroll { overflow: auto; }
   h1 { font-size: 15px; margin: 0; }

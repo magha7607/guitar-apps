@@ -5,7 +5,7 @@ export default defineConfig({
   plugins: [react()],
   base: "/",
   build: {
-    sourcemap: true,
+    sourcemap: false,
     assetsInlineLimit: 0,
   },
   test: {

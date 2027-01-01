@@ -19,6 +19,8 @@ import {
   type Question,
 } from "./music/theory";
 import { LESSONS, ROUTINE, type LessonId } from "./practice/content";
+import { ChordsView } from "./views/ChordsView";
+import { TabsView } from "./views/TabsView";
 import {
   cellIndex,
   currentStreakDays,
@@ -31,12 +33,13 @@ import {
   type ThemePref,
 } from "./storage/progress";
 
-type Dest = "explore" | "train" | "practice" | "progress" | "metronome";
+type Dest = "explore" | "train" | "practice" | "chords" | "tabs" | "progress" | "metronome";
 type TrainMode = "quiz" | "reverse";
+const NAV: Dest[] = ["explore", "train", "practice", "chords", "tabs", "progress"];
 
 function destFromHash(): Dest {
   const raw = location.hash.replace(/^#\/?/, "");
-  if (raw === "train" || raw === "practice" || raw === "progress" || raw === "metronome") return raw;
+  if (raw === "train" || raw === "practice" || raw === "chords" || raw === "tabs" || raw === "progress" || raw === "metronome") return raw;
   return "explore";
 }
 
@@ -160,7 +163,7 @@ export default function App() {
           </div>
         </div>
         <nav className="dest" aria-label="Primary">
-          {(["explore", "train", "practice", "progress"] as Dest[]).map((d) => (
+          {NAV.map((d) => (
             <button key={d} type="button" aria-current={dest === d ? "page" : undefined} onClick={() => go(d)}>
               {d[0].toUpperCase() + d.slice(1)}
             </button>
@@ -184,10 +187,12 @@ export default function App() {
         </div>
       </header>
 
-      <main className={`stage ${dest === "practice" || dest === "progress" || metroOpen ? "scroll" : ""}`}>
+      <main className={`stage ${dest === "practice" || dest === "progress" || dest === "chords" || dest === "tabs" || metroOpen ? "scroll" : ""}`}>
         {!metroOpen && dest === "explore" ? <ExploreView store={store} setStore={setStore} orientation={orientation} play={play} sheet={sheet} setSheet={setSheet} /> : null}
         {!metroOpen && dest === "train" ? <TrainView store={store} setStore={setStore} orientation={orientation} play={play} sheet={sheet} setSheet={setSheet} mobile={mobile} /> : null}
         {!metroOpen && dest === "practice" ? <PracticeView store={store} orientation={orientation} play={play} /> : null}
+        {!metroOpen && dest === "chords" ? <ChordsView store={store} orientation={orientation} /> : null}
+        {!metroOpen && dest === "tabs" ? <TabsView store={store} setStore={setStore} beat={beat} running={running} onToggleMetro={toggleMetro} /> : null}
         {!metroOpen && dest === "progress" ? <ProgressView store={store} onContinue={() => go(store.lastPractice?.dest === "practice" ? "practice" : "train")} onGoal={(mins) => setStore((s) => ({ ...s, prefs: { ...s.prefs, dailyGoalMin: mins } }))} /> : null}
         {metroOpen ? (
           <MetronomeView
@@ -202,7 +207,7 @@ export default function App() {
       </main>
 
       <nav className="tabbar" aria-label="Primary">
-        {(["explore", "train", "practice", "progress"] as Dest[]).map((d) => (
+        {NAV.map((d) => (
           <button key={d} type="button" aria-current={dest === d ? "page" : undefined} onClick={() => go(d)}>
             {d[0].toUpperCase() + d.slice(1)}
           </button>
