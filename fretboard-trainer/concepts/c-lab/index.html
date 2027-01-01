@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Concept C · The Performance Lab · Fretboard Trainer</title>
+  <link rel="stylesheet" href="../fonts/fonts.css" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body data-theme="lab" data-start-mode="quiz" data-spelling="sharps">
+  <div class="app">
+    <header class="hud">
+      <div class="logo">
+        <svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true">
+          <rect x="3" y="3" width="26" height="26" rx="7" fill="#12171d" stroke="#38d9b4" stroke-width="1.4"/>
+          <path d="M8 20 L13 12 L18 17 L24 9" fill="none" stroke="#38d9b4" stroke-width="1.8"/>
+        </svg>
+        <div>
+          <strong>Fretboard Lab</strong>
+          <span>Session 14</span>
+        </div>
+      </div>
+      <div class="hud-metrics">
+        <div><b>84%</b><span>Accuracy</span></div>
+        <div><b>4</b><span>Streak</span></div>
+        <div><b>9</b><span>Best</span></div>
+        <div><b>12:40</b><span>Today</span></div>
+      </div>
+      <div class="metro">
+        <div class="ring" aria-hidden="true"></div>
+        <div>
+          <b>70</b>
+          <span>BPM · 4/4</span>
+        </div>
+        <button type="button" id="metro-toggle" aria-pressed="false">Play</button>
+      </div>
+    </header>
+
+    <div class="body">
+      <aside class="side">
+        <p class="label">Train</p>
+        <button type="button" data-mode="explore">Explore</button>
+        <button type="button" data-mode="quiz" aria-pressed="true">Name the note</button>
+        <button type="button" data-mode="reverse">Find the fret</button>
+        <p class="label">Range</p>
+        <button type="button" class="chip is-on">All strings</button>
+        <button type="button" class="chip">Low E and A</button>
+        <button type="button" class="chip">Frets 0–15</button>
+        <button type="button" class="chip">Frets 0–5</button>
+        <div id="explore-controls" hidden>
+          <p class="label">Notes</p>
+          <button type="button" class="chip" data-show="all" aria-pressed="true">All notes</button>
+          <button type="button" class="chip" data-show="natural">Natural notes</button>
+          <button type="button" class="chip" data-show="none">Hide notes</button>
+          <button type="button" class="chip" id="flats" aria-pressed="false">Sharps and flats</button>
+        </div>
+      </aside>
+
+      <main>
+        <p class="kicker" id="hint">Name the note · all strings · frets 0 to 15</p>
+        <h1 id="prompt">Which note is on the D string, fret 5?</h1>
+        <p class="stats" id="readout">Score 11/13 · Streak 4 · Best 9</p>
+        <div class="neck-wrap desktop-only"><div id="fretboard-desktop"></div></div>
+        <div class="neck-wrap mobile-only"><div id="fretboard-mobile"></div></div>
+        <div id="train-controls" hidden></div>
+        <div id="answers" class="answers">
+          <button type="button" data-pc="0">C</button>
+          <button type="button" data-pc="1">C#</button>
+          <button type="button" data-pc="2">D</button>
+          <button type="button" data-pc="3">D#</button>
+          <button type="button" data-pc="4">E</button>
+          <button type="button" data-pc="5">F</button>
+          <button type="button" data-pc="6">F#</button>
+          <button type="button" data-pc="7">G</button>
+          <button type="button" data-pc="8">G#</button>
+          <button type="button" data-pc="9">A</button>
+          <button type="button" data-pc="10">A#</button>
+          <button type="button" data-pc="11">B</button>
+        </div>
+        <div class="foot">
+          <p id="feedback">Choose the note. The marked fret stays in view.</p>
+          <button type="button" id="next">Next</button>
+        </div>
+      </main>
+
+      <aside class="progress">
+        <p class="label">Mastery</p>
+        <div class="heat" id="heat" aria-label="Fretboard mastery heatmap"></div>
+        <p class="label">Today</p>
+        <div class="goal">
+          <div class="bar"><i style="width:62%"></i></div>
+          <span>12 of 20 minutes</span>
+        </div>
+        <p class="label">Focus</p>
+        <p class="focus">G and B strings, frets 6–9, are the weakest this week.</p>
+        <button type="button" class="continue">Continue practicing</button>
+      </aside>
+    </div>
+  </div>
+
+  <nav class="tabbar mobile-only">
+    <button type="button">Explore</button>
+    <button type="button" class="is-on">Train</button>
+    <button type="button">Practice</button>
+    <button type="button">Progress</button>
+  </nav>
+
+  <script src="../shared/music.js"></script>
+  <script src="../shared/fretboard.js"></script>
+  <script src="../shared/mock.js"></script>
+  <script>
+    const heat = document.getElementById("heat");
+    const vals = [0.9,0.8,0.7,0.6,0.5,0.85,0.75,0.4,0.55,0.7,0.35,0.45,0.8,0.65,0.5,0.3];
+    for (let s = 0; s < 6; s++) {
+      for (let f = 0; f < 16; f++) {
+        const i = document.createElement("i");
+        const v = Math.max(0.12, vals[(s * 3 + f) % vals.length] - s * 0.04);
+        i.style.opacity = String(v);
+        heat.appendChild(i);
+      }
+    }
+  </script>
+</body>
+</html>
