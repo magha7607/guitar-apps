@@ -64,6 +64,7 @@ export default function App() {
   const [beat, setBeat] = useState(0);
   const [running, setRunning] = useState(false);
   const mobile = useMedia("(max-width: 760px)");
+  const portraitTablet = useMedia("(max-width: 1024px) and (orientation: portrait)");
   const landscape = useMedia("(max-height: 500px) and (orientation: landscape)");
   const systemDark = useMedia("(prefers-color-scheme: dark)");
   const sessionStart = useRef(Date.now());
@@ -129,7 +130,7 @@ export default function App() {
     if (store.prefs.orientation === "horizontal") return "horizontal";
     if (store.prefs.orientation === "vertical") return "vertical";
     if (landscape) return "horizontal";
-    if (mobile) return "vertical";
+    if (mobile || portraitTablet) return "vertical";
     return "horizontal";
   })();
 
@@ -343,6 +344,19 @@ function TrainView(props: {
   }, [store.prefs.strings, store.prefs.range, mode]);
 
   useEffect(() => {
+    if (!(props.mobile && orientation === "vertical" && fullNeck)) return;
+    const shell = document.querySelector(".neck-shell.neck-scroll");
+    const mark = document.querySelector(`[data-note="${q.s}-${q.f}"]`);
+    if (!(shell instanceof HTMLElement) || !mark) return;
+    const id = window.setTimeout(() => {
+      const shellBox = shell.getBoundingClientRect();
+      const markBox = mark.getBoundingClientRect();
+      shell.scrollTop += markBox.top - shellBox.top - shellBox.height / 2 + markBox.height / 2;
+    }, 40);
+    return () => window.clearTimeout(id);
+  }, [q, fullNeck, props.mobile, orientation]);
+
+  useEffect(() => {
     if (!timed || ended) return;
     const id = window.setInterval(() => setLeft((n) => n - 1), 1000);
     return () => window.clearInterval(id);
@@ -507,12 +521,15 @@ function TrainView(props: {
         </div>
         <p className="stats">Score {score.right}/{score.asked} · Accuracy {accuracy}% · Streak {score.streak} · Best {score.best}</p>
       </div>
-      <div className="modes">
-        <button type="button" className="mode" aria-pressed={mode === "quiz"} onClick={() => setMode("quiz")}>Name the note</button>
-        <button type="button" className="mode" aria-pressed={mode === "reverse"} onClick={() => setMode("reverse")}>Find the fret</button>
-        <button type="button" className="chip preset" onClick={() => { setStore((s) => ({ ...s, prefs: { ...s.prefs, strings: [true, true, false, false, false, false], range: "0-5" } })); }}>Beginner</button>
-        <button type="button" className="chip preset" onClick={() => { setStore((s) => ({ ...s, prefs: { ...s.prefs, strings: [true, true, true, true, true, true], range: "0-12" } })); }}>Intermediate</button>
-        <button type="button" className="chip preset" onClick={() => { setStore((s) => ({ ...s, prefs: { ...s.prefs, strings: [true, true, true, true, true, true], range: "0-15" } })); }}>Full neck</button>
+      <div className="train-bar">
+        <div className="modes">
+          <button type="button" className="mode" aria-pressed={mode === "quiz"} onClick={() => setMode("quiz")}>Name the note</button>
+          <button type="button" className="mode" aria-pressed={mode === "reverse"} onClick={() => setMode("reverse")}>Find the fret</button>
+          <button type="button" className="chip preset" onClick={() => { setStore((s) => ({ ...s, prefs: { ...s.prefs, strings: [true, true, false, false, false, false], range: "0-5" } })); }}>Beginner</button>
+          <button type="button" className="chip preset" onClick={() => { setStore((s) => ({ ...s, prefs: { ...s.prefs, strings: [true, true, true, true, true, true], range: "0-12" } })); }}>Intermediate</button>
+          <button type="button" className="chip preset" onClick={() => { setStore((s) => ({ ...s, prefs: { ...s.prefs, strings: [true, true, true, true, true, true], range: "0-15" } })); }}>Full neck</button>
+        </div>
+        <button type="button" className="chip sheet-toggle" onClick={() => props.setSheet(!props.sheet)}>Filters</button>
       </div>
       <div className="desktop-controls chips">
         <button type="button" className="chip" aria-pressed={store.prefs.spelling === "both"} onClick={() => setStore((s) => ({ ...s, prefs: { ...s.prefs, spelling: s.prefs.spelling === "both" ? "sharps" : "both" } }))}>Sharps and flats</button>
@@ -521,13 +538,12 @@ function TrainView(props: {
         <button type="button" className="chip" onClick={endSession}>End session</button>
         <button type="button" className="chip" onClick={() => props.setSheet(!props.sheet)}>Strings and frets</button>
       </div>
-      <button type="button" className="chip sheet-toggle" onClick={() => props.setSheet(!props.sheet)}>Filters</button>
       <div className={`sheet ${props.sheet ? "open" : ""}`}>{controls}</div>
       {props.sheet ? <div className="desktop-controls">{controls}</div> : null}
       {props.mobile && orientation === "vertical" ? (
         <button type="button" className="chip" onClick={() => setFullNeck((v) => !v)}>{fullNeck ? "Focus nearby frets" : "Show full neck"}</button>
       ) : null}
-      <div className="neck-shell">
+      <div className={`neck-shell ${props.mobile && orientation === "vertical" && fullNeck ? "neck-scroll" : ""}`}>
         <Fretboard
           orientation={orientation}
           frets={focused}
@@ -591,7 +607,7 @@ function PracticeView({ store, orientation, play }: { store: Store; orientation:
     frets = [4, 5, 6, 7, 8, 9];
   } else if (lesson === "chromatic") {
     [0, 1, 2, 3].forEach((i) => {
-      marks[`0-${shift + i}`] = { kind: "selected", label: String(i + 1) };
+      marks[`0-${shift + i}`] = { kind: "selected", label: String(shift + i) };
     });
     frets = [shift, shift + 1, shift + 2, shift + 3];
   } else if (lesson === "penta") {
@@ -640,20 +656,14 @@ function PracticeView({ store, orientation, play }: { store: Store; orientation:
             <button type="button" className="chip" aria-pressed={base === 0} onClick={() => setBase(0)}>Open position</button>
           </div>
         ) : null}
-        {lesson === "picking" ? (
-          <div className="chips">
-            {Array.from({ length: 8 }, (_, i) => (
-              <button key={i} type="button" className="chip" onClick={() => play(0, 0)}>{i % 2 === 0 ? "Down" : "Up"} · {i % 2 === 0 ? i / 2 + 1 : "and"}</button>
-            ))}
-          </div>
-        ) : null}
+        {lesson === "picking" ? <PickingDiagram play={play} /> : null}
         {lesson === "routine" ? (
           <div className="metrics">
             {ROUTINE.map((r) => (
               <div key={r.title}><b>{r.minutes}m</b><span>{r.title}: {r.detail}</span></div>
             ))}
           </div>
-        ) : (
+        ) : lesson === "picking" ? null : (
           <div className="neck-shell">
             <Fretboard
               orientation={orientation}
@@ -665,6 +675,9 @@ function PracticeView({ store, orientation, play }: { store: Store; orientation:
             />
           </div>
         )}
+        {lesson === "octave" ? (
+          <p className="stats">Root, fret 5 · same note one octave higher, fret {root < 2 ? 7 : 8}</p>
+        ) : null}
         {lesson === "find" ? (
           <div className="chips">
             {occurrencesOf(pc, 0, 12).map((n) => (
@@ -727,14 +740,16 @@ function ProgressView({ store, onContinue, onGoal }: { store: Store; onContinue:
           <h2 style={{ marginTop: 16 }}>Recommended</h2>
           {weak.length ? weak.map((w) => (
             <p key={`${w.s}-${w.f}`} className="stats">{STRING_NAMES[w.s]} string, fret {w.f}: {Math.round(w.acc * 100)}%</p>
-          )) : <p className="stats">Answer a few questions and weak spots will show up here.</p>}
+          )) : <p className="stats">{store.asked.some((n) => n > 0) ? "No missed positions yet. Keep going and weak spots will show up here." : "Answer a few questions and weak spots will show up here."}</p>}
         </section>
       </div>
       <section className="panel">
         <h2>Accuracy trend</h2>
-        <div className="trend">
-          {recent.length ? recent.map((s) => <i key={s.id} style={{ height: `${s.asked ? (s.right / s.asked) * 100 : 4}%` }} title={`${s.right}/${s.asked}`} />) : <i style={{ height: "8%" }} />}
-        </div>
+        {recent.length ? (
+          <div className="trend">
+            {recent.map((s) => <i key={s.id} style={{ height: `${s.asked ? (s.right / s.asked) * 100 : 4}%` }} title={`${s.right}/${s.asked}`} />)}
+          </div>
+        ) : <p className="stats">End a training session to plot accuracy here.</p>}
         <h2 style={{ marginTop: 16 }}>Personal records</h2>
         <p className="stats">Best accuracy {Math.round(store.bestAccuracy * 100)}% · Sessions saved {store.sessions.length}</p>
         <h2 style={{ marginTop: 16 }}>Practice history</h2>
@@ -750,6 +765,50 @@ function ProgressView({ store, onContinue, onGoal }: { store: Store; onContinue:
         ) : <p className="stats">End a training session to save it here. Nothing leaves this device.</p>}
       </section>
     </>
+  );
+}
+
+function PickingDiagram({ play }: { play: (s: number, f: number) => void }) {
+  return (
+    <svg className="picking-diagram" viewBox="0 0 360 158" role="img" aria-label="Alternate picking: eight open low E notes, alternating down and up strokes">
+      <rect x="4" y="61" width="352" height="42" rx="5" fill="#5a3320" />
+      <line x1="4" y1="82" x2="356" y2="82" stroke="#dfc49a" strokeWidth="3.8" />
+      {Array.from({ length: 8 }, (_, i) => {
+        const x = 26 + i * 44;
+        const down = i % 2 === 0;
+        const activate = () => play(0, 0);
+        return (
+          <g
+            key={i}
+            role="button"
+            tabIndex={0}
+            aria-label={`${down ? "Downstroke" : "Upstroke"}, open low E`}
+            style={{ cursor: "pointer" }}
+            onClick={activate}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                activate();
+              }
+            }}
+          >
+            <rect x={x - 21} y="0" width="42" height="158" fill="transparent" />
+            <path
+              d={down ? `M ${x} 12 V 51 M ${x - 8} 41 L ${x} 51 L ${x + 8} 41` : `M ${x} 51 V 12 M ${x - 8} 22 L ${x} 12 L ${x + 8} 22`}
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="3"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+            <circle cx={x} cy="82" r="15" fill={down ? "#38d9b4" : "#f3ead6"} stroke="#3c261a" strokeWidth="1.5" />
+            <text x={x} y="82" textAnchor="middle" dominantBaseline="central" fill={down ? "#06241c" : "#2a1c12"} fontFamily="DM Sans, sans-serif" fontSize="13" fontWeight="700">0</text>
+            <text className="picking-label" x={x} y="124" textAnchor="middle" fontFamily="DM Sans, sans-serif" fontSize="12">{down ? "Down" : "Up"}</text>
+            <text className="picking-count" x={x} y="148" textAnchor="middle" fontFamily="DM Sans, sans-serif" fontSize="12">{down ? String(i / 2 + 1) : "and"}</text>
+          </g>
+        );
+      })}
+    </svg>
   );
 }
 

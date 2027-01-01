@@ -32,6 +32,23 @@ export function radiiForGap(stringGap: number): { inlayR: number; noteR: number;
   return { inlayR, noteR, ringR };
 }
 
+export function horizontalFrame(width: number, height: number, frets: number[]) {
+  const shown = frets.length ? frets : [...FRETS];
+  const W = Math.max(320, width);
+  const H = Math.min(Math.max(140, height), Math.max(240, Math.round(width * 0.42)));
+  const compact = H < 210;
+  const left = compact ? 40 : 46;
+  const right = W - (compact ? 10 : 14);
+  const top = compact ? 8 : 22;
+  const bottom = H - (compact ? 16 : 24);
+  const openW = Math.min(72, Math.max(48, W * 0.06));
+  const nutX = shown[0] === 0 ? left + openW : left;
+  const played = shown.filter((f) => f > 0);
+  const fw = played.length ? (right - nutX) / played.length : right - nutX;
+  const gap = (bottom - top) / 6;
+  return { W, H, left, right, top, bottom, openW, nutX, played, fw, gap, compact };
+}
+
 export function layoutNeck(
   orientation: "horizontal" | "vertical",
   width: number,
@@ -40,17 +57,8 @@ export function layoutNeck(
 ): NeckLayout {
   const shown = frets.length ? frets : [...FRETS];
   if (orientation === "horizontal") {
-    const W = Math.max(320, width);
-    const H = Math.max(168, height);
-    const left = 46;
-    const right = W - 14;
-    const top = 22;
-    const bottom = H - 24;
-    const openW = Math.min(72, Math.max(48, W * 0.06));
-    const nutX = shown[0] === 0 ? left + openW : left;
-    const played = shown.filter((f) => f > 0);
-    const fw = played.length ? (right - nutX) / played.length : right - nutX;
-    const gap = (bottom - top) / 6;
+    const frame = horizontalFrame(width, height, shown);
+    const { W, H, left, openW, nutX, played, fw, gap, top } = frame;
     const sy = (s: number) => top + gap * (5 - s + 0.5);
     const fx = (f: number) => (f === 0 ? left + openW / 2 : nutX + fw * (played.indexOf(f) + 0.5));
     const radii = radiiForGap(gap);

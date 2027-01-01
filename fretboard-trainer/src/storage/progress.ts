@@ -129,10 +129,12 @@ export function weakestCells(store: Store, limit = 3): { s: number; f: number; a
     for (let f = 0; f <= 15; f++) {
       const i = cellIndex(s, f);
       if (store.asked[i] < 1) continue;
-      rows.push({ s, f, acc: store.right[i] / store.asked[i] });
+      const acc = store.right[i] / store.asked[i];
+      if (acc >= 1) continue;
+      rows.push({ s, f, acc });
     }
   }
-  rows.sort((a, b) => a.acc - b.acc);
+  rows.sort((a, b) => a.acc - b.acc || store.misses[cellIndex(b.s, b.f)] - store.misses[cellIndex(a.s, a.f)]);
   return rows.slice(0, limit);
 }
 

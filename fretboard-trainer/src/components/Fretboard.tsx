@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { layoutNeck } from "../music/neckGeometry";
+import { horizontalFrame, layoutNeck } from "../music/neckGeometry";
 import {
   FRETS,
   MARKERS,
@@ -64,17 +64,8 @@ export function Fretboard(props: FretboardProps) {
 
   const geom = useMemo(() => {
     if (horizontal) {
-      const W = layout.W;
-      const H = layout.H;
-      const left = 46;
-      const right = W - 14;
-      const top = 22;
-      const bottom = H - 24;
-      const openW = Math.min(72, Math.max(48, W * 0.06));
-      const nutX = frets[0] === 0 ? left + openW : left;
-      const played = frets.filter((f) => f > 0);
-      const fw = played.length ? (right - nutX) / played.length : right - nutX;
-      const gap = (bottom - top) / 6;
+      const frame = horizontalFrame(size.w, size.h || 280, frets);
+      const { W, H, left, right, top, bottom, openW, nutX, fw, gap, played } = frame;
       const sy = (s: number) => top + gap * (5 - s + 0.5);
       const fx = (f: number) => {
         if (f === 0) return left + openW / 2;
@@ -95,7 +86,7 @@ export function Fretboard(props: FretboardProps) {
     const topOf = (f: number) => header + frets.indexOf(f) * rh;
     const cy = (f: number) => topOf(f) + rh * 0.55;
     return { W, H, left, right, header, rh, cw, sx, topOf, cy, bottom: header + n * rh };
-  }, [frets, horizontal, layout.H, layout.W]);
+  }, [frets, horizontal, layout.H, layout.W, size.h, size.w]);
 
   const inlayR = layout.inlayR;
   const noteR = layout.noteR;
@@ -277,7 +268,7 @@ export function Fretboard(props: FretboardProps) {
         {frets.flatMap((f) =>
           [0, 1, 2, 3, 4, 5].map((s) => {
             const boxCell = cellBox(s, f);
-            const label = noteLabel(pcOf(s, f), "sharps");
+            const label = noteLabel(pcOf(s, f), props.spelling);
             const onKey = (e: KeyboardEvent<SVGRectElement>) => {
               if (e.key === "Enter" || e.key === " ") {
                 e.preventDefault();
@@ -356,7 +347,7 @@ function HorizontalNeck(props: {
             {wound ? (
               <line x1={geom.left} y1={y} x2={geom.right} y2={y} stroke="#8d704e" strokeWidth={STRING_WIDTH[s] * 0.62} strokeDasharray="1.1 2.6" opacity="0.7" />
             ) : null}
-            <text x={geom.left - 12} y={y} textAnchor="end" dominantBaseline="central" fill="#f5f2eb" fontFamily="DM Sans, sans-serif" fontSize="12" fontWeight="600">
+            <text className="string-name" x={geom.left - 12} y={y} textAnchor="end" dominantBaseline="central" fontFamily="DM Sans, sans-serif" fontSize="12" fontWeight="600">
               {STRING_SHORT[s]}
             </text>
           </g>
@@ -365,7 +356,7 @@ function HorizontalNeck(props: {
       {frets.map((f) => {
         const marked = MARKERS.includes(f as (typeof MARKERS)[number]) || f === 12;
         return (
-          <text key={`fn-${f}`} x={geom.fx(f)} y={geom.H - 10} textAnchor="middle" fill={marked ? "#f5f2eb" : "#9aa0a6"} fontFamily="IBM Plex Mono, monospace" fontSize="11" fontWeight={marked ? 600 : 400}>
+          <text key={`fn-${f}`} className={marked ? "fret-num is-marked" : "fret-num"} x={geom.fx(f)} y={geom.H - (geom.H < 210 ? 5 : 10)} textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="11" fontWeight={marked ? 600 : 400}>
             {f}
           </text>
         );
@@ -420,7 +411,7 @@ function VerticalNeck(props: {
             {wound ? (
               <line x1={x} y1={geom.header} x2={x} y2={geom.bottom} stroke="#8d704e" strokeWidth={STRING_WIDTH[s] * 0.62} strokeDasharray="1.1 2.6" opacity="0.7" />
             ) : null}
-            <text x={x} y="15" textAnchor="middle" fill="#f5f2eb" fontFamily="DM Sans, sans-serif" fontSize="11" fontWeight="600">
+            <text className="string-name" x={x} y="15" textAnchor="middle" fontFamily="DM Sans, sans-serif" fontSize="11" fontWeight="600">
               {STRING_SHORT[s]}
             </text>
           </g>
@@ -429,7 +420,7 @@ function VerticalNeck(props: {
       {frets.map((f) => {
         const marked = MARKERS.includes(f as (typeof MARKERS)[number]) || f === 12;
         return (
-          <text key={`fn-${f}`} x={geom.left - 8} y={geom.cy(f)} textAnchor="end" dominantBaseline="central" fill={marked ? "#f5f2eb" : "#c5c0b6"} fontFamily="IBM Plex Mono, monospace" fontSize="11" fontWeight={marked ? 600 : 400}>
+          <text key={`fn-${f}`} className={marked ? "fret-num is-marked" : "fret-num"} x={geom.left - 8} y={geom.cy(f)} textAnchor="end" dominantBaseline="central" fontFamily="IBM Plex Mono, monospace" fontSize="11" fontWeight={marked ? 600 : 400}>
             {f}
           </text>
         );

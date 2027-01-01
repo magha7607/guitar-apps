@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cellIndex, defaultPrefs, masteryPercent, todayKey, type Store } from "../src/storage/progress";
+import { cellIndex, defaultPrefs, masteryPercent, todayKey, weakestCells, type Store } from "../src/storage/progress";
 
 function blank(): Store {
   return {
@@ -32,5 +32,15 @@ describe("progress helpers", () => {
 
   it("records the local calendar day", () => {
     expect(todayKey(new Date(2027, 0, 1, 23, 30))).toBe("2027-01-01");
+  });
+
+  it("recommends missed positions and skips perfect ones", () => {
+    const store = blank();
+    store.asked[cellIndex(1, 2)] = 2;
+    store.right[cellIndex(1, 2)] = 2;
+    store.asked[cellIndex(4, 13)] = 2;
+    store.right[cellIndex(4, 13)] = 1;
+    store.misses[cellIndex(4, 13)] = 1;
+    expect(weakestCells(store)).toEqual([{ s: 4, f: 13, acc: 0.5 }]);
   });
 });
