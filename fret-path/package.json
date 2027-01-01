@@ -1,0 +1,28 @@
+{
+  "name": "fret-path",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A gamified guitar learning path for fretboard notes, technique, and short riffs.",
+  "scripts": {
+    "dev": "next dev --port 43123",
+    "build": "next build && node scripts/migrate.mjs",
+    "start": "next start --port 43123",
+    "test": "node scripts/check-theory.mjs",
+    "icons": "python3 scripts/make-icons.py"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.6.4",
+    "next": "^15.5.31",
+    "pg": "^8.23.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/pg": "^8.23.1",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "playwright-core": "^1.66.1",
+    "typescript": "^5.9.3"
+  }
+}
