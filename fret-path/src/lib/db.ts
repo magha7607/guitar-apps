@@ -11,7 +11,11 @@ export async function sql<T = Record<string, unknown>>(
   params: unknown[] = [],
 ): Promise<T[]> {
   if (databaseUrl !== "") {
-    cache.dbPool ??= new pg.Pool({ connectionString: databaseUrl, max: 5 });
+    if (!cache.dbPool) {
+      cache.dbPool = new pg.Pool({ connectionString: databaseUrl, max: 5 });
+      // An idle client dropping its connection must not crash the process.
+      cache.dbPool.on("error", (error) => console.error("database pool error", error.name));
+    }
     return (await cache.dbPool.query(text, params)).rows as T[];
   }
   const building =
