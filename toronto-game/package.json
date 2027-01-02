@@ -1,0 +1,23 @@
+{
+  "name": "toronto-game",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Toronto Dreams — a kid-friendly 3D city adventure. Static Vite app for Cloudflare Pages.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "three": "^0.182.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.182.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}
