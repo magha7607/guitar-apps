@@ -70,7 +70,7 @@ export function ShopView(props: {
         </a>
       </div>
       {props.mapsUrl && <a className="ghost wide" href={props.mapsUrl} target="_blank" rel="noreferrer">Open grocery stores near me in Maps</a>}
-      {items.length > 0 && !hasStoreSearch(active) && <p className="hint">{active.name} has no online product search, so search buttons look on the web.</p>}
+      {items.length > 0 && !hasStoreSearch(active) && <p className="hint">{active.name} has no search link here, so search buttons look on the web.</p>}
 
       {items.length === 0 ? (
         <section className="hero-card onboard">
@@ -130,9 +130,9 @@ export function ShopView(props: {
               return (
                 <div key={item.key} className={have || done ? "groc-row dim" : "groc-row"}>
                   <label className="cx-check">
-                    <input type="checkbox" checked={done || have} onChange={() => (have ? props.onPantry(item.key) : props.onCheck(item.key))} />
+                    <input type="checkbox" checked={done} onChange={() => props.onCheck(item.key)} />
                     <span className="cx-box" aria-hidden="true" />
-                    <span className="groc-label">{label}</span>
+                    <span className="groc-label">{label}{have ? " · at home" : ""}</span>
                   </label>
                   <a className="search-ico" href={storeSearchUrl(active, item.search)} target="_blank" rel="noreferrer" aria-label={`Search ${active.name} for ${item.search}`}>
                     <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" strokeWidth="1.8" /><path d="M16 16l4 4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>

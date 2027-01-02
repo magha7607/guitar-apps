@@ -123,6 +123,11 @@ describe("planner", () => {
 
   it("moves dinner later when a meal cannot fit", () => {
     expect(mealTimes("19:15", "20:00", 30)).toMatchObject({ start: "19:30", eat: "20:00", late: false });
-    expect(mealTimes("19:40", "20:00", 25)).toMatchObject({ start: "19:50", eat: "20:15", late: true });
+    expect(mealTimes("19:40", "20:00", 25)).toMatchObject({ start: "19:40", eat: "20:05", late: true });
+  });
+
+  it("keeps dinner on time by using the settling-in buffer", () => {
+    expect(mealTimes("19:15", "20:00", 40)).toMatchObject({ start: "19:20", eat: "20:00", spare: 5, late: false });
+    expect(mealTimes("19:15", "20:00", 45)).toMatchObject({ start: "19:15", eat: "20:00", spare: 0, late: false });
   });
 });

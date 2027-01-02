@@ -25,11 +25,15 @@ const ALIASES: Record<string, string[]> = {
   cheese: ["paneer", "feta", "parmesan", "cheddar"],
   chilli: ["chili"],
   chile: ["chili"],
+  yoghurt: ["yogurt"],
+  "plain yogurt": ["yogurt"],
+  capsicum: ["bell pepper"],
 };
 
 function singular(term: string): string {
   if (term.length <= 3) return term;
   if (term.endsWith("chillies") || term.endsWith("chilies")) return "chili";
+  if (term.endsWith("leaves")) return `${term.slice(0, -3)}f`;
   if (term.endsWith("ies")) return `${term.slice(0, -3)}y`;
   if (term.endsWith("oes")) return term.slice(0, -2);
   if (term.endsWith("s") && !term.endsWith("ss") && !term.endsWith("us")) return term.slice(0, -1);
@@ -40,8 +44,10 @@ function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-/** Matches from the start of a word, so "ham" skips "graham" but "egg" still finds "eggs". */
+/** Short terms match from the start of a word, so "ham" skips "graham" but "egg" still finds "eggs". */
 function mentions(hay: string, term: string): boolean {
+  // Longer terms also match inside words, as they always have ("flower" finds "cauliflower").
+  if (term.length > 3) return hay.includes(term);
   const tail = term === "egg" ? "(?:s)?(?![a-z])" : "";
   return new RegExp(`(?:^|[^a-z])${escapeRegExp(term)}${tail}`).test(hay);
 }
@@ -90,7 +96,7 @@ export function scoreRecipe(recipe: Recipe, ctx: VarietyContext): number {
     // Lean toward other proteins once a week already has three red-meat dinners.
     if (group === "beef" && seen >= 3) score -= 8;
   }
-  if (recipe.nutrition.proteinG < 18) score -= 2;
+  if (recipe.nutrition.proteinG < 25) score -= 1;
   if (recipe.batchFriendly) score += 1;
   const recent = ctx.recentIds?.indexOf(recipe.id) ?? -1;
   if (recent >= 0) score -= recent < 7 ? 12 : 6;

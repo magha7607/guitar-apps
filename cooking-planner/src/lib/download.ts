@@ -1,5 +1,12 @@
-export type IcsDelivery = "download" | "open" | "share";
-export type IcsResult = "downloaded" | "opened" | "shared" | "cancelled";
+import { CALENDAR_PING, CALENDAR_PREFIX } from "./calendarLink";
+
+/**
+ * download: a normal file download (desktop, Android).
+ * safari: iOS Safari, which opens an inline .ics link in its Add to Calendar sheet.
+ * handoff: the installed iOS app or another iOS browser, which need Safari or another route.
+ */
+export type IcsDelivery = "download" | "safari" | "handoff";
+export type ShareResult = "shared" | "cancelled" | "unavailable";
 
 export interface PlatformInfo {
   userAgent: string;
@@ -20,30 +27,50 @@ export function isIOS(p: PlatformInfo): boolean {
   return /iPad|iPhone|iPod/i.test(p.userAgent) || (/Macintosh/i.test(p.userAgent) && p.maxTouchPoints > 1);
 }
 
-/**
- * iOS Safari hands a same-tab .ics to Calendar. Inside an installed iOS app a download can
- * replace the app with no way back, and other iOS browsers only save the file, so those use
- * the share sheet. Everywhere else a normal download is the dependable path.
- */
 export function icsDelivery(p: PlatformInfo): IcsDelivery {
   if (!isIOS(p)) return "download";
-  if (p.standalone) return "share";
-  const safari = /Safari/i.test(p.userAgent) && !/CriOS|FxiOS|EdgiOS|OPiOS|GSA|FBAN|FBAV|Instagram/i.test(p.userAgent);
-  return safari ? "open" : "share";
+  if (p.standalone) return "handoff";
+  const safari = /Safari/i.test(p.userAgent) && !/CriOS|FxiOS|EdgiOS|OPiOS|OPT\/|GSA|FBAN|FBAV|Instagram|DuckDuckGo|Ddg|YaBrowser|Line\//i.test(p.userAgent);
+  return safari ? "safari" : "handoff";
+}
+
+/** iOS 16 and earlier do not open x-safari-https links. Unknown versions (iPad) are given a try. */
+export function canHandOffToSafari(p: PlatformInfo, url: string): boolean {
+  if (!url.startsWith("https://")) return false;
+  const os = /OS (\d+)_\d+/.exec(p.userAgent);
+  return !os || Number(os[1]) >= 17;
+}
+
+/** Opens in the Safari app and leaves the current app where it is. */
+export function safariHandoffUrl(url: string): string {
+  return url.replace(/^https:/, "x-safari-https:");
+}
+
+export function webcalUrl(url: string): string {
+  return `${url.replace(/^https?:/, "webcal:")}&sub=1`;
+}
+
+/** True when this host runs the calendar worker. Static-only hosts and offline use fall back. */
+export async function calendarServerReady(): Promise<boolean> {
+  try {
+    const res = await fetch(`${CALENDAR_PREFIX}ping`, { cache: "no-store" });
+    return res.ok && (await res.text()) === CALENDAR_PING;
+  } catch {
+    return false;
+  }
 }
 
 export function isAbort(err: unknown): boolean {
   return typeof err === "object" && err !== null && (err as { name?: string }).name === "AbortError";
 }
 
-function clickLink(content: string, filename: string, open: boolean): void {
+export function downloadIcs(filename: string, content: string): void {
   const blob = new Blob([content], { type: "text/calendar;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
   link.download = filename;
   link.rel = "noopener";
-  if (open) link.target = "_self";
   link.style.display = "none";
   document.body.appendChild(link);
   link.click();
@@ -54,34 +81,28 @@ function clickLink(content: string, filename: string, open: boolean): void {
 
 function shareableFile(filename: string, content: string): File | null {
   if (typeof navigator.share !== "function" || typeof navigator.canShare !== "function" || typeof File !== "function") return null;
-  for (const type of ["text/calendar", "text/plain"]) {
-    try {
-      const file = new File([content], filename, { type });
-      if (navigator.canShare({ files: [file] })) return file;
-    } catch {
-      /* try the next type */
-    }
+  try {
+    const file = new File([content], filename, { type: "text/calendar" });
+    return navigator.canShare({ files: [file] }) ? file : null;
+  } catch {
+    return null;
   }
-  return null;
 }
 
-export async function shareOrDownloadIcs(filename: string, content: string, force?: IcsDelivery): Promise<IcsResult> {
-  const mode = force ?? icsDelivery(currentPlatform());
-  if (mode === "share") {
-    const file = shareableFile(filename, content);
-    if (file) {
-      try {
-        await navigator.share({ files: [file] });
-        return "shared";
-      } catch (err) {
-        if (isAbort(err)) return "cancelled";
-      }
-    }
-    clickLink(content, filename, true);
-    return "opened";
+export function canShareIcs(): boolean {
+  return shareableFile("test.ics", "BEGIN:VCALENDAR") !== null;
+}
+
+/** Never falls through to a download, which can trap an installed iOS app. */
+export async function shareIcs(filename: string, content: string): Promise<ShareResult> {
+  const file = shareableFile(filename, content);
+  if (!file) return "unavailable";
+  try {
+    await navigator.share({ files: [file] });
+    return "shared";
+  } catch (err) {
+    return isAbort(err) ? "cancelled" : "unavailable";
   }
-  clickLink(content, filename, mode === "open");
-  return mode === "open" ? "opened" : "downloaded";
 }
 
 export async function copyText(text: string): Promise<boolean> {
@@ -96,7 +117,7 @@ export async function copyText(text: string): Promise<boolean> {
     area.style.position = "fixed";
     area.style.top = "0";
     area.style.opacity = "0";
-    document.body.appendChild(area);
+    (document.querySelector("dialog[open]") ?? document.body).appendChild(area);
     area.select();
     area.setSelectionRange(0, text.length);
     let ok = false;

@@ -31,9 +31,9 @@ describe("recipe quality", () => {
 
   it("keeps nutrition in a sensible dinner range", () => {
     for (const r of RECIPES) {
-      expect(r.nutrition.kcal, r.id).toBeGreaterThanOrEqual(350);
+      expect(r.nutrition.kcal, r.id).toBeGreaterThanOrEqual(450);
       expect(r.nutrition.kcal, r.id).toBeLessThanOrEqual(650);
-      expect(r.nutrition.proteinG, r.id).toBeGreaterThanOrEqual(15);
+      expect(r.nutrition.proteinG, r.id).toBeGreaterThanOrEqual(22);
       expect(r.nutrition.proteinG, r.id).toBeLessThanOrEqual(55);
     }
   });

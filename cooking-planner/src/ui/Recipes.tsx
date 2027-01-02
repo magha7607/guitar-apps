@@ -3,13 +3,13 @@ import { DishArt } from "../art";
 import { RECIPES } from "../data/recipes";
 import { scaleStep } from "../lib/cook";
 import { formatIngredient } from "../lib/grocery";
-import { easySide } from "../lib/health";
+import { sideForDay } from "../lib/health";
 import { proteinGroup, proteinGroupLabel } from "../lib/protein";
 import { routeHash } from "../lib/route";
 import { formatWeekday } from "../lib/time";
 import { CUISINES, PROTEIN_GROUPS, type Cuisine, type DayPlan, type ProteinGroup, type Recipe } from "../lib/types";
 import { youtubeSearchUrl } from "../lib/youtube";
-import { Chip, Stepper, cuisineLabel, servingsLabel } from "./common";
+import { Chip, SideTip, Stepper, cuisineLabel, servingsLabel } from "./common";
 
 export interface RecipeFilters {
   query: string;
@@ -22,7 +22,7 @@ export const NO_FILTERS: RecipeFilters = { query: "", cuisine: "all", protein: "
 
 const INDEX = RECIPES.map((recipe) => ({
   recipe,
-  text: [recipe.title, cuisineLabel(recipe.cuisine), recipe.protein, proteinGroupLabel(proteinGroup(recipe.protein)), ...recipe.ingredients.map((i) => i.name)]
+  text: [recipe.title, recipe.cuisine, cuisineLabel(recipe.cuisine), recipe.protein, proteinGroupLabel(proteinGroup(recipe.protein)), ...recipe.ingredients.map((i) => i.name)]
     .join(" ").toLowerCase(),
 }));
 
@@ -82,7 +82,7 @@ export function RecipeList({ filters, setFilters }: { filters: RecipeFilters; se
   );
 }
 
-export function RecipeDetail({ recipe, servings, day, dislikes, backLabel, onBack, onCook }: {
+export function RecipeDetail({ recipe, servings, day, dislikes, backLabel, onBack, onCook, onSide }: {
   recipe: Recipe;
   servings: number;
   day?: DayPlan;
@@ -90,10 +90,11 @@ export function RecipeDetail({ recipe, servings, day, dislikes, backLabel, onBac
   backLabel: string;
   onBack: () => void;
   onCook: (servings: number) => void;
+  onSide: (date: string, sideId: string) => void;
 }) {
   const [scaleTo, setScaleTo] = useState(servings);
   const factor = scaleTo / recipe.servings;
-  const side = easySide(recipe, dislikes);
+  const side = sideForDay(day, recipe, dislikes);
   return (
     <article className="recipe-detail">
       <button type="button" className="text-btn" onClick={onBack}>{backLabel}</button>
@@ -113,7 +114,7 @@ export function RecipeDetail({ recipe, servings, day, dislikes, backLabel, onBac
       )}
       <h3>Ingredients</h3>
       <ul>{recipe.ingredients.map((ing) => <li key={ing.name + ing.unit}>{formatIngredient(ing.qty * factor, ing.unit, ing.name)}</li>)}</ul>
-      {side && <p className="side-tip"><strong>Easy side:</strong> {side}.</p>}
+      {side && <SideTip side={side} added={Boolean(day?.sideId)} onToggle={day ? () => onSide(day.date, side.id) : undefined} />}
       <h3>Steps</h3>
       <ol>{recipe.steps.map((step) => <li key={step}>{scaleStep(step, factor)}</li>)}</ol>
       {recipe.leftoverNote ? <p className="hint">{recipe.leftoverNote}</p> : recipe.batchFriendly ? <p className="hint">Keeps well for leftovers.</p> : null}

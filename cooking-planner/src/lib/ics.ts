@@ -5,6 +5,7 @@ import type { DayPlan, GroceryItem, Preferences, Recipe, SavedStore } from "./ty
 import { recipeById } from "../data/recipes";
 import { cookServings, formatIngredient, groceryListText, scaleQty } from "./grocery";
 import { scaleStep } from "./cook";
+import { sideById } from "../data/sides";
 
 export interface CalendarEvent {
   uid: string;
@@ -71,13 +72,14 @@ export function eventToVevent(event: CalendarEvent, stamp = new Date()): string 
   return lines.map(foldLine).join("\r\n");
 }
 
-export function buildIcs(events: CalendarEvent[], stamp = new Date()): string {
+export function buildIcs(events: CalendarEvent[], stamp = new Date(), name?: string): string {
   const body = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
     "PRODID:-//Cook by Eight//EN",
     "CALSCALE:GREGORIAN",
     "METHOD:PUBLISH",
+    ...(name ? [foldLine(`X-WR-CALNAME:${escapeIcs(name)}`)] : []),
     "BEGIN:VTIMEZONE",
     "TZID:America/Toronto",
     "BEGIN:STANDARD",
@@ -131,6 +133,7 @@ export function cookingEvent(day: DayPlan, recipe: Recipe, startHHMM: string): C
     `${recipe.title} · ${recipe.totalMin} min total, ${recipe.activeMin} min active`,
     `Serves ${servings}${extras.length ? ` (${extras.join(", ")})` : ""}`,
     recipe.nutrition.note,
+    ...(sideById(day.sideId) ? [`Side: ${sideById(day.sideId)!.label}`] : []),
     `Watch how: ${video}`,
     "",
     "Ingredients:",

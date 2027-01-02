@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from "react";
+import type { Side } from "../data/sides";
 import { CUISINES, PROTEIN_GROUPS, type Cuisine, type ProteinGroup } from "../lib/types";
 
 export function servingsLabel(n: number): string {
@@ -72,5 +73,19 @@ export function Sheet({ labelledBy, onClose, children }: { labelledBy: string; o
     >
       {children}
     </dialog>
+  );
+}
+
+/** Suggests a side and, for a planned night, puts it on the grocery list. */
+export function SideTip({ side, added, onToggle }: { side: Side; added: boolean; onToggle?: () => void }) {
+  return (
+    <div className="side-tip">
+      <p><strong>Easy side:</strong> {side.label}.</p>
+      {onToggle && (
+        <button type="button" className={added ? "chip on" : "chip"} aria-pressed={added} onClick={onToggle}>
+          <span aria-hidden="true">{added ? "✓" : "+"}&nbsp;</span>{added ? "On grocery list" : "Add to grocery list"}
+        </button>
+      )}
+    </div>
   );
 }

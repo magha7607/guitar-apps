@@ -10,6 +10,13 @@ export function isValidTime(value: unknown): value is string {
   return typeof value === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
 }
 
+/** Accepts "19:30" and also "19:30:00", which some time pickers produce. */
+export function normalizeTime(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const short = /^\d{2}:\d{2}:\d{2}/.test(value) ? value.slice(0, 5) : value;
+  return isValidTime(short) ? short : null;
+}
+
 export function isValidDate(value: unknown): value is string {
   return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) && isoDate(parseISODate(value)) === value;
 }

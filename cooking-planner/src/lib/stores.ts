@@ -33,9 +33,9 @@ export function findStore(stores: SavedStore[], id: string): SavedStore {
 
 /** Accepts only http(s) links. A bare domain gets https:// in front. */
 export function normalizeSearchTemplate(raw: string | undefined): string | undefined {
-  const text = raw?.trim();
+  const text = raw?.trim().replace(/^\/\//, "https://");
   if (!text) return undefined;
-  const hasScheme = /^[a-z][a-z0-9+.-]*:/i.test(text);
+  const hasScheme = /^[a-z][a-z0-9+.-]*:/i.test(text) && !/^[^/:]+:\d+(?:[/?#]|$)/.test(text);
   if (hasScheme && !/^https?:\/\//i.test(text)) return undefined;
   const candidate = hasScheme ? text : `https://${text}`;
   try {

@@ -102,14 +102,20 @@ export interface MealTimes {
   start: string;
   eat: string;
   minutes: number;
+  /** Minutes between getting home and starting to cook. */
+  spare: number;
   late: boolean;
 }
 
-/** Real clock times for one meal. A meal that cannot fit starts after settling in and ends later. */
+/**
+ * Real clock times for one meal, worked out from the recipe each time.
+ * Dinner stays on time whenever cooking can start after getting home, even if that
+ * uses up the settling-in buffer. Only a meal longer than the whole gap ends late.
+ */
 export function mealTimes(homeTime: string, dinnerTime: string, minutes: number): MealTimes {
-  const ready = parseTime(homeTime) + SETTLE_MINUTES;
+  const home = parseTime(homeTime);
   const ideal = parseTime(dinnerTime) - minutes;
-  const late = ideal < ready;
-  const start = late ? ready : ideal;
-  return { home: homeTime, start: toHHMM(start), eat: toHHMM(start + minutes), minutes, late };
+  const late = ideal < home;
+  const start = late ? home : ideal;
+  return { home: homeTime, start: toHHMM(start), eat: toHHMM(start + minutes), minutes, spare: start - home, late };
 }

@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { formatTimer, scaleStep, secondsLeft, startTimer, stepMinutes, toggleTimer, type CookTimer } from "../lib/cook";
+import { recipeById } from "../data/recipes";
+import { anyRunning, formatTimer, loadSessions, nextTimer, saveSessions, scaleStep, secondsLeft, settleTimers, startTimer, stepMinutes, toggleTimer, type CookSession, type CookSessions, type CookTimer } from "../lib/cook";
+import { routeHash } from "../lib/route";
 import { formatIngredient, scaleQty } from "../lib/grocery";
 import type { Recipe } from "../lib/types";
 import { youtubeSearchUrl } from "../lib/youtube";
@@ -48,67 +50,123 @@ function chime(ctx: AudioContext | null) {
   }
 }
 
-export function CookMode({ recipe, servings, onClose, onDone }: {
+function useNow(active: boolean): number {
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    if (!active) return;
+    const id = window.setInterval(() => setTick((n) => n + 1), 500);
+    return () => window.clearInterval(id);
+  }, [active]);
+  return Date.now();
+}
+
+/** Lives above the screens, so timers keep running and chime outside cook mode. */
+export function useCooking() {
+  const [sessions, setSessions] = useState<CookSessions>(() => settleTimers(loadSessions(Date.now(), (id) => recipeById(id)?.steps.length), Date.now()));
+  const audio = useRef<AudioContext | null>(null);
+  const running = anyRunning(sessions);
+
+  useEffect(() => saveSessions(sessions), [sessions]);
+
+  useEffect(() => {
+    if (!running) return;
+    const tick = () => {
+      const t = Date.now();
+      if (settleTimers(sessions, t) === sessions) return;
+      chime(audio.current);
+      setSessions((all) => settleTimers(all, t));
+    };
+    const id = window.setInterval(tick, 500);
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener("visibilitychange", tick);
+    };
+  }, [running, sessions]);
+
+  useEffect(() => () => {
+    void audio.current?.close().catch(() => undefined);
+    audio.current = null;
+  }, []);
+
+  return {
+    sessions,
+    /** Audio has to be unlocked by a tap before a later chime can play. */
+    unlockAudio() {
+      try {
+        audio.current ??= new AudioContext();
+        void audio.current.resume().catch(() => undefined);
+      } catch {
+        audio.current = null;
+      }
+    },
+    update(id: string, base: CookSession, fn: (s: CookSession) => CookSession) {
+      const t = Date.now();
+      setSessions((all) => ({ ...all, [id]: { ...fn({ ...(all[id] ?? base), servings: base.servings, date: base.date }), updatedAt: t } }));
+    },
+    clear(id: string) {
+      setSessions((all) => {
+        const { [id]: _gone, ...rest } = all;
+        return rest;
+      });
+    },
+  };
+}
+
+export type Cooking = ReturnType<typeof useCooking>;
+
+/** Shown outside cook mode while a timer is set. */
+export function TimerBanner({ cooking }: { cooking: Cooking }) {
+  const next = nextTimer(cooking.sessions, useNow(anyRunning(cooking.sessions)));
+  const recipe = next ? recipeById(next.id) : undefined;
+  if (!next || !recipe) return null;
+  const done = next.left === 0;
+  return (
+    <a className={done ? "timer-banner done" : "timer-banner"} href={routeHash("cook", recipe.id, next.session.date)}>
+      <strong role="timer">{done ? "Time’s up" : formatTimer(next.left)}</strong>
+      <span>{recipe.title} · back to cooking</span>
+      <span className="sr-only" role="alert">{done ? `Time is up for ${recipe.title}.` : ""}</span>
+    </a>
+  );
+}
+
+export function CookMode({ recipe, servings, date, cooking, onClose, onDone }: {
   recipe: Recipe;
   servings: number;
+  date?: string;
+  cooking: Cooking;
   onClose: () => void;
   onDone?: () => void;
 }) {
-  const [step, setStep] = useState(0);
-  const [timers, setTimers] = useState<Record<number, CookTimer>>({});
-  const [now, setNow] = useState(() => Date.now());
-  const audio = useRef<AudioContext | null>(null);
+  const base: CookSession = { step: 0, timers: {}, servings, date, updatedAt: 0 };
+  const { step, timers } = cooking.sessions[recipe.id] ?? base;
+  const now = useNow(Object.values(timers).some((t) => t.endsAt != null));
   const awake = useWakeLock();
   const factor = servings / recipe.servings;
   const text = scaleStep(recipe.steps[step] ?? "", factor);
   const mins = stepMinutes(text);
   const timer = timers[step];
   const isLast = step >= recipe.steps.length - 1;
-  const running = Object.values(timers).some((t) => t.endsAt != null);
 
-  useEffect(() => {
-    if (!running) return;
-    const tick = () => {
-      const t = Date.now();
-      setNow(t);
-      const finished = Object.entries(timers).filter(([, tm]) => tm.endsAt != null && secondsLeft(tm, t) === 0);
-      if (finished.length === 0) return;
-      chime(audio.current);
-      setTimers((all) => {
-        const next = { ...all };
-        for (const [k] of finished) next[Number(k)] = { endsAt: null, left: 0 };
-        return next;
-      });
-    };
-    const id = window.setInterval(tick, 250);
-    document.addEventListener("visibilitychange", tick);
-    return () => {
-      window.clearInterval(id);
-      document.removeEventListener("visibilitychange", tick);
-    };
-  }, [running, timers]);
-
-  useEffect(() => () => { void audio.current?.close().catch(() => undefined); }, []);
+  const setStep = (next: number) => cooking.update(recipe.id, base, (s) => ({ ...s, step: next }));
 
   function setTimer(value: CookTimer | null) {
-    setNow(Date.now());
-    setTimers((all) => {
-      const next = { ...all };
+    cooking.update(recipe.id, base, (s) => {
+      const next = { ...s.timers };
       if (value) next[step] = value;
       else delete next[step];
-      return next;
+      return { ...s, timers: next };
     });
   }
 
   function start(minutes: number) {
-    // Audio has to be unlocked by a tap before a later chime can play.
-    try {
-      audio.current ??= new AudioContext();
-      void audio.current.resume().catch(() => undefined);
-    } catch {
-      audio.current = null;
-    }
+    cooking.unlockAudio();
     setTimer(startTimer(minutes * 60, Date.now()));
+  }
+
+  function finish() {
+    cooking.clear(recipe.id);
+    (onDone ?? onClose)();
   }
 
   const left = timer ? secondsLeft(timer, now) : (mins ?? 0) * 60;
@@ -129,7 +187,7 @@ export function CookMode({ recipe, servings, onClose, onDone }: {
           <div className="row-actions">
             {!timer || done
               ? <button type="button" className="ghost" onClick={() => start(mins)}>{done ? "Restart" : "Start"} {mins} min timer</button>
-              : <button type="button" className="ghost" onClick={() => setTimer(toggleTimer(timer, Date.now()))}>{timer.endsAt != null ? "Pause timer" : "Resume timer"}</button>}
+              : <button type="button" className="ghost" onClick={() => { cooking.unlockAudio(); setTimer(toggleTimer(timer, Date.now())); }}>{timer.endsAt != null ? "Pause timer" : "Resume timer"}</button>}
             {timer && <button type="button" className="ghost" onClick={() => setTimer(null)}>Reset</button>}
           </div>
         </div>
@@ -146,7 +204,7 @@ export function CookMode({ recipe, servings, onClose, onDone }: {
         <button type="button" className="ghost" onClick={onClose}>Close</button>
         <button type="button" className="ghost" disabled={step === 0} onClick={() => setStep(step - 1)}>Back</button>
         {!isLast && <button type="button" className="solid" onClick={() => setStep(step + 1)}>Next step</button>}
-        {isLast && <button type="button" className="solid" onClick={onDone ?? onClose}>{onDone ? "Done, mark cooked" : "Finish"}</button>}
+        {isLast && <button type="button" className="solid" onClick={finish}>{onDone ? "Done, mark cooked" : "Finish"}</button>}
       </div>
       <details className="panel">
         <summary>Ingredients for {servingsLabel(servings)}</summary>

@@ -9,7 +9,7 @@ import { STORAGE_KEY, loadStore, rememberPrefs, saveStore } from "./lib/storage"
 import { findStore, mapsSearchUrl, mergeStores } from "./lib/stores";
 import { formatClock, formatDayLabel, isoDate } from "./lib/time";
 import { DEFAULT_PREFS, type AppStore, type DayPlan, type Preferences, type ProteinGroup, type TextSize, type ThemePref } from "./lib/types";
-import { CookMode } from "./ui/CookMode";
+import { CookMode, TimerBanner, useCooking } from "./ui/CookMode";
 import { TonightHome, WeekView, type MealActions } from "./ui/Meals";
 import { PlanSheet } from "./ui/PlanSheet";
 import { NO_FILTERS, RecipeDetail, RecipeList, type RecipeFilters } from "./ui/Recipes";
@@ -80,6 +80,7 @@ export default function App() {
 
   const { dest, recipeId, date } = route;
   const today = useToday();
+  const cooking = useCooking();
   const stores = useMemo(() => mergeStores(store.stores), [store.stores]);
   const activeStore = findStore(stores, store.store || store.defaultStoreId);
   const prefs = store.prefs ?? store.lastPrefs;
@@ -164,12 +165,8 @@ export default function App() {
   }
 
   function generatePlan(nextPrefs: Preferences): string | null {
-    // Meals already cooked today stay put, like locked ones.
-    const keep = store.plan.map((d) => (d.cooked && d.date === today && !d.locked ? { ...d, locked: true } : d));
-    const wasLocked = new Set(store.plan.filter((d) => d.locked).map((d) => d.date));
     const recent = rememberRecent(store.recentRecipeIds, store.plan);
-    const plan = buildPlan(nextPrefs, today, today, keep, recent)
-      .map((d) => (d.locked && !wasLocked.has(d.date) ? { ...d, locked: false } : d));
+    const plan = buildPlan(nextPrefs, today, today, store.plan, recent);
     if (plan.length === 0) return "No recipes match those proteins and dislikes. Try removing a dislike or adding a protein.";
     seen.current = {};
     setStore((s) => ({
@@ -218,9 +215,21 @@ export default function App() {
       });
       flash(adding ? "Added lunch portions to the recipe and grocery list." : "Removed the extra lunch portions.");
     },
+    onSide: (day, sideId) => {
+      const adding = !store.plan.find((d) => d.date === day)?.sideId;
+      patchDay(day, (d) => {
+        const { sideId: had, ...rest } = d;
+        return had ? rest : { ...rest, sideId };
+      });
+      flash(adding ? "Side added to the grocery list." : "Side removed from the grocery list.");
+    },
   };
 
-  const listText = () => groceryListText(groceries, { pantryHave: store.pantryHave, checked: store.groceryChecked, storeName: activeStore.name });
+  const listText = () => {
+    // Once everything is ticked off, copying the whole list is more useful than an empty one.
+    const left = groceries.some((i) => !store.pantryHave[i.key] && !store.groceryChecked[i.key]);
+    return groceryListText(groceries, { pantryHave: store.pantryHave, checked: left ? store.groceryChecked : {}, storeName: activeStore.name });
+  };
 
   function nearMe() {
     if (!navigator.geolocation) {
@@ -271,6 +280,8 @@ export default function App() {
 
       <main id="main" ref={mainRef} tabIndex={-1} className={dest === "cook" ? "main cook-main" : "main"}>
         {saveFailed && <p className="warn" role="alert">This browser is not saving changes. Check that private browsing is off or free up storage.</p>}
+
+        {dest !== "cook" && <TimerBanner cooking={cooking} />}
 
         {!store.onboarded && underlay === "tonight" && (
           <section className="hero-card onboard">
@@ -355,6 +366,7 @@ export default function App() {
             dislikes={prefs.dislikes}
             backLabel={backLabel}
             onBack={() => goBack("recipes")}
+            onSide={actions.onSide}
             onCook={(servings) => { setCookScale({ id: selectedRecipe.id, servings }); go("cook", selectedRecipe.id, routeDay?.date); }}
           />
         )}
@@ -363,7 +375,9 @@ export default function App() {
           <CookMode
             key={cookRecipe.id}
             recipe={cookRecipe}
-            servings={cookScale?.id === cookRecipe.id ? cookScale.servings : cookDay ? cookServings(cookDay) : prefs.servings}
+            cooking={cooking}
+            date={cookDay?.date}
+            servings={cookScale?.id === cookRecipe.id ? cookScale.servings : cookDay ? cookServings(cookDay) : cooking.sessions[cookRecipe.id]?.servings ?? prefs.servings}
             onClose={() => goBack("tonight")}
             onDone={cookDay && !cookDay.cooked ? () => {
               patchDay(cookDay.date, (d) => ({ ...d, cooked: true }));
@@ -432,7 +446,7 @@ export default function App() {
 function SettingsView({ store, setStore, onClear }: { store: AppStore; setStore: (fn: (s: AppStore) => AppStore) => void; onClear: () => void }) {
   return (
     <section className="panel settings">
-      <p className="lede">Everything stays on this device. There is no account.</p>
+      <p className="lede">Your plan is saved on this device. There is no account.</p>
       <fieldset className="field">
         <legend>Default proteins</legend>
         <ProteinPicker

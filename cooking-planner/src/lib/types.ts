@@ -84,6 +84,8 @@ export interface DayPlan {
   batchCook?: boolean;
   /** Extra portions cooked for tomorrow's lunch. */
   extraServings?: number;
+  /** Easy side added to the grocery list for this night. */
+  sideId?: string;
 }
 
 export interface GroceryItem {

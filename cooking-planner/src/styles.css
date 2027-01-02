@@ -258,3 +258,13 @@ details.panel summary { min-height: 44px; cursor: pointer; align-content: center
 .filter-foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin: 12px 0; }
 .custom-store { display: flex; justify-content: space-between; align-items: center; gap: 12px; border-top: 1px solid var(--line); }
 html[data-text-size="xlarge"] .time-line li { padding: 8px 6px; font-size: 0.9rem; }
+.timer-banner { position: sticky; top: calc(8px + env(safe-area-inset-top)); z-index: 9; display: flex; align-items: center; gap: 12px; min-height: 48px; margin-bottom: 12px; padding: 10px 14px; border-radius: 16px; background: var(--surface); border: 1px solid var(--accent); box-shadow: var(--shadow); }
+.timer-banner strong { color: var(--accent); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.timer-banner.done { background: var(--accent); color: var(--accent-ink); }
+.timer-banner.done strong { color: var(--accent-ink); }
+.side-tip p { margin: 0; }
+.side-tip .chip { margin-top: 8px; min-height: 44px; padding: 6px 12px; font-size: 0.95rem; }
+.panel > .solid + .text-btn { display: flex; }
+.cal-options { display: grid; gap: 8px; margin-top: 12px; }
+.cal-options .hint, .cal-options .timing { margin: 0 0 4px; }
+.cal-options .timing:empty { margin: 0; }

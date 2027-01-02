@@ -1,5 +1,6 @@
-import { AISLES, type Aisle, type DayPlan, type GroceryItem, type Recipe } from "./types";
+import { AISLES, type Aisle, type DayPlan, type GroceryItem, type Ingredient, type Recipe } from "./types";
 import { RECIPES, recipeById } from "../data/recipes";
+import { sideById } from "../data/sides";
 
 export type RoundMode = "recipe" | "grocery";
 
@@ -295,15 +296,11 @@ export function aggregateGroceries(
   const lookup = (id: string) => recipes[id] ?? recipeById(id);
   const map = new Map<string, GroceryItem>();
 
-  for (const day of plan) {
-    if (day.leftoverFrom) continue;
-    const recipe = lookup(day.recipeId);
-    if (!recipe) continue;
-    const servings = cookServings(day);
-    for (const ing of recipe.ingredients) {
+  const addAll = (ingredients: Ingredient[], base: number, servings: number) => {
+    for (const ing of ingredients) {
       const unit = canonicalUnit(ing.name, ing.unit);
       const key = groceryKey(ing.name, unit);
-      const scaled = scaleQty(ing.qty, recipe.servings, servings);
+      const scaled = scaleQty(ing.qty, base, servings);
       const add = unit === ing.unit ? scaled : (scaled * VOLUME_TSP[ing.unit]!) / VOLUME_TSP[unit]!;
       const existing = map.get(key);
       if (existing) {
@@ -321,6 +318,15 @@ export function aggregateGroceries(
         });
       }
     }
+  };
+
+  for (const day of plan) {
+    const recipe = lookup(day.recipeId);
+    if (!recipe) continue;
+    if (!day.leftoverFrom) addAll(recipe.ingredients, recipe.servings, cookServings(day));
+    // A side goes with the people eating that night, leftover nights included.
+    const side = sideById(day.sideId);
+    if (side) addAll(side.ingredients, 1, day.servings);
   }
 
   return [...map.values()]

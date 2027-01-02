@@ -1,8 +1,9 @@
 import { recipeById } from "../data/recipes";
+import { sideById } from "../data/sides";
 import { migrateGroceryKey } from "./grocery";
 import { BUILTIN_STORES, DEFAULT_FAVOURITES } from "./stores";
 import { normalizeProteins } from "./protein";
-import { isValidDate, isValidTime, weekdayOf } from "./time";
+import { isValidDate, normalizeTime, weekdayOf } from "./time";
 import { CUISINES, DEFAULT_PREFS, type AppStore, type Cuisine, type DayPlan, type Preferences, type SavedStore, type TextSize, type ThemePref } from "./types";
 
 const KEY = "cook-by-eight-v1";
@@ -51,7 +52,7 @@ function servingsOr(value: unknown, fallback: number): number {
 }
 
 function timeOr(value: unknown, fallback: string): string {
-  return isValidTime(value) ? value : fallback;
+  return normalizeTime(value) ?? fallback;
 }
 
 function clonePrefs(prefs: Partial<Preferences>): Preferences {
@@ -92,6 +93,7 @@ function migratePlan(value: unknown, fallbackServings: number): DayPlan[] {
     if (clean.extraServings !== undefined && !(Number.isInteger(clean.extraServings) && clean.extraServings > 0 && clean.extraServings <= 16)) {
       delete clean.extraServings;
     }
+    if (clean.sideId !== undefined && !sideById(clean.sideId)) delete clean.sideId;
     byDate.set(clean.date, clean);
   }
   const plan = [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
@@ -143,8 +145,14 @@ export function migrateStore(input: Partial<AppStore> & { store?: string }): App
     : [...DEFAULT_FAVOURITES];
   if (!Array.isArray(parsed.favouriteStoreIds) && !favourites.includes(store)) favourites.unshift(store);
 
-  const lastPrefs = clonePrefs(isRecord(parsed.lastPrefs) ? parsed.lastPrefs : {});
-  const prefs = isRecord(parsed.prefs) ? clonePrefs(parsed.prefs) : null;
+  const legacy = !Array.isArray(parsed.recentRecipeIds);
+  const readPrefs = (raw: Partial<Preferences>) => {
+    const out = clonePrefs(raw);
+    // Older versions overwrote the week's cooking days with one day when planning "just today".
+    return legacy && out.scope === "today" && out.cookingDays.length === 1 ? { ...out, cookingDays: [...DEFAULT_PREFS.cookingDays] } : out;
+  };
+  const lastPrefs = readPrefs(isRecord(parsed.lastPrefs) ? parsed.lastPrefs : {});
+  const prefs = isRecord(parsed.prefs) ? readPrefs(parsed.prefs) : null;
   const plan = migratePlan(parsed.plan, (prefs ?? lastPrefs).servings);
   return {
     ...base,

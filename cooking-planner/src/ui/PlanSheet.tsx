@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { toggleProtein } from "../lib/protein";
 import { cookWindowMinutes, explainTimeFit } from "../lib/schedule";
-import { isValidTime } from "../lib/time";
+import { normalizeTime } from "../lib/time";
 import { CUISINES, WEEKDAYS, type Cuisine, type Preferences } from "../lib/types";
 import { Chip, ProteinPicker, Sheet, Stepper } from "./common";
 
@@ -67,7 +67,7 @@ export function PlanSheet({ initial, returning, onGenerate, onClose }: {
 
   const timeField = (label: string, key: "workHomeTime" | "offHomeTime" | "dinnerTime" | "shopTime") => (
     <label className="field">{label}
-      <input type="time" required value={draft[key]} onChange={(e) => { if (isValidTime(e.target.value)) set({ [key]: e.target.value }); }} />
+      <input type="time" defaultValue={draft[key]} onChange={(e) => { const v = normalizeTime(e.target.value); if (v) set({ [key]: v }); }} onBlur={(e) => { e.target.value = draft[key]; }} />
     </label>
   );
 

@@ -1,4 +1,6 @@
 import { recipeById } from "../data/recipes";
+import { sideById, type Side } from "../data/sides";
+import { recipeMentionsDislike } from "./variety";
 import type { DayPlan, Recipe } from "./types";
 
 const NOT_VEG = /garlic|ginger|onion|lemon|lime|chili|cilantro|parsley|mint|dill|potato|tofu/;
@@ -16,29 +18,39 @@ export function vegetableCount(recipe: Recipe): number {
   return count;
 }
 
-const SIDES: Record<Recipe["cuisine"], [string, string[]][]> = {
-  pakistani: [["sliced cucumber and tomato with lemon", ["cucumber", "tomato", "lemon"]], ["a handful of baby carrots", ["carrot"]]],
-  indian: [["sliced cucumber and tomato with lemon", ["cucumber", "tomato", "lemon"]], ["a handful of baby carrots", ["carrot"]]],
-  italian: [["bagged greens with olive oil and lemon", ["greens", "lettuce", "lemon"]], ["steamed frozen broccoli", ["broccoli"]]],
-  mexican: [["bagged coleslaw mix with lime", ["coleslaw", "cabbage", "lime"]], ["sliced bell pepper", ["pepper"]]],
-  "middle-eastern": [["chopped cucumber and tomato", ["cucumber", "tomato"]], ["a handful of baby carrots", ["carrot"]]],
-  "east-asian": [["steamed frozen broccoli", ["broccoli"]], ["smashed cucumber with rice vinegar", ["cucumber"]]],
-  mediterranean: [["bagged greens with olive oil and lemon", ["greens", "lettuce", "lemon"]], ["chopped cucumber and tomato", ["cucumber", "tomato"]]],
-  american: [["bagged greens with a squeeze of lemon", ["greens", "lettuce", "lemon"]], ["a handful of baby carrots", ["carrot"]]],
-  canadian: [["steamed frozen peas", ["pea"]], ["a handful of baby carrots", ["carrot"]]],
+const PAIRINGS: Record<Recipe["cuisine"], string[]> = {
+  pakistani: ["kachumber", "carrots"],
+  indian: ["kachumber", "carrots"],
+  italian: ["greens-oil", "broccoli"],
+  mexican: ["slaw", "pepper"],
+  "middle-eastern": ["chopped", "carrots"],
+  "east-asian": ["broccoli", "smashed"],
+  mediterranean: ["greens-oil", "chopped"],
+  american: ["greens", "carrots"],
+  canadian: ["peas", "carrots"],
 };
 
 /** A two-minute vegetable side for dishes that are light on vegetables. */
-export function easySide(recipe: Recipe, dislikes: string[] = []): string | null {
+export function suggestSide(recipe: Recipe, dislikes: string[] = []): Side | null {
   if (vegetableCount(recipe) >= 3) return null;
   const avoid = dislikes.map((d) => d.trim().toLowerCase()).filter(Boolean);
-  const options = [...SIDES[recipe.cuisine], ["a handful of cherry tomatoes", ["tomato"]] as [string, string[]]];
+  const options = [...PAIRINGS[recipe.cuisine], "cherry"].map((id) => sideById(id)!);
   const dish = `${recipe.title} ${recipe.ingredients.map((i) => i.name).join(" ")}`.toLowerCase();
-  const safe = options.filter(([, words]) => !words.some((w) => avoid.some((d) => d.includes(w) || w.includes(d))));
+  const safe = options.filter((side) =>
+    !side.words.some((w) => avoid.some((d) => d.includes(w) || w.includes(d))) &&
+    !recipeMentionsDislike({ ...recipe, title: side.label, ingredients: side.ingredients }, avoid));
   // Prefer a side whose main vegetable is not already in the dish.
-  const overlap = (words: string[]) => (new RegExp(`\\b${words[0]}`).test(dish) ? 1 : 0);
-  const ok = [...safe].sort((a, b) => overlap(a[1]) - overlap(b[1]))[0];
-  return ok ? ok[0] : null;
+  const overlap = (side: Side) => (new RegExp(`\\b${side.words[0]}`).test(dish) ? 1 : 0);
+  return [...safe].sort((a, b) => overlap(a) - overlap(b))[0] ?? null;
+}
+
+export function easySide(recipe: Recipe, dislikes: string[] = []): string | null {
+  return suggestSide(recipe, dislikes)?.label ?? null;
+}
+
+/** The side already on the grocery list for this night, or else the suggestion. */
+export function sideForDay(day: DayPlan | undefined, recipe: Recipe, dislikes: string[]): Side | null {
+  return sideById(day?.sideId) ?? suggestSide(recipe, dislikes);
 }
 
 export interface WeekSummary {

@@ -1,16 +1,18 @@
 import { DishArt } from "../art";
 import { recipeById } from "../data/recipes";
-import { buildIcs, cookingEvent, eventsForPlan, googleCalendarUrl, shoppingEvent, type CalendarEvent } from "../lib/ics";
-import { currentPlatform, icsDelivery, shareOrDownloadIcs, type IcsDelivery } from "../lib/download";
+import { cookingEvent, eventsForPlan, googleCalendarUrl, shoppingEvent } from "../lib/ics";
+import { mealRequest, planRequest } from "../lib/calendarLink";
+import { sideById } from "../data/sides";
 import { cookServings } from "../lib/grocery";
-import { easySide, weekSummary } from "../lib/health";
+import { sideForDay, weekSummary } from "../lib/health";
 import { homeForDay } from "../lib/plan";
 import { proteinGroup, proteinGroupLabel } from "../lib/protein";
 import { routeHash } from "../lib/route";
-import { REHEAT_MINUTES, explainTimeFit, mealTimes, type MealTimes } from "../lib/schedule";
-import { addDays, formatClock, formatDayLabel, formatWeekday } from "../lib/time";
+import { REHEAT_MINUTES, SETTLE_MINUTES, mealTimes, type MealTimes } from "../lib/schedule";
+import { addDays, formatClock, formatDayLabel, formatWeekday, parseTime } from "../lib/time";
 import { PROTEIN_GROUPS, type DayPlan, type GroceryItem, type Preferences, type ProteinGroup, type Recipe, type SavedStore } from "../lib/types";
-import { servingsLabel } from "./common";
+import { CalendarAction, useCalendar, type CalendarJob, type CalendarTools } from "./Calendar";
+import { SideTip, servingsLabel } from "./common";
 
 export function timesFor(day: DayPlan, recipe: Recipe, prefs: Preferences): MealTimes {
   return mealTimes(homeForDay(prefs, day.weekday), prefs.dinnerTime, day.leftoverFrom ? REHEAT_MINUTES : recipe.totalMin);
@@ -24,6 +26,7 @@ export interface MealActions {
   onLock: (date: string) => void;
   onCooked: (date: string) => void;
   onLunch: (date: string) => void;
+  onSide: (date: string, sideId: string) => void;
 }
 
 function extrasNote(day: DayPlan, plan: DayPlan[]): string[] {
@@ -33,6 +36,8 @@ function extrasNote(day: DayPlan, plan: DayPlan[]): string[] {
     notes.push(`Cook a double batch${next ? ` to cover ${formatWeekday(next.date)}` : ""}.`);
   }
   if (day.extraServings) notes.push(`Includes ${day.extraServings} extra for tomorrow’s lunch.`);
+  const side = sideById(day.sideId);
+  if (side) notes.push(`Side: ${side.label}.`);
   return notes;
 }
 
@@ -68,9 +73,8 @@ export function TonightHome({ today, plan, prefs, tonight, canQuicken, actions }
   }
   const isToday = tonight.date === today;
   const t = timesFor(tonight, recipe, prefs);
-  const fit = explainTimeFit(t.home, prefs.dinnerTime, t.minutes);
-  const side = easySide(recipe, prefs.dislikes);
-  const notes = extrasNote(tonight, plan);
+  const side = sideForDay(tonight, recipe, prefs.dislikes);
+  const notes = extrasNote({ ...tonight, sideId: undefined }, plan);
   const when = isToday ? "tonight" : tonight.date === addDays(today, 1) ? "tomorrow" : formatWeekday(tonight.date);
   const eyebrow = tonight.cooked ? "Cooked. Enjoy." : tonight.leftoverFrom ? `Leftovers ${when}` : isToday ? `Dinner at ${formatClock(t.eat)}` : `Next up · ${when}`;
   const upcoming = plan.filter((d) => d.date >= today);
@@ -98,9 +102,11 @@ export function TonightHome({ today, plan, prefs, tonight, canQuicken, actions }
           </ol>
           {notes.map((note) => <p key={note} className="tag">{note}</p>)}
           {t.late
-            ? <p className="warn">{fit.recipeLine} Dinner moves to {formatClock(t.eat)}.</p>
-            : <p className="hint">{fit.settleMin} min to settle in, so you are ready at {formatClock(fit.readyAt)}.</p>}
-          {side && !tonight.cooked && <p className="side-tip"><strong>Easy side:</strong> {side}.</p>}
+            ? <p className="warn">This takes {t.minutes} min, which is more than you have before {formatClock(prefs.dinnerTime)}. Dinner moves to {formatClock(t.eat)}.</p>
+            : t.spare < SETTLE_MINUTES
+              ? <p className="hint">{t.spare === 0 ? "Start as soon as you get home" : `Start ${t.spare} min after you get home`} to eat on time.</p>
+              : <p className="hint">{SETTLE_MINUTES} min to settle in, so you are ready at {formatClock(parseTime(t.home) + SETTLE_MINUTES)}.</p>}
+          {side && !tonight.cooked && <SideTip side={side} added={Boolean(tonight.sideId)} onToggle={() => actions.onSide(tonight.date, side.id)} />}
         </div>
         {!tonight.leftoverFrom && !tonight.cooked && <button type="button" className="solid" onClick={() => actions.onCook(tonight)}>Start cooking</button>}
         <div className="row-actions hero-actions">
@@ -148,6 +154,7 @@ export function WeekView(props: {
   notify: (msg: string) => void;
 }) {
   const { plan, prefs, actions } = props;
+  const cal = useCalendar(props.notify);
   if (plan.length === 0) {
     return (
       <section className="hero-card onboard">
@@ -164,16 +171,16 @@ export function WeekView(props: {
   }
   const events = eventsForPlan(plan, prefs, props.today, props.groceries, props.store, startTimes, props.pantryHave);
   const summary = weekSummary(plan);
-  const delivery = icsDelivery(currentPlatform());
-
-  async function send(filename: string, list: CalendarEvent[], force?: IcsDelivery) {
-    try {
-      const result = await shareOrDownloadIcs(filename, buildIcs(list), force);
-      if (result === "downloaded") props.notify("Calendar file downloaded. Open it to add the events.");
-    } catch {
-      props.notify("Could not create the calendar file. Try the Google Calendar link.");
-    }
-  }
+  const weekJob: CalendarJob = {
+    filename: "cook-by-eight-week.ics",
+    events,
+    request: () => planRequest(plan, prefs, props.today, props.store, props.pantryHave, startTimes),
+  };
+  const shopJob: CalendarJob = {
+    filename: "grocery-shop.ics",
+    events: [shoppingEvent(prefs, props.today, props.groceries, props.store, props.pantryHave)],
+    request: () => planRequest(plan, prefs, props.today, props.store, props.pantryHave, null),
+  };
 
   return (
     <section>
@@ -233,37 +240,35 @@ export function WeekView(props: {
                   </div>
                 )}
                 {!day.leftoverFrom && (
-                  <CalendarButtons label={recipe.title} event={cookingEvent(day, recipe, t.start)} onFile={(e) => void send(`cook-${day.date}.ics`, [e])} />
+                  <CalendarButtons label={recipe.title} tools={cal} job={{ filename: `cook-${day.date}.ics`, events: [cookingEvent(day, recipe, t.start)], request: () => mealRequest(day, t.start) }} />
                 )}
               </div>
             </article>
           );
         })}
       </div>
-      {events.length > 0 && (
-        <div className="panel">
-          <h2>Calendar</h2>
-          <p className="lede">One file for shopping at {props.store.name}{props.store.address ? `, ${props.store.address}` : ""} plus every upcoming cooking session, each with a 10-minute reminder.</p>
-          <button type="button" className="solid" onClick={() => void send("cook-by-eight-week.ics", events)}>Add all to Calendar</button>
-          {delivery === "share" && (
-            <>
-              <p className="hint">This opens the share sheet. If Calendar is not offered, open the file directly or use the Google Calendar links.</p>
-              <button type="button" className="text-btn" onClick={() => void send("cook-by-eight-week.ics", events, "open")}>Open the file directly</button>
-            </>
-          )}
-          <p className="subhead">Just the grocery shop</p>
-          <CalendarButtons label="grocery shop" event={shoppingEvent(prefs, props.today, props.groceries, props.store, props.pantryHave)} onFile={(e) => void send("grocery-shop.ics", [e])} />
-        </div>
-      )}
+      <div className="panel">
+        <h2>Calendar</h2>
+        {events.length > 0 ? (
+          <>
+            <p className="lede">One file for shopping at {props.store.name}{props.store.address ? `, ${props.store.address}` : ""} plus every upcoming cooking session, each with a 10-minute reminder.</p>
+            <CalendarAction tools={cal} job={weekJob} className="solid">Add all to Calendar</CalendarAction>
+            {cal.mode === "safari" && cal.server && <button type="button" className="text-btn" onClick={() => cal.more(weekJob)}>Other ways to add</button>}
+            <p className="subhead">Just the grocery shop</p>
+          </>
+        ) : <p className="lede">No cooking sessions left in this plan. You can still add your next grocery shop.</p>}
+        <CalendarButtons label="grocery shop" tools={cal} job={shopJob} />
+      </div>
+      {cal.sheet}
     </section>
   );
 }
 
-function CalendarButtons({ event, label, onFile }: { event: CalendarEvent; label: string; onFile: (event: CalendarEvent) => void }) {
+function CalendarButtons({ job, label, tools }: { job: CalendarJob; label: string; tools: CalendarTools }) {
   return (
     <div className="row-actions cal-actions">
-      <button type="button" className="text-btn" onClick={() => onFile(event)}>Calendar file<span className="sr-only"> for {label}</span></button>
-      <a className="text-btn" href={googleCalendarUrl(event)} target="_blank" rel="noreferrer">Google Calendar<span className="sr-only"> for {label}</span></a>
+      <CalendarAction tools={tools} job={job} className="text-btn">Calendar file<span className="sr-only"> for {label}</span></CalendarAction>
+      <a className="text-btn" href={googleCalendarUrl(job.events[0]!)} target="_blank" rel="noreferrer">Google Calendar<span className="sr-only"> for {label}</span></a>
     </div>
   );
 }

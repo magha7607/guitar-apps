@@ -1,5 +1,5 @@
 import { RECIPES, recipeById } from "../data/recipes";
-import { homeTimeForDay, cookWindowMinutes } from "./schedule";
+import { homeTimeForDay, cookWindowMinutes, SETTLE_MINUTES } from "./schedule";
 import { addDays, weekdayOf } from "./time";
 import { proteinGroup } from "./protein";
 import type { DayPlan, Preferences, ProteinGroup, Recipe } from "./types";
@@ -66,6 +66,12 @@ function candidatesFor(
     const repeat = find([], windowMin, none);
     if (repeat.length > 0) return repeat;
   }
+  // Nothing leaves time to settle in, so try meals that still land on time.
+  const snug = find([], windowMin + SETTLE_MINUTES, opts.allowRepeat ? none : used);
+  if (snug.length > 0) {
+    const unseen = snug.filter((r) => !used.has(r.id));
+    return unseen.length > 0 ? unseen : snug;
+  }
   const fresh = find([], Infinity, used);
   if (fresh.length > 0) return quickest(fresh);
   return opts.allowRepeat ? quickest(find([], Infinity, none)) : [];
@@ -121,6 +127,7 @@ export function buildPlan(
       const rec = recipeById(lockedDay.recipeId)!;
       const source = lockedDay.leftoverFrom ? result.find((d) => d.date === lockedDay.leftoverFrom) : undefined;
       let day: DayPlan = { ...lockedDay, servings: prefs.servings };
+      if (day.extraServings) day.extraServings = prefs.servings;
       if (lockedDay.leftoverFrom) {
         if (source && !source.leftoverFrom && source.recipeId === lockedDay.recipeId) {
           source.batchCook = true;
@@ -236,8 +243,8 @@ export function swapMeal(
   let candidates = search(used);
   if (opts.avoid?.length) {
     const unseen = search(new Set([...used, ...opts.avoid]));
-    const fits = (list: Recipe[]) => list.some((r) => r.totalMin <= windowMin);
-    if (unseen.length > 0 && (fits(unseen) || !fits(candidates))) candidates = unseen;
+    const tier = (list: Recipe[]) => (list.some((r) => r.totalMin <= windowMin) ? 0 : list.some((r) => r.totalMin <= windowMin + SETTLE_MINUTES) ? 1 : 2);
+    if (unseen.length > 0 && tier(unseen) <= tier(candidates)) candidates = unseen;
   }
   const picked = pickVariedRecipe(candidates, {
     usedIds: used,
@@ -252,7 +259,7 @@ export function swapMeal(
   const stillBatch = keepBatch && picked.batchFriendly;
   let next = plan.map((d, i) => {
     if (i === idx) {
-      const { extraServings, ...rest } = d;
+      const { extraServings, sideId: _side, ...rest } = d;
       return {
         ...rest,
         recipeId: picked.id,
@@ -261,7 +268,10 @@ export function swapMeal(
         ...(extraServings && picked.batchFriendly ? { extraServings } : {}),
       };
     }
-    if (d.leftoverFrom === date) return stillBatch ? { ...d, recipeId: picked.id, cooked: false } : { ...withoutLeftover(d), locked: false };
+    if (d.leftoverFrom === date) {
+      const { sideId: _side, ...rest } = d;
+      return stillBatch ? { ...rest, recipeId: picked.id, cooked: false } : { ...withoutLeftover(rest), locked: false };
+    }
     return d;
   });
   if (keepBatch && !stillBatch) {
