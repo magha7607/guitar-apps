@@ -24,7 +24,7 @@ ${path.map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="${i === 3 ? 44 : 34}" 
 }
 
 function card() {
-  // A horizontal neck showing frets 5 to 12, high E on top as in tab. The path climbs an A major arpeggio.
+  // A horizontal neck showing frets 5 to 12, high E on top as in tab. The path climbs through roots and fifths (A and E).
   const x0 = 712, y0 = 160, fw = 55, sh = 52, firstFret = 5;
   const open = [40, 45, 50, 55, 59, 64];
   const names = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];

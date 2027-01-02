@@ -6,7 +6,10 @@ import { createRequire } from "node:module";
 import { chromium } from "playwright-core";
 
 const require = createRequire(import.meta.url);
-const { lessonById, LESSONS } = require("../.test-build/src/lib/curriculum.js");
+const curriculum = require("../.test-build/src/lib/curriculum.js");
+const { intermediateLesson } = require("../.test-build/src/lib/intermediate.js");
+const { LESSONS } = curriculum;
+const lessonById = (id) => intermediateLesson(id) ?? curriculum.lessonById(id);
 const { expectedFindAll, expectedFindFret } = require("../.test-build/src/lib/exercises.js");
 const { midiAt, pitchClassOf, pitchClass } = require("../.test-build/src/lib/theory.js");
 
@@ -80,13 +83,13 @@ async function answer(page, e, right = true) {
   await page.locator(`.dock.${right ? "good" : "bad"}`).waitFor();
 }
 const next = (page) => btn(page, /^(Continue|See results)$/).click();
-async function play(page, id) {
+async function play(page, id, saved = "Progress saved.") {
   for (const e of lessonById(id).exercises) {
     await answer(page, e);
     if (e.kind !== "practice") await next(page);
   }
   await page.getByRole("heading", { name: "Lesson complete" }).waitFor();
-  await page.getByText("Progress saved.").waitFor();
+  await page.getByText(saved).waitFor();
 }
 /** Answers whatever generated question is on screen. */
 async function guess(page) {
@@ -135,6 +138,8 @@ await tab(page, "Path");
 
 await btn(page, "Start lesson").click();
 const first = lessonById("low-e-1").exercises;
+await settle(page);
+assert.equal(await page.locator(".choice").count(), 4);
 await answer(page, first[0], false);
 assert.match(await page.locator(".verdict").innerText(), /4 hearts left/);
 await shot(page, "feedback-bad");
@@ -316,6 +321,11 @@ await page.getByRole("heading", { name: "Daily goal" }).waitFor();
 await page.route("**/api/progress", (r) => r.fulfill({ status: 401, body: "{}" }));
 await page.reload();
 await page.getByText("You're signed out").waitFor();
+await btn(page, "Practice as a guest").click();
+await page.getByText("Guest mode.").waitFor();
+await btn(page, "Start lesson").click();
+await play(page, "low-e-1", "Guest mode: this progress");
+await page.getByText("New badge: First lesson").waitFor();
 await page.context().close();
 
 // ---------- lapsed streak and native share ----------

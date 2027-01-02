@@ -15,6 +15,7 @@ const loadYou = () => import("@/components/YouView");
 const LessonPlayer = lazy(loadPlayer);
 const PracticeView = lazy(loadPractice);
 const YouView = lazy(loadYou);
+const loadIntermediate = () => import("@/lib/intermediate");
 
 type Tab = "path" | "practice" | "you";
 const TABS: { id: Tab; label: string; icon: string }[] = [
@@ -34,6 +35,10 @@ async function request(init?: RequestInit): Promise<Progress> {
 export function GuitarApp() {
   const [progress, setProgress] = useState<Progress>(emptyProgress);
   const [load, setLoad] = useState<"loading" | "ready" | "error" | "signed-out">("loading");
+  const [guest, setGuest] = useState(false);
+  const guestRef = useRef(false);
+  const [openFailed, setOpenFailed] = useState(false);
+  const opening = useRef(0);
   const [sync, setSyncStatus] = useState<SyncStatus>("idle");
   const [tab, setTab] = useState<Tab>("path");
   const [track, setTrack] = useState<Track>("main");
@@ -50,7 +55,12 @@ export function GuitarApp() {
 
   const queue = useRef<ReturnType<typeof createSync> | null>(null);
   queue.current ??= createSync(
-    (p) => request({ method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(p) }),
+    async (p) => {
+      if (!guestRef.current) return request({ method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(p) });
+      // Guests have no account to save to, so progress lasts only for this visit.
+      const { badgesFor } = await import("@/lib/merge");
+      return { ...p, badges: badgesFor(p) };
+    },
     apply,
     setSyncStatus,
   );
@@ -105,7 +115,7 @@ export function GuitarApp() {
   useEffect(() => {
     if (load !== "ready") return;
     // Fetch the other screens early so switching tabs is instant.
-    const t = setTimeout(() => void Promise.all([loadPlayer(), loadPractice(), loadYou()]).catch(() => undefined), 800);
+    const t = setTimeout(() => void Promise.all([loadPlayer(), loadPractice(), loadYou(), loadIntermediate()]).catch(() => undefined), 800);
     return () => clearTimeout(t);
   }, [load]);
 
@@ -114,13 +124,27 @@ export function GuitarApp() {
     try { localStorage.setItem("fret-path-track", t); } catch { /* storage unavailable */ }
   };
 
-  const openLesson = useCallback((lesson: Lesson) => {
+  const openLesson = useCallback(async (lesson: Lesson) => {
     if (!document.querySelector(".lesson")) opener.current = document.activeElement as HTMLElement | null;
     void unlockAudio();
-    setOpen((cur) => ({ lesson, key: (cur?.key ?? 0) + 1 }));
+    const ticket = ++opening.current;
+    setOpenFailed(false);
+    let full: Lesson | undefined = lesson;
+    if (lesson.exercises.length === 0 && !lesson.mode) {
+      full = await loadIntermediate().then((m) => m.intermediateLesson(lesson.id), () => undefined);
+      if (ticket !== opening.current) return;
+      if (!full) {
+        setOpen(null);
+        setOpenFailed(true);
+        return;
+      }
+    }
+    const ready = full;
+    setOpen((cur) => ({ lesson: ready, key: (cur?.key ?? 0) + 1 }));
   }, []);
 
   const closeLesson = useCallback(() => {
+    opening.current++;
     setOpen(null);
     setToday(todayStamp());
     requestAnimationFrame(() => (opener.current?.isConnected ? opener.current : document.getElementById("main"))?.focus({ preventScroll: true }));
@@ -141,8 +165,9 @@ export function GuitarApp() {
         {load === "signed-out" && (
           <div className="card stack" role="alert">
             <h2>You're signed out</h2>
-            <p className="muted">Reload the page to sign in again and pick up where you left off.</p>
-            <button className="primary" onClick={() => window.location.reload()}>Reload</button>
+            <p className="muted">Saving progress needs a signed-in account. You can still practice as a guest for this visit.</p>
+            <button className="primary" onClick={() => { guestRef.current = true; setGuest(true); setLoad("ready"); }}>Practice as a guest</button>
+            <button className="ghost wide" onClick={() => window.location.reload()}>Reload</button>
           </div>
         )}
       </main>
@@ -165,6 +190,8 @@ export function GuitarApp() {
         </header>
         <main className="app" id="main" tabIndex={-1}>
           {tab === "path" && <h1 className="sr-only">Your learning path</h1>}
+          {guest && <p className="note small">Guest mode. Progress lasts until you leave or reload this page.</p>}
+          {openFailed && <p className="feedback bad" role="alert">That lesson couldn't load. Check your connection and try again.</p>}
           {sync === "error" && !open && (
             <div className="feedback bad split" role="alert">
               <span>Your latest progress hasn't saved yet.</span>
@@ -189,7 +216,7 @@ export function GuitarApp() {
       </div>
       {open && (
         <Suspense fallback={<div className="lesson"><Loading /></div>}>
-          <LessonPlayer key={open.key} lesson={open.lesson} progress={progress} saveFailed={sync === "error"} onRetrySave={retrySave}
+          <LessonPlayer key={open.key} lesson={open.lesson} progress={progress} guest={guest} saveFailed={sync === "error"} onRetrySave={retrySave}
             update={update} onClose={closeLesson} onOpen={openLesson} />
         </Suspense>
       )}

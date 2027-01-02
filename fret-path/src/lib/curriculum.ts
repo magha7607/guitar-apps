@@ -1,5 +1,5 @@
 import { expectedFindAll, type Exercise, type Highlight, type Lesson, type Unit } from "./exercises";
-import { INTERMEDIATE_UNITS } from "./intermediate";
+import { INTERMEDIATE_UNITS } from "./outline";
 import { deck, mulberry32, shuffle, withDistractors, type Rand } from "./random";
 import { RIFFS, soundingName, type Riff, type RiffNote } from "./riffs";
 import {

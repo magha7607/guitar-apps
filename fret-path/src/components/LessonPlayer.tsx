@@ -22,6 +22,7 @@ export type Update = (change: (p: Progress) => Progress) => Promise<boolean>;
 type Props = {
   lesson: Lesson;
   progress: Progress;
+  guest?: boolean;
   saveFailed: boolean;
   onRetrySave: () => void;
   update: Update;
@@ -156,7 +157,7 @@ export default function LessonPlayer(props: Props) {
                   {levelForXp(progress.xp) > start.level && <p className="small good-text"><strong>Level up! You're now level {levelForXp(progress.xp)}.</strong></p>}
                   {newBadges.map((b) => <p key={b.id} className="small good-text"><strong>New badge: {b.title}</strong></p>)}
                 </div>
-                <p className="muted small" role="status">{saving ? "Saving…" : props.saveFailed ? "" : passed ? "Progress saved." : ""}</p>
+                <p className="muted small" role="status">{!passed || props.saveFailed ? "" : props.guest ? "Guest mode: this progress won't be saved." : saving ? "Saving…" : "Progress saved."}</p>
               </>
             )}
             {missed.length > 0 && (

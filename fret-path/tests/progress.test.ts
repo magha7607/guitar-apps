@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { PGlite } from "@electric-sql/pglite";
 import { mergeProgress } from "../src/lib/merge";
 import {
-  activeStreak, addDays, addXp, dailyXpFor, emptyProgress, isStamp, masteryOf, reviewNote, rollDay, streakState, stringMastery, weakNotes, weekStrip, type Progress,
+  XP_PER_ANSWER, completionBonus, levelForXp, activeStreak, addDays, addXp, dailyXpFor, emptyProgress, isStamp, masteryOf, reviewNote, rollDay, streakState, stringMastery, weakNotes, weekStrip, type Progress,
 } from "../src/lib/progress";
 import { share, sharePayload, SITE_URL } from "../src/lib/share";
 import { loadProgress, saveProgress, type Query } from "../src/lib/store";
@@ -235,4 +235,12 @@ test("link preview image is a 1200x630 PNG", () => {
   assert.equal(png.readUInt32BE(16), 1200);
   assert.equal(png.readUInt32BE(20), 630);
   assert.ok(png.length < 300_000);
+});
+
+test("XP and levels keep the original rates", () => {
+  // 12 correct answers plus the completion bonus, as before this change.
+  const total = 12 * XP_PER_ANSWER + completionBonus(12);
+  assert.equal(total, 147);
+  assert.equal(levelForXp(275), 3);
+  assert.equal(levelForXp(275 + total), 5);
 });

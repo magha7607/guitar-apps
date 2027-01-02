@@ -1,12 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { INTERMEDIATE_UNITS, LESSONS, UNITS, lessonAfter, lessonById, lessonUnlocked, nextLesson, unlockedUnitIds } from "../src/lib/curriculum";
+import { INTERMEDIATE_UNITS, LESSONS as OUTLINE, UNITS, lessonAfter, lessonById as outlineById, lessonUnlocked, nextLesson, unlockedUnitIds } from "../src/lib/curriculum";
 import { expectedFindAll, expectedFindFret, type Exercise, type Lesson } from "../src/lib/exercises";
-import { DRILLS, buildDrill } from "../src/lib/intermediate";
+import { DRILLS, INTERMEDIATE_LESSONS, buildDrill, intermediateLesson } from "../src/lib/intermediate";
 import { riffById, soundingName } from "../src/lib/riffs";
 import { PLACEMENT_SIZE } from "../src/lib/placement";
 import { adaptForSound, explain, fretboardDrill, needsSound, placementLesson, retryOf, reviewLesson, statsFor, usesHearts } from "../src/lib/session";
 import { isNatural, midiAt, namesMatch, pitchClass, pitchClassOf, type Spot } from "../src/lib/theory";
+
+const lessonById = (id: string) => intermediateLesson(id) ?? outlineById(id);
+const LESSONS = OUTLINE.map((l) => lessonById(l.id)!);
 
 const LEGACY_IDS = [
   "low-e-1", "low-e-2", "low-e-3", "a-1", "a-2", "acc-1", "acc-2", "acc-3", "oct-1", "oct-2", "d-1", "d-2", "g-1", "g-2",
@@ -19,11 +22,12 @@ const inRange = (s: Spot, [a, b]: [number, number]) => s.string >= 0 && s.string
 
 function check(e: Exercise, where: string) {
   const msg = `${where}: ${e.prompt}`;
-  assert.ok(!/undefined|NaN/.test(JSON.stringify(e)), msg);
+  assert.ok(!/undefined|NaN|\b[aA] octave/.test(JSON.stringify(e)), msg);
   if ("choices" in e) {
     assert.ok(e.choices.includes(e.answer), `answer missing in ${msg}`);
     assert.equal(new Set(e.choices).size, e.choices.length, msg);
-    assert.ok(e.choices.length >= 3, msg);
+    // A triad has only three inversions.
+    assert.equal(e.choices.length, e.prompt.endsWith("Which inversion is it?") ? 3 : 4, msg);
   }
   if (e.kind === "name-note" || e.kind === "hear-note") {
     const midi = midiAt(e.string, e.fret);
@@ -63,6 +67,12 @@ const checkLesson = (l: Lesson) => {
 test("every original lesson id survives, in order", () => {
   assert.deepEqual(UNITS.flatMap((u) => u.lessons.map((l) => l.id)), LEGACY_IDS);
   assert.equal(new Set(LESSONS.map((l) => l.id)).size, LESSONS.length);
+});
+
+test("the outline matches the lessons that load on demand", () => {
+  const listed = INTERMEDIATE_UNITS.flatMap((u) => u.lessons.map((l) => l.id));
+  assert.deepEqual(INTERMEDIATE_LESSONS.map((l) => l.id), listed);
+  assert.ok(UNITS.every((u) => u.lessons.every((l) => l.exercises.length > 0)));
 });
 
 test("every lesson question is answerable", () => LESSONS.forEach(checkLesson));
