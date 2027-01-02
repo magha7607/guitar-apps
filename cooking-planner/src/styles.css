@@ -97,8 +97,24 @@ a { text-decoration: none; }
 
 .store-scroll { display: flex; gap: 8px; overflow-x: auto; padding: 8px 0; }
 .store-chip { border-radius: 999px; gap: 8px; padding: 6px 12px 6px 6px; flex: 0 0 auto; }
-.store-chip .mono { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--bg) 70%, var(--surface)); font-size: 11px; font-weight: 750; }
+.store-chip .mono {
+  width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center;
+  background: color-mix(in srgb, var(--ink) 14%, var(--surface));
+  color: var(--ink); font-size: 11px; font-weight: 750; letter-spacing: 0.02em;
+}
 .store-chip.on { background: var(--accent); color: var(--accent-ink); }
+.store-chip.on .mono { background: var(--accent-ink); color: var(--accent); }
+.shop-actions, .shop-views { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+.shop-actions { display: grid; grid-template-columns: repeat(4, 1fr); }
+.shop-action {
+  min-height: 52px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface);
+  color: var(--ink); display: grid; justify-items: center; align-content: center; gap: 2px;
+  padding: 6px 4px; font-size: 0.72rem; text-align: center;
+}
+.shop-views { flex-wrap: nowrap; }
+.shop-views .ghost { min-height: 44px; padding: 8px 12px; }
+.view-toggle { display: flex; gap: 6px; margin-right: auto; }
+.view-toggle .chip { min-height: 44px; }
 .progress { display: grid; gap: 8px; margin: 12px 0; }
 .progress-track { height: 8px; background: var(--line); border-radius: 99px; overflow: hidden; }
 .progress-track i { display: block; height: 100%; background: var(--accent); border-radius: 99px; }

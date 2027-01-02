@@ -656,15 +656,29 @@ function ShopView(props: {
           </button>
         ))}
       </div>
-      <div className="row-actions">
-        <button type="button" className="ghost" onClick={props.onAdd}>Add a store</button>
-        <button type="button" className="ghost" onClick={props.onNearMe}>Near me</button>
-        <button type="button" className="ghost" onClick={() => props.onDefault(props.active.id)}>Make default</button>
-        <a className="ghost link-btn" href={mapsDirectionsUrl(props.active.address ? `${props.active.name} ${props.active.address}` : `${props.active.name} Toronto`)} target="_blank" rel="noreferrer">Directions</a>
+      <div className="shop-actions" role="toolbar" aria-label="Store actions">
+        <button type="button" className="shop-action" onClick={props.onAdd} aria-label="Add a store">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
+          <span>Add</span>
+        </button>
+        <button type="button" className="shop-action" onClick={props.onNearMe} aria-label="Near me">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 21s6-5.2 6-10a6 6 0 1 0-12 0c0 4.8 6 10 6 10z" fill="none" stroke="currentColor" strokeWidth="1.8" /><circle cx="12" cy="11" r="2" fill="currentColor" /></svg>
+          <span>Near me</span>
+        </button>
+        <button type="button" className="shop-action" onClick={() => props.onDefault(props.active.id)} aria-label="Make default">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 4.5l2.2 4.6 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5L4.8 9.8l5-.7z" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" /></svg>
+          <span>Default</span>
+        </button>
+        <a className="shop-action" href={mapsDirectionsUrl(props.active.address ? `${props.active.name} ${props.active.address}` : `${props.active.name} Toronto`)} target="_blank" rel="noreferrer" aria-label="Directions">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5 12h12M13 6l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+          <span>Directions</span>
+        </a>
       </div>
-      <div className="row-actions">
-        <button type="button" className={props.store.shopView === "aisles" ? "chip on" : "chip"} onClick={() => props.onView("aisles")}>Aisles</button>
-        <button type="button" className={props.store.shopView === "list" ? "chip on" : "chip"} onClick={() => props.onView("list")}>List</button>
+      <div className="shop-views">
+        <div className="view-toggle" role="group" aria-label="Grocery view">
+          <button type="button" className={props.store.shopView === "aisles" ? "chip on" : "chip"} onClick={() => props.onView("aisles")}>Aisles</button>
+          <button type="button" className={props.store.shopView === "list" ? "chip on" : "chip"} onClick={() => props.onView("list")}>List</button>
+        </div>
         <button type="button" className="ghost" onClick={props.onCopy}>Copy</button>
         <button type="button" className="ghost" onClick={props.onShare}>Share</button>
       </div>
