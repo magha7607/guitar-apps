@@ -1,17 +1,18 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { horizontalFrame, layoutNeck } from "../music/neckGeometry";
 import {
   FRETS,
   MARKERS,
-  STRING_NAMES,
-  STRING_SHORT,
+  NATURAL,
   STRING_WIDTH,
-  noteLabel,
-  pcOf,
   type Spelling,
 } from "../music/theory";
+import { soundingLabel, soundingPc, stringName, stringShort } from "../music/training";
 
-export type CellMark = "none" | "target" | "correct" | "wrong" | "selected" | "highlight" | "root";
+export type CellMark = "none" | "target" | "correct" | "wrong" | "selected" | "highlight" | "root" | "blue" | "active";
+
+export type Marks = Record<string, { kind: CellMark; label?: string }>;
+const ALL_FRETS: number[] = [...FRETS];
 
 export type FretboardProps = {
   orientation: "horizontal" | "vertical";
@@ -21,7 +22,11 @@ export type FretboardProps = {
   selected?: { s: number; f: number } | null;
   highlightPc?: number | null;
   target?: { s: number; f: number } | null;
-  marks?: Record<string, { kind: CellMark; label?: string }>;
+  marks?: Marks;
+  /** Semitone offset for alternate tuning, -1 for half step down. */
+  shift?: number;
+  /** Keeps note names out of accessible labels during a quiz. */
+  hideNames?: boolean;
   dimStrings?: boolean[] | null;
   activeStrings?: boolean[] | null;
   range?: [number, number] | null;
@@ -30,9 +35,11 @@ export type FretboardProps = {
   onTap: (s: number, f: number) => void;
 };
 
-function markerFill(kind: CellMark): { fill: string; text: string } {
-  if (kind === "correct") return { fill: "#2f9e6b", text: "#ffffff" };
-  if (kind === "wrong") return { fill: "#c4534a", text: "#ffffff" };
+export function markerFill(kind: CellMark): { fill: string; text: string } {
+  if (kind === "correct") return { fill: "#1c7a4e", text: "#ffffff" };
+  if (kind === "wrong") return { fill: "#b23a31", text: "#ffffff" };
+  if (kind === "blue") return { fill: "#8fb8ff", text: "#0d1b33" };
+  if (kind === "active") return { fill: "#ffffff", text: "#1a140c" };
   if (kind === "target" || kind === "selected") return { fill: "#d8ab63", text: "#1a140c" };
   if (kind === "root") return { fill: "#d8ab63", text: "#1a140c" };
   if (kind === "highlight") return { fill: "#38d9b4", text: "#06241c" };
@@ -42,15 +49,24 @@ function markerFill(kind: CellMark): { fill: string; text: string } {
 export function Fretboard(props: FretboardProps) {
   const box = useRef<HTMLDivElement | null>(null);
   const [size, setSize] = useState({ w: 960, h: 280 });
-  const frets = props.frets ?? [...FRETS];
+  const frets = props.frets ?? ALL_FRETS;
   const horizontal = props.orientation === "horizontal";
+  const shift = props.shift ?? 0;
+  const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
+  const [focus, setFocus] = useState<{ s: number; f: number } | null>(null);
+  const pcOf = (s: number, f: number) => soundingPc(s, f, shift);
+  const nameOf = (s: number, f: number) => soundingLabel(pcOf(s, f), props.spelling, shift);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = box.current;
     if (!el) return;
     const update = () => {
       const r = el.getBoundingClientRect();
-      if (r.width > 0) setSize({ w: Math.round(r.width), h: Math.round(r.height) });
+      if (r.width > 0) {
+        const w = Math.round(r.width);
+        const h = Math.round(r.height);
+        setSize((prev) => (prev.w === w && prev.h === h ? prev : { w, h }));
+      }
     };
     update();
     const ro = new ResizeObserver(update);
@@ -98,15 +114,13 @@ export function Fretboard(props: FretboardProps) {
     if (props.questionMark && props.target && props.target.s === s && props.target.f === f) return "?";
     if (props.marks?.[key]?.label) return props.marks[key].label || "";
     if (props.showNotes === "none") {
-      if (props.selected && props.selected.s === s && props.selected.f === f) return noteLabel(pc, props.spelling);
-      return "";
+      const picked = props.selected && props.selected.s === s && props.selected.f === f;
+      return picked || (props.highlightPc != null && pc === props.highlightPc) ? nameOf(s, f) : "";
     }
-    if (props.showNotes === "natural") {
-      const naturals = [0, 2, 4, 5, 7, 9, 11];
-      if (!naturals.includes(pc)) return "";
-      return noteLabel(pc, "sharps");
+    if (props.showNotes === "natural" && !NATURAL[pc]) {
+      return props.highlightPc === pc ? nameOf(s, f) : "";
     }
-    return noteLabel(pc, props.spelling);
+    return nameOf(s, f);
   }
 
   function kindFor(s: number, f: number): CellMark {
@@ -145,7 +159,28 @@ export function Fretboard(props: FretboardProps) {
     return layout.inlays(f);
   }
 
-  const id = horizontal ? "neck-h" : "neck-v";
+  const id = `neck-${uid}`;
+  const anchor = [focus, props.target, props.selected].find((c) => c && frets.includes(c.f)) ?? {
+    s: Math.max(0, props.dimStrings ? props.dimStrings.indexOf(true) : 0),
+    f: frets[0],
+  };
+  const moveFocus = (s: number, f: number, key: string): boolean => {
+    const i = frets.indexOf(f);
+    let ns = s;
+    let ni = i;
+    const along: Record<string, number> = horizontal ? { ArrowLeft: -1, ArrowRight: 1 } : { ArrowUp: -1, ArrowDown: 1 };
+    const across: Record<string, number> = horizontal ? { ArrowUp: 1, ArrowDown: -1 } : { ArrowLeft: -1, ArrowRight: 1 };
+    if (key in along) ni = Math.max(0, Math.min(frets.length - 1, i + along[key]));
+    else if (key in across) ns = Math.max(0, Math.min(5, s + across[key]));
+    else if (key === "Home") ni = 0;
+    else if (key === "End") ni = frets.length - 1;
+    else return false;
+    setFocus({ s: ns, f: frets[ni] });
+    box.current?.querySelector<SVGElement>(`[data-cell="${ns}-${frets[ni]}"]`)?.focus();
+    return true;
+  };
+  // Labels shrink to fit small markers on compact necks.
+  const fit = Math.min(1, noteR / 10);
 
   return (
     <div ref={box} className={`fretboard fretboard-${props.orientation}`}>
@@ -156,8 +191,9 @@ export function Fretboard(props: FretboardProps) {
         preserveAspectRatio="xMidYMid meet"
         data-note-r={noteR.toFixed(2)}
         data-inlay-r={inlayR.toFixed(2)}
-        role="img"
-        aria-label={`Guitar fretboard, frets ${frets[0]} to ${frets[frets.length - 1]}`}
+        role="group"
+        aria-label={`Guitar fretboard, frets ${frets[0]} to ${frets[frets.length - 1]}. Use arrow keys to move.`}
+        style={fit < 1 ? ({ "--note-fit": fit.toFixed(2) } as CSSProperties) : undefined}
       >
         <defs>
           <linearGradient id={`${id}-wood`} x1="0" y1="0" x2={horizontal ? "0" : "1"} y2={horizontal ? "1" : "0"}>
@@ -197,6 +233,7 @@ export function Fretboard(props: FretboardProps) {
             dimStrings={props.dimStrings}
             activeStrings={props.activeStrings}
             vibrating={props.vibrating}
+            shift={shift}
           />
         ) : (
           <VerticalNeck
@@ -207,12 +244,13 @@ export function Fretboard(props: FretboardProps) {
             dimStrings={props.dimStrings}
             activeStrings={props.activeStrings}
             vibrating={props.vibrating}
+            shift={shift}
           />
         )}
 
         {frets.map((f) =>
           inlayPoints(f).map((p, i) => (
-            <g key={`inlay-${f}-${i}`} pointerEvents="none" data-inlay={`${f}-${i}`}>
+            <g key={`inlay-${f}-${i}`} pointerEvents="none" aria-hidden="true" data-inlay={`${f}-${i}`}>
               <circle cx={p.x} cy={p.y + 1} r={inlayR} fill="#1a100a" opacity="0.28" />
               <circle cx={p.x} cy={p.y} r={inlayR} fill={`url(#${id}-pearl)`} stroke="#d8c49a" strokeWidth="0.8" />
             </g>
@@ -229,9 +267,9 @@ export function Fretboard(props: FretboardProps) {
             const dim = props.dimStrings ? !props.dimStrings[s] : props.activeStrings ? !props.activeStrings[s] : false;
             const parts = label.split("/");
             return (
-              <g key={`note-${s}-${f}`} opacity={dim && kind === "none" ? 0.55 : 1} pointerEvents="none" data-note={`${s}-${f}`}>
+              <g key={`note-${s}-${f}`} opacity={dim && kind === "none" ? 0.55 : 1} pointerEvents="none" aria-hidden="true" data-note={`${s}-${f}`}>
                 {kind !== "none" ? (
-                  <circle cx={c.x} cy={c.y} r={layout.ringR} fill="none" stroke={colors.fill} strokeWidth="2" />
+                  <circle cx={c.x} cy={c.y} r={layout.ringR} fill="none" stroke={colors.fill} strokeWidth={kind === "active" ? 3.5 : 2} strokeDasharray={kind === "wrong" ? "3 2.5" : undefined} />
                 ) : null}
                 <circle cx={c.x} cy={c.y + 1.1} r={noteR} fill="#1a100a" opacity="0.32" />
                 <circle
@@ -269,12 +307,13 @@ export function Fretboard(props: FretboardProps) {
         {frets.flatMap((f) =>
           [0, 1, 2, 3, 4, 5].map((s) => {
             const boxCell = cellBox(s, f);
-            const label = noteLabel(pcOf(s, f), props.spelling);
+            const mark = props.marks?.[`${s}-${f}`];
+            const spoken = props.hideNames ? (mark?.label ? `, ${mark.label}` : "") : `, ${nameOf(s, f)}`;
             const onKey = (e: KeyboardEvent<SVGRectElement>) => {
               if (e.key === "Enter" || e.key === " ") {
                 e.preventDefault();
                 props.onTap(s, f);
-              }
+              } else if (moveFocus(s, f, e.key)) e.preventDefault();
             };
             return (
               <rect
@@ -284,9 +323,12 @@ export function Fretboard(props: FretboardProps) {
                 width={boxCell.w}
                 height={boxCell.h}
                 fill="transparent"
+                className="fret-cell"
+                data-cell={`${s}-${f}`}
                 role="button"
-                tabIndex={0}
-                aria-label={`${STRING_NAMES[s]} string, fret ${f}, ${label}`}
+                tabIndex={anchor.s === s && anchor.f === f ? 0 : -1}
+                aria-label={`${stringName(s, shift)} string, fret ${f}${spoken}`}
+                onFocus={() => setFocus({ s, f })}
                 style={{ cursor: "pointer" }}
                 onClick={() => props.onTap(s, f)}
                 onKeyDown={onKey}
@@ -311,11 +353,12 @@ function HorizontalNeck(props: {
   dimStrings?: boolean[] | null;
   activeStrings?: boolean[] | null;
   vibrating?: { s: number; f: number } | null;
+  shift: number;
 }) {
   const { geom, frets, id } = props;
   const hasOpen = frets[0] === 0;
   return (
-    <g>
+    <g aria-hidden="true">
       <rect x={geom.left - 8} y={geom.top - 8} width={geom.right - geom.left + 16} height={geom.bottom - geom.top + 16} rx="10" fill="#120e0c" />
       <rect x={geom.left} y={geom.top} width={geom.right - geom.left} height={geom.bottom - geom.top} fill={`url(#${id}-wood)`} />
       <rect x={geom.left} y={geom.top} width={geom.right - geom.left} height={geom.bottom - geom.top} filter={`url(#${id}-grain)`} opacity="0.42" />
@@ -342,14 +385,16 @@ function HorizontalNeck(props: {
         const wound = s < 4;
         const vib = props.vibrating?.s === s;
         return (
-          <g key={`str-${s}`} opacity={active ? 1 : 0.35} className={vib ? "string-vibrate" : undefined}>
+          <g key={`str-${s}`} className={vib ? "string-vibrate" : undefined}>
+            <g opacity={active ? 1 : 0.35}>
             <line x1={geom.left} y1={y + 1.1} x2={geom.right} y2={y + 1.1} stroke="#1a100a" strokeWidth={STRING_WIDTH[s] + 1.4} opacity="0.45" />
             <line x1={geom.left} y1={y} x2={geom.right} y2={y} stroke={wound ? "#e2c79a" : "#eceeef"} strokeWidth={STRING_WIDTH[s]} strokeLinecap="round" />
             {wound ? (
               <line x1={geom.left} y1={y} x2={geom.right} y2={y} stroke="#8d704e" strokeWidth={STRING_WIDTH[s] * 0.62} strokeDasharray="1.1 2.6" opacity="0.7" />
             ) : null}
-            <text className="string-name" x={geom.left - 12} y={y} textAnchor="end" dominantBaseline="central" fontFamily="DM Sans, sans-serif" fontWeight="600">
-              {STRING_SHORT[s]}
+            </g>
+            <text className="string-name" opacity={active ? 1 : 0.75} x={geom.left - 12} y={y} textAnchor="end" dominantBaseline="central" fontFamily="DM Sans, sans-serif" fontWeight="600">
+              {stringShort(s, props.shift)}
             </text>
           </g>
         );
@@ -377,12 +422,13 @@ function VerticalNeck(props: {
   dimStrings?: boolean[] | null;
   activeStrings?: boolean[] | null;
   vibrating?: { s: number; f: number } | null;
+  shift: number;
 }) {
   const { geom, frets, id } = props;
   const hasOpen = frets[0] === 0;
   const nutY = hasOpen ? geom.header + geom.rh : geom.header;
   return (
-    <g>
+    <g aria-hidden="true">
       <rect x={geom.left - 6} y={geom.header - 6} width={geom.right - geom.left + 12} height={geom.bottom - geom.header + 12} rx="10" fill="#120e0c" />
       <rect x={geom.left} y={geom.header} width={geom.right - geom.left} height={geom.bottom - geom.header} fill={`url(#${id}-wood)`} />
       <rect x={geom.left} y={geom.header} width={geom.right - geom.left} height={geom.bottom - geom.header} filter={`url(#${id}-grain)`} opacity="0.42" />
@@ -406,14 +452,16 @@ function VerticalNeck(props: {
         const wound = s < 4;
         const vib = props.vibrating?.s === s;
         return (
-          <g key={`str-${s}`} opacity={active ? 1 : 0.35} className={vib ? "string-vibrate" : undefined}>
+          <g key={`str-${s}`} className={vib ? "string-vibrate" : undefined}>
+            <g opacity={active ? 1 : 0.35}>
             <line x1={x + 1} y1={geom.header} x2={x + 1} y2={geom.bottom} stroke="#1a100a" strokeWidth={STRING_WIDTH[s] + 1.3} opacity="0.45" />
             <line x1={x} y1={geom.header} x2={x} y2={geom.bottom} stroke={wound ? "#e2c79a" : "#eceeef"} strokeWidth={STRING_WIDTH[s]} strokeLinecap="round" />
             {wound ? (
               <line x1={x} y1={geom.header} x2={x} y2={geom.bottom} stroke="#8d704e" strokeWidth={STRING_WIDTH[s] * 0.62} strokeDasharray="1.1 2.6" opacity="0.7" />
             ) : null}
-            <text className="string-name" x={x} y="15" textAnchor="middle" fontFamily="DM Sans, sans-serif" fontWeight="600">
-              {STRING_SHORT[s]}
+            </g>
+            <text className="string-name" opacity={active ? 1 : 0.75} x={x} y="15" textAnchor="middle" fontFamily="DM Sans, sans-serif" fontWeight="600">
+              {stringShort(s, props.shift)}
             </text>
           </g>
         );

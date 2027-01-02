@@ -96,7 +96,7 @@ export function loadTunerPrefs(): TunerPrefs {
     const raw = localStorage.getItem(KEY);
     if (!raw) return { a4: 440, tuning: "standard" };
     const parsed = JSON.parse(raw) as Partial<TunerPrefs>;
-    const a4 = typeof parsed.a4 === "number" ? Math.min(446, Math.max(432, Math.round(parsed.a4))) : 440;
+    const a4 = typeof parsed.a4 === "number" && Number.isFinite(parsed.a4) ? Math.min(446, Math.max(432, Math.round(parsed.a4))) : 440;
     const tuning = TUNINGS.some((item) => item.id === parsed.tuning) ? parsed.tuning! : "standard";
     return { a4, tuning };
   } catch {
@@ -105,5 +105,21 @@ export function loadTunerPrefs(): TunerPrefs {
 }
 
 export function saveTunerPrefs(prefs: TunerPrefs) {
-  localStorage.setItem(KEY, JSON.stringify(prefs));
+  try {
+    localStorage.setItem(KEY, JSON.stringify(prefs));
+  } catch {
+    // Preferences last for this visit only when storage is blocked.
+  }
+}
+
+export const TUNING_NOTES: Partial<Record<TuningId, string>> = {
+  standard: "Used on most Pearl Jam records.",
+  "half-step": "Eb standard, the tuning behind most Guns N' Roses songs. Every shape sounds one fret lower.",
+  "drop-d": "One-finger power chords on the low strings. Used on Even Flow.",
+  "open-g": "Strummed open, it's a G major chord. Used on Daughter.",
+  "d-standard": "A heavier, looser feel, two frets below standard.",
+};
+
+export function isTuningId(id: unknown): id is TuningId {
+  return TUNINGS.some((t) => t.id === id);
 }

@@ -1,3 +1,5 @@
+import type { TuningId } from "../music/tunings";
+
 export type Stroke = "D" | "U" | "·";
 
 export type StrumPattern = {
@@ -28,6 +30,9 @@ export type BandSong = {
   feel: string;
   difficulty: string;
   tip: string;
+  tuningId: TuningId;
+  /** Scale to solo with, in the shapes the hand plays. */
+  scale: { kind: "minor" | "major" | "blues"; key: string };
   songsterr: string;
   ultimate: string;
 };
@@ -90,12 +95,28 @@ export const PATTERNS: StrumPattern[] = [
     note: "Leave the downstroke on beat 2 silent, then catch the off-beats.",
   },
   {
+    id: "downstrokes",
+    name: "Rock downstrokes",
+    meter: "4/4",
+    counts: ["1", "&", "2", "&", "3", "&", "4", "&"],
+    strokes: ["D", "D", "D", "D", "D", "D", "D", "D"],
+    note: "Eight driving downstrokes. Rest the edge of your palm near the bridge for a tight chug.",
+  },
+  {
+    id: "push",
+    name: "Rock push",
+    meter: "4/4",
+    counts: ["1", "&", "2", "&", "3", "&", "4", "&"],
+    strokes: ["D", "·", "D", "U", "·", "U", "D", "U"],
+    note: "Push the next chord in on the last upstroke, half a beat early. Common in hard-rock choruses.",
+  },
+  {
     id: "waltz",
     name: "Waltz",
     meter: "3/4",
     counts: ["1", "&", "2", "&", "3", "&"],
     strokes: ["D", "·", "D", "U", "D", "U"],
-    note: "Three beats. Set the metronome to 3/4 before you play along.",
+    note: "Three beats. The metronome switches to 3/4 for you.",
   },
   {
     id: "six",
@@ -103,7 +124,7 @@ export const PATTERNS: StrumPattern[] = [
     meter: "6/8",
     counts: ["1", "2", "3", "4", "5", "6"],
     strokes: ["D", "·", "·", "D", "U", "·"],
-    note: "For songs that sway. Set the metronome to 6/8.",
+    note: "For songs that sway. The metronome switches to 6/8 for you.",
   },
 ];
 
@@ -314,28 +335,34 @@ function band(artist: string, song: Omit<BandSong, "songsterr" | "ultimate">): B
   return { ...song, ...searchLinks(artist, song.title) };
 }
 
+const std = { tuning: "Standard", tuningId: "standard" } as const;
+const half = { tuning: "Half step down", tuningId: "half-step" } as const;
+const minor = (key: string) => ({ kind: "minor", key }) as const;
+const major = (key: string) => ({ kind: "major", key }) as const;
+const blues = (key: string) => ({ kind: "blues", key }) as const;
+
 export const PEARL_JAM: BandSong[] = [
-  band("Pearl Jam", { title: "Black", key: "E major", tuning: "Standard", chords: "E, A, C#m, B", feel: "Slow 4/4 ballad", difficulty: "Intermediate", tip: "The verse stays quiet; save the louder strum for the chorus lift." }),
-  band("Pearl Jam", { title: "Alive", key: "A major", tuning: "Standard", chords: "A, C, D, G", feel: "Driving eighth-note rock", difficulty: "Intermediate", tip: "The signature part is the opening guitar figure, not the vocal melody." }),
-  band("Pearl Jam", { title: "Even Flow", key: "D", tuning: "Standard", chords: "D5, C5, G5", feel: "Syncopated rock groove", difficulty: "Advanced", tip: "Learn the main riff slowly before adding the vocal rhythm." }),
-  band("Pearl Jam", { title: "Yellow Ledbetter", key: "E major", tuning: "Standard", chords: "E, B, C#m, A", feel: "Relaxed 4/4", difficulty: "Intermediate", tip: "The intro is a repeating single-note figure over the E chord tones." }),
-  band("Pearl Jam", { title: "Jeremy", key: "A", tuning: "Standard", chords: "A, C, D, G", feel: "Mid-tempo rock", difficulty: "Intermediate", tip: "Keep the verse tight and dry so the chorus can open up." }),
-  band("Pearl Jam", { title: "Better Man", key: "D major", tuning: "Standard", chords: "D, G, A", feel: "Campfire 4/4", difficulty: "Beginner", tip: "This one sits well on the campfire pattern once the three chords are clean." }),
-  band("Pearl Jam", { title: "Daughter", key: "G major", tuning: "Standard", chords: "G, C, D", feel: "Gentle 4/4", difficulty: "Beginner", tip: "Let the open strings ring; the song does not need a hard strum." }),
-  band("Pearl Jam", { title: "Elderly Woman Behind the Counter in a Small Town", key: "D major", tuning: "Standard", chords: "D, A, G", feel: "Acoustic 4/4", difficulty: "Beginner", tip: "A good first full song after D, A, and G are comfortable." }),
-  band("Pearl Jam", { title: "Last Kiss", key: "G major", tuning: "Standard", chords: "G, Em, C, D", feel: "Doo-wop 4/4", difficulty: "Beginner", tip: "The progression is the old doo-wop loop; keep every change on beat 1." }),
-  band("Pearl Jam", { title: "Just Breathe", key: "G major", tuning: "Standard", chords: "G, C, Em, D", feel: "Slow ballad", difficulty: "Beginner", tip: "Use the ballad pattern and leave space after each chord." }),
+  band("Pearl Jam", { title: "Black", key: "E major", ...std, scale: major("E"), chords: "E, A, C, Em", feel: "Slow 4/4 ballad", difficulty: "Intermediate", tip: "The verse stays quiet; save the louder strum for the chorus lift." }),
+  band("Pearl Jam", { title: "Alive", key: "A", ...std, scale: minor("A"), chords: "A, G, F, C, D", feel: "Driving eighth-note rock", difficulty: "Intermediate", tip: "Warm up in A minor pentatonic. The long outro solo lives in those boxes." }),
+  band("Pearl Jam", { title: "Even Flow", key: "D", tuning: "Drop D", tuningId: "drop-d", scale: blues("D"), chords: "D5, C5, G5", feel: "Syncopated rock groove", difficulty: "Advanced", tip: "Learn the main riff slowly with the speed trainer before adding the swing." }),
+  band("Pearl Jam", { title: "Yellow Ledbetter", key: "E major", ...std, scale: major("E"), chords: "E, B, A", feel: "Relaxed 4/4", difficulty: "Intermediate", tip: "Practice hammer-ons inside barre shapes. The intro decorates each chord with double stops." }),
+  band("Pearl Jam", { title: "Jeremy", key: "A", ...std, scale: minor("A"), chords: "A, C, D, G", feel: "Mid-tempo rock", difficulty: "Intermediate", tip: "Keep the verse tight and dry so the chorus can open up." }),
+  band("Pearl Jam", { title: "Better Man", key: "D", ...std, scale: minor("D"), chords: "F, Em, D", feel: "Mid-tempo 4/4", difficulty: "Intermediate", tip: "Start with muted, sparse strums and open up as the song builds." }),
+  band("Pearl Jam", { title: "Daughter", key: "G major", tuning: "Open G", tuningId: "open-g", scale: major("G"), chords: "G, C, D", feel: "Gentle 4/4", difficulty: "Intermediate", tip: "In open G, one finger across the strings makes a major chord. Let the open strings ring." }),
+  band("Pearl Jam", { title: "Elderly Woman Behind the Counter in a Small Town", key: "D major", ...std, scale: major("D"), chords: "D, C, G, A", feel: "Acoustic 4/4", difficulty: "Beginner", tip: "A good first full song. Keep the strumming hand moving through every change." }),
+  band("Pearl Jam", { title: "Last Kiss", key: "G major", ...std, scale: major("G"), chords: "G, Em, C, D", feel: "Doo-wop 4/4", difficulty: "Beginner", tip: "The progression is the old doo-wop loop; keep every change on beat 1." }),
+  band("Pearl Jam", { title: "Just Breathe", key: "C major", ...std, scale: major("C"), chords: "C, G, Am, F", feel: "Slow ballad", difficulty: "Beginner", tip: "Pick the chords gently and leave space. Fmaj7 works while the F barre settles in." }),
 ];
 
 export const GUNS_N_ROSES: BandSong[] = [
-  band("Guns N' Roses", { title: "Sweet Child O' Mine", key: "Concert Db; shapes in D", tuning: "Half step down", chords: "D, C, G shapes", feel: "Mid-tempo rock", difficulty: "Intermediate", tip: "The signature part is the opening picked figure, usually learned before the chords." }),
-  band("Guns N' Roses", { title: "Patience", key: "G major", tuning: "Often standard", chords: "G, C, D", feel: "Acoustic 4/4", difficulty: "Beginner", tip: "The whistle is the hook; the guitar part stays on three open chords." }),
-  band("Guns N' Roses", { title: "Knockin' on Heaven's Door", key: "Concert Gb; shapes in G", tuning: "Half step down", chords: "G, D, Am, C shapes", feel: "Slow 4/4", difficulty: "Beginner", tip: "Hold each chord for the full bar; the band version is slower than it feels." }),
-  band("Guns N' Roses", { title: "November Rain", key: "C major shapes", tuning: "Often half step down live", chords: "C, G, Am, F shapes", feel: "Piano-led ballad", difficulty: "Intermediate", tip: "Guitar mostly supports the piano; learn the chorus chords before the solo." }),
-  band("Guns N' Roses", { title: "Paradise City", key: "Concert Gb; shapes in G", tuning: "Half step down", chords: "G, C, F shapes", feel: "Anthem 4/4", difficulty: "Intermediate", tip: "The chorus is a shouted downstroke pattern; keep the changes square." }),
-  band("Guns N' Roses", { title: "Welcome to the Jungle", key: "Concert Bb; shapes in B", tuning: "Half step down", chords: "B5 and related power shapes", feel: "Fast, aggressive rock", difficulty: "Advanced", tip: "Mute hard between the riff hits; the groove is as much silence as notes." }),
-  band("Guns N' Roses", { title: "Don't Cry", key: "Concert Gb; shapes in G", tuning: "Half step down", chords: "G, C, D shapes", feel: "Mid-tempo ballad", difficulty: "Intermediate", tip: "The verse guitar is sparse; do not fill every beat." }),
-  band("Guns N' Roses", { title: "Civil War", key: "Concert Db; shapes in D", tuning: "Half step down", chords: "D, C, G shapes", feel: "Slow build into rock", difficulty: "Advanced", tip: "Start softer than the ending; the last chorus is the loud part." }),
-  band("Guns N' Roses", { title: "Used to Love Her", key: "Concert Gb; shapes in G", tuning: "Half step down", chords: "G, C, D shapes", feel: "Straight 4/4", difficulty: "Beginner", tip: "A short three-chord song; good practice for clean changes in half-step tuning." }),
-  band("Guns N' Roses", { title: "Estranged", key: "Concert B; shapes in C", tuning: "Half step down", chords: "C, G, Am, F shapes", feel: "Long ballad", difficulty: "Advanced", tip: "Treat it as several sections; learn the opening chord loop before the later key changes." }),
+  band("Guns N' Roses", { title: "Sweet Child O' Mine", key: "Concert Db; shapes in D", ...half, scale: major("D"), chords: "D, C, G shapes", feel: "Mid-tempo rock", difficulty: "Intermediate", tip: "Build the opening figure with the speed trainer. Switch to E minor pentatonic shapes for the final section." }),
+  band("Guns N' Roses", { title: "Patience", key: "Concert B; shapes in C", ...half, scale: major("C"), chords: "C, G, A, D shapes", feel: "Acoustic 4/4", difficulty: "Beginner", tip: "Pick through the chords lightly in the verse, then strum the chorus." }),
+  band("Guns N' Roses", { title: "Knockin' on Heaven's Door", key: "Concert Gb; shapes in G", ...half, scale: major("G"), chords: "G, D, Am, C shapes", feel: "Slow 4/4", difficulty: "Beginner", tip: "Hold each chord for the full bar; the band version is slower than it feels." }),
+  band("Guns N' Roses", { title: "November Rain", key: "Concert B; shapes in C", ...half, scale: major("C"), chords: "F, Dm, C, G shapes", feel: "Piano-led ballad", difficulty: "Intermediate", tip: "Guitar mostly supports the piano. For the solos, bend slowly and hold long notes with wide vibrato." }),
+  band("Guns N' Roses", { title: "Paradise City", key: "Concert Gb; shapes in G", ...half, scale: major("G"), chords: "G, C, F shapes", feel: "Anthem 4/4", difficulty: "Intermediate", tip: "The chorus is a shouted downstroke pattern; keep the changes square." }),
+  band("Guns N' Roses", { title: "Welcome to the Jungle", key: "Concert Eb; shapes in E", ...half, scale: blues("E"), chords: "E5, A5, G5 shapes", feel: "Fast, aggressive rock", difficulty: "Advanced", tip: "Mute hard between the riff hits; the groove is as much silence as notes." }),
+  band("Guns N' Roses", { title: "Don't Cry", key: "Concert Ab minor; shapes in Am", ...half, scale: minor("A"), chords: "Am, Dm, G, C shapes", feel: "Mid-tempo ballad", difficulty: "Intermediate", tip: "The verse guitar is sparse; do not fill every beat." }),
+  band("Guns N' Roses", { title: "Civil War", key: "Concert Eb minor; shapes in Em", ...half, scale: minor("E"), chords: "Em, D, C, G shapes", feel: "Slow build into rock", difficulty: "Advanced", tip: "Start softer than the ending; the last chorus is the loud part." }),
+  band("Guns N' Roses", { title: "Used to Love Her", key: "Concert Db; shapes in D", ...half, scale: major("D"), chords: "D, A, G shapes", feel: "Straight 4/4", difficulty: "Beginner", tip: "A short three-chord song; good practice for clean changes in half-step tuning." }),
+  band("Guns N' Roses", { title: "Estranged", key: "Concert B; shapes in C", ...half, scale: major("C"), chords: "C, G, Am, F shapes", feel: "Long ballad", difficulty: "Advanced", tip: "Treat it as several sections; learn the opening chord loop before the later key changes." }),
 ];
