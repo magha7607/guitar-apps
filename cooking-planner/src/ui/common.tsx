@@ -9,15 +9,14 @@ export function cuisineLabel(id: Cuisine): string {
   return CUISINES.find((c) => c.id === id)?.label ?? id;
 }
 
-export function Chip({ on, onClick, children, label, className = "chip" }: {
+export function Chip({ on, onClick, children, className = "chip" }: {
   on: boolean;
   onClick: () => void;
   children: ReactNode;
-  label?: string;
   className?: string;
 }) {
   return (
-    <button type="button" className={on ? `${className} on` : className} aria-pressed={on} aria-label={label} onClick={onClick}>
+    <button type="button" className={on ? `${className} on` : className} aria-pressed={on} onClick={onClick}>
       {children}
     </button>
   );

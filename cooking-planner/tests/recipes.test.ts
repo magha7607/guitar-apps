@@ -48,6 +48,7 @@ describe("recipe quality", () => {
   it("keeps fixed amounts out of steps so scaling works", () => {
     for (const r of RECIPES) {
       for (const step of r.steps) {
+        expect(step, r.id).not.toMatch(/Serve [^.]*\. Serve/);
         expect(step, r.id).not.toMatch(/\d+ (patties|eggs|small meatballs)|\d\.\d+ (cup|tsp)/);
       }
     }
@@ -63,6 +64,7 @@ describe("recipe quality", () => {
         const shape = `${i.aisle}|${Boolean(i.staple)}`;
         expect(seen.get(i.name) ?? shape, i.name).toBe(shape);
         seen.set(i.name, shape);
+        expect(formatIngredient(i.qty * 2, i.unit, i.name)).not.toMatch(/cauliflowers/);
         expect(formatIngredient(i.qty, i.unit, i.name)).not.toMatch(/\d\.\d|avocadoes|leafs|^1 large eggs/);
       }
     }

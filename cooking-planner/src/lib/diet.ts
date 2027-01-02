@@ -114,7 +114,7 @@ const ALLOWED_MEAT = ["ground beef", "beef mince", "minced beef", "beef keema", 
 /** Ingredients that prove each vegetarian tag. */
 const VEG_TAG_TERMS: Record<string, RegExp> = {
   lentils: /lentil|daal|\bdal\b|urad/,
-  beans: /chickpea|(?<!green )beans|split .*peas/,
+  beans: /chickpea|beans|split .*peas/,
   paneer: /paneer/,
   eggs: /\beggs?\b/,
   tofu: /\btofu\b/,
@@ -177,7 +177,7 @@ export function recipeViolations(recipe: Recipe): string[] {
   const meatIngredients = recipe.ingredients.filter((i) => ingredientLooksLikeMeat(i.name));
 
   const tagTerms = VEG_TAG_TERMS[recipe.protein];
-  if (tagTerms && !names.some((name) => tagTerms.test(name))) hits.add(`missing-${recipe.protein}`);
+  if (tagTerms && !names.some((name) => tagTerms.test(name.replace("green beans", "")))) hits.add(`missing-${recipe.protein}`);
 
   if (group === "vegetarian" || group === "tofu") {
     for (const term of textViolations(blob, false)) hits.add(term);

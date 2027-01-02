@@ -34,6 +34,8 @@ export function ShopView(props: {
   const anyChecked = items.some((item) => store.groceryChecked[item.key]);
   const staples = items.filter((item) => item.staple);
   const missingStaples = staples.filter((item) => !store.pantryHave[item.key]);
+  // Start folded once everything is stocked, so the list is in reach at the store.
+  const [pantryOpen] = useState(() => staples.length === 0 || missingStaples.length > 0);
   const isDefault = store.defaultStoreId === active.id;
   const aisles = store.shopView === "aisles";
   const custom = props.stores.filter((s) => s.custom);
@@ -96,7 +98,7 @@ export function ShopView(props: {
             </div>
           </div>
           {aisles && staples.length > 0 && (
-            <details className="pantry" open>
+            <details className="pantry" open={pantryOpen}>
               <summary>
                 <span>Pantry staples</span>
                 <em>{staples.length - missingStaples.length} of {staples.length} at home</em>

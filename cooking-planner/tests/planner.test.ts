@@ -52,6 +52,7 @@ describe("planner", () => {
 
   it("matches plural and alternate dislike names", () => {
     expect(recipeMentionsDislike(recipeById("spinach-mushroom-pasta")!, ["Mushrooms"])).toBe(true);
+    expect(recipeMentionsDislike(recipeById("spinach-mushroom-pasta")!, ["constructor"])).toBe(false);
     expect(recipeMentionsDislike(recipeById("baingan-bharta")!, ["aubergine"])).toBe(true);
     expect(recipeMentionsDislike(recipeById("baingan-bharta")!, ["egg"])).toBe(false);
     expect(recipeMentionsDislike(recipeById("chana-masala")!, ["tomatoes"])).toBe(true);

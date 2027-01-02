@@ -131,7 +131,7 @@ describe("stores and links", () => {
       expect(decodeURIComponent(url.href)).toContain("mac & cheese");
       expect(url.href).not.toContain("{q}");
     }
-    expect(storeSearchUrl("freshco", "rice")).toBe("https://freshco.com/?query=rice&tab=products");
+    expect(storeSearchUrl("freshco", "rice")).toBe("https://www.freshco.com/?query=rice&tab=products");
     expect(storeSearchUrl("iqbal", "rice")).toBe("https://iqbalfoods.ca/shop?query=rice");
     expect(storeSearchUrl("btrust", "rice")).toContain("google.com/search");
   });
@@ -213,6 +213,8 @@ describe("healthy nudges", () => {
     expect(easySide(keema)).toContain("cucumber");
     expect(easySide(keema, ["cucumbers"])).toContain("carrots");
     expect(easySide(recipeById("mixed-sabzi")!)).toBeNull();
+    expect(easySide(recipeById("split-pea-soup")!)).toContain("cherry tomatoes");
+    expect(easySide(recipeById("tofu-shawarma-bowl")!)).toContain("carrots");
   });
 
   it("summarises the week", () => {

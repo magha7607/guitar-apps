@@ -33,7 +33,11 @@ export function easySide(recipe: Recipe, dislikes: string[] = []): string | null
   if (vegetableCount(recipe) >= 3) return null;
   const avoid = dislikes.map((d) => d.trim().toLowerCase()).filter(Boolean);
   const options = [...SIDES[recipe.cuisine], ["a handful of cherry tomatoes", ["tomato"]] as [string, string[]]];
-  const ok = options.find(([, words]) => !words.some((w) => avoid.some((d) => d.includes(w) || w.includes(d))));
+  const dish = `${recipe.title} ${recipe.ingredients.map((i) => i.name).join(" ")}`.toLowerCase();
+  const safe = options.filter(([, words]) => !words.some((w) => avoid.some((d) => d.includes(w) || w.includes(d))));
+  // Prefer a side whose main vegetable is not already in the dish.
+  const overlap = (words: string[]) => (new RegExp(`\\b${words[0]}`).test(dish) ? 1 : 0);
+  const ok = [...safe].sort((a, b) => overlap(a[1]) - overlap(b[1]))[0];
   return ok ? ok[0] : null;
 }
 

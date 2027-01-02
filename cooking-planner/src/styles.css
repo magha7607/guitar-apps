@@ -98,7 +98,7 @@ main:focus, [tabindex="-1"]:focus { outline: none; }
 .sheet .ghost, .sheet .chip, .sheet .choice, .sheet .icon-btn { background: var(--bg); }
 .choice.on, .chip.on, .ghost.on, .tab.active, .sheet .choice.on, .sheet .chip.on { background: var(--accent); color: var(--accent-ink); border-color: transparent; font-weight: 700; }
 .chip-wrap, .choice-grid, .row-actions, .wizard-nav { display: flex; flex-wrap: wrap; gap: 8px; }
-.week-strip { display: flex; gap: 10px; overflow-x: auto; padding: 16px 4px 6px; margin: 0 -4px; scroll-snap-type: x proximity; scroll-padding: 4px; }
+.week-strip { position: relative; display: flex; gap: 10px; overflow-x: auto; padding: 16px 4px 6px; margin: 0 -4px; scroll-snap-type: x proximity; scroll-padding: 4px; }
 .strip-card { flex: 0 0 132px; scroll-snap-align: start; background: var(--surface); border-radius: 18px; overflow: hidden; color: inherit; }
 .strip-card .dish-svg { height: 78px; }
 .strip-card span, .strip-card strong { display: block; padding: 0 10px; }
@@ -124,7 +124,7 @@ main:focus, [tabindex="-1"]:focus { outline: none; }
 .panel h2 { font-size: 1.25rem; }
 .tag { color: var(--accent); font-weight: 700; margin: 8px 0; }
 
-.store-scroll { display: flex; gap: 8px; overflow-x: auto; padding: 8px 5px; margin: 0 -5px; }
+.store-scroll { position: relative; display: flex; gap: 8px; overflow-x: auto; padding: 8px 5px; margin: 0 -5px; }
 .store-chip { border-radius: 999px; gap: 8px; padding: 6px 12px 6px 6px; flex: 0 0 auto; }
 .store-chip .mono {
   width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center;

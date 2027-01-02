@@ -56,7 +56,8 @@ async function networkFirst(req) {
 
 async function cacheFirst(req) {
   const cache = await caches.open(CACHE);
-  const hit = await cache.match(req);
+  // Hashed file names are unique, so a Vary header must not hide a cached copy.
+  const hit = await cache.match(req, { ignoreVary: true });
   if (hit) return hit;
   const res = await fetch(req);
   const html = (res.headers.get("content-type") || "").includes("text/html");

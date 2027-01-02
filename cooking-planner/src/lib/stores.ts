@@ -8,7 +8,7 @@ export const BUILTIN_STORES: SavedStore[] = [
   { id: "foodbasics", name: "Food Basics", searchTemplate: "https://www.foodbasics.ca/search?filter={q}" },
   { id: "metro", name: "Metro", searchTemplate: "https://www.metro.ca/en/online-grocery/search?filter={q}" },
   { id: "sobeys", name: "Sobeys", searchTemplate: "https://www.sobeys.com/?query={q}&tab=products" },
-  { id: "freshco", name: "FreshCo", searchTemplate: "https://freshco.com/?query={q}&tab=products" },
+  { id: "freshco", name: "FreshCo", searchTemplate: "https://www.freshco.com/?query={q}&tab=products" },
   { id: "walmart", name: "Walmart", searchTemplate: "https://www.walmart.ca/en/search?q={q}" },
   { id: "costco", name: "Costco", searchTemplate: "https://www.costco.ca/s?keyword={q}" },
   { id: "longos", name: "Longo's" },

@@ -29,7 +29,7 @@ function DayPicker({ label, days, onChange }: { label: string; days: number[]; o
       <p className="subhead" aria-hidden="true">{label}</p>
       <div className="chip-wrap days">
         {WEEKDAYS.map((day, i) => (
-          <Chip key={day} on={days.includes(i)} label={day} onClick={() => onChange(toggleNum(days, i))}>{day.slice(0, 3)}</Chip>
+          <Chip key={day} on={days.includes(i)} onClick={() => onChange(toggleNum(days, i))}><span>{day.slice(0, 3)}<span className="sr-only">{day.slice(3)}</span></span></Chip>
         ))}
       </div>
     </div>

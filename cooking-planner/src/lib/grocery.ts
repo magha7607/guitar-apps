@@ -155,7 +155,7 @@ const UNCOUNTABLE = new Set([
   "garlic", "ginger", "spinach", "cilantro", "parsley", "mint", "rice", "pasta",
   "flour", "salt", "pepper", "oil", "butter", "yogurt", "paneer", "tofu", "beef",
   "lamb", "mince", "keema", "okra", "corn", "cabbage", "lettuce", "broccoli",
-  "roti", "choy", "celery", "bread",
+  "roti", "choy", "cauliflower", "celery", "bread",
 ]);
 
 const IRREGULAR: Record<string, string> = {
@@ -195,7 +195,7 @@ export function formatIngredient(
   mode: RoundMode = "recipe",
 ): string {
   const rounded = roundKitchenQty(qty, unit, name, mode);
-  const label = isCountUnit(unit) ? pluralizeName(name, rounded) : name;
+  const label = isCountUnit(unit) ? pluralizeName(name, rounded) : isCanUnit(unit) ? name.replace(/^canned /, "") : name;
   const shownUnit = unit === "whole" ? "" : formatUnit(unit, rounded);
   return `${formatQty(rounded)} ${shownUnit} ${label}`.replace(/\s+/g, " ").trim();
 }
@@ -280,7 +280,7 @@ const RENAMED: Record<string, [string, string]> = {
 
 /** Maps a grocery key saved by an older version to the key used today. */
 export function migrateGroceryKey(key: string): string {
-  const renamed = RENAMED[key];
+  const renamed = Object.hasOwn(RENAMED, key) ? RENAMED[key] : undefined;
   if (renamed) return groceryKey(renamed[0], canonicalUnit(renamed[0], renamed[1]));
   const split = key.lastIndexOf("|");
   if (split < 0) return key;

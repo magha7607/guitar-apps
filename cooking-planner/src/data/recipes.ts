@@ -47,7 +47,7 @@ export const RECIPES: Recipe[] = [
       "Rinse the masoor until the water runs mostly clear. Simmer with turmeric, salt, and 4 cups water for 18 minutes, stirring once, until the lentils collapse.",
       "Meanwhile, soften the chopped onion in oil. Add garlic, ginger, cumin, and chili; cook 1 minute.",
       "Add chopped tomato and cook until jammy, about 5 minutes. Stir this tadka into the daal.",
-      "Finish with lemon and cilantro. Serve with roti or rice. Serve with warm roti.",
+      "Finish with lemon and cilantro. Serve with warm roti.",
     ],
   }),
   recipe({
@@ -55,7 +55,7 @@ export const RECIPES: Recipe[] = [
     title: "Daal mash with ginger tarka",
     cuisine: "pakistani",
     protein: "lentils",
-    totalMin: 40,
+    totalMin: 45,
     activeMin: 15,
     servings: 3,
     batchFriendly: true,
@@ -141,7 +141,7 @@ export const RECIPES: Recipe[] = [
       "Cube the potato and cut cauliflower into bite-size florets.",
       "Soften onion in oil. Add ginger, cumin, turmeric, chili, and tomato; cook 3 minutes.",
       "Add potato, cauliflower, salt, and 3 tbsp water. Cover and cook 18 minutes, stirring twice, until tender.",
-      "Uncover to dry the masala. Scatter cilantro. Serve with Greek yogurt on the side. Serve with warm roti.",
+      "Uncover to dry the masala. Scatter cilantro. Serve with warm roti and Greek yogurt on the side.",
     ],
   }),
   recipe({
@@ -171,7 +171,7 @@ export const RECIPES: Recipe[] = [
       "Boil cubed potato until just tender, about 10 minutes. Drain.",
       "Wilt spinach in a dry pan, then chop roughly.",
       "Cook onion, garlic, chili, and cumin in oil. Add potato, spinach, and salt. Toss 4 minutes.",
-      "Finish with lemon. Serve with Greek yogurt on the side. Serve with warm roti.",
+      "Finish with lemon. Serve with warm roti and Greek yogurt on the side.",
     ],
   }),
   recipe({
@@ -356,7 +356,7 @@ export const RECIPES: Recipe[] = [
       "Prick the eggplants and microwave on high, turning halfway, for 15 minutes until collapsed. Cool briefly, peel, and mash.",
       "Meanwhile, cook onion, garlic, chili, and cumin in oil. Add tomato and salt; cook 6 minutes.",
       "Fold in eggplant and cook 5 minutes more.",
-      "Finish with cilantro and lemon. Serve with Greek yogurt on the side. Serve with warm roti.",
+      "Finish with cilantro and lemon. Serve with warm roti and Greek yogurt on the side.",
     ],
   }),
   recipe({
@@ -445,7 +445,7 @@ export const RECIPES: Recipe[] = [
       "Wash and thoroughly dry the okra, then slice into 1.5 cm pieces.",
       "Cook onion in oil until soft. Add coriander, cumin, and tomato.",
       "Add okra and salt. Cook uncovered 12 minutes, stirring gently, until tender and dry.",
-      "Finish with amchur or a squeeze of lemon. Serve with Greek yogurt on the side. Serve with warm roti.",
+      "Finish with amchur or a squeeze of lemon. Serve with warm roti and Greek yogurt on the side.",
     ],
   }),
   recipe({
@@ -457,7 +457,7 @@ export const RECIPES: Recipe[] = [
     activeMin: 16,
     servings: 3,
     batchFriendly: true,
-    nutrition: { kcal: 430, proteinG: 23, note: "Paneer and peas in tomato gravy." },
+    nutrition: { kcal: 550, proteinG: 27, note: "Paneer and peas in tomato gravy." },
     ingredients: [
       ing("paneer", 300, "g", "dairy"),
       ing("frozen peas", 1.5, "cup", "frozen", { search: "frozen peas" }),
@@ -469,11 +469,12 @@ export const RECIPES: Recipe[] = [
       ing("ground cumin", 1, "tsp", "spices", { staple: true }),
       ing("canola oil", 1, "tbsp", "pantry", { staple: true }),
       ing("salt", 1, "tsp", "spices", { staple: true }),
+      ing("whole wheat roti", 3, "whole", "bakery", { search: "roti" }),
     ],
     steps: [
       "Sear paneer cubes in half the oil until golden. Set aside.",
       "Blend or finely chop onion, tomato, garlic, and ginger. Cook in the remaining oil with cumin and salt for 8 minutes.",
-      "Add peas and 1/2 cup water. Simmer 5 minutes, then add paneer and garam masala.",
+      "Add peas and 1/2 cup water. Simmer 5 minutes, then add paneer and garam masala. Serve with warm roti.",
     ],
   }),
   recipe({
@@ -608,7 +609,7 @@ export const RECIPES: Recipe[] = [
     activeMin: 20,
     servings: 3,
     batchFriendly: true,
-    nutrition: { kcal: 510, proteinG: 25, note: "Baked tofu in a yogurt-tomato sauce." },
+    nutrition: { kcal: 510, proteinG: 25, note: "Seared tofu in a yogurt-tomato sauce." },
     ingredients: [
       ing("extra-firm tofu", 400, "g", "produce", { search: "extra firm tofu" }),
       ing("plain yogurt", 0.5, "cup", "dairy", { search: "plain yogurt" }),
@@ -625,7 +626,7 @@ export const RECIPES: Recipe[] = [
     steps: [
       "Start the rice. Press and cube the tofu, then toss with half the yogurt, a third of the garam masala, chili, and half the salt. Pan-sear in half the oil for 8 minutes.",
       "Meanwhile, cook onion, garlic, and ginger in the remaining oil. Add passata, the remaining garam masala, and salt, and simmer 10 minutes.",
-      "Stir remaining yogurt into the sauce off the heat. Fold in tofu.",
+      "Stir remaining yogurt into the sauce off the heat. Fold in tofu and serve over rice.",
     ],
   }),
   recipe({
@@ -699,7 +700,7 @@ export const RECIPES: Recipe[] = [
     batchFriendly: true,
     leftoverNote: "Keeps 3 days in the fridge and improves overnight.",
     tags: ["healthy", "batch", "weekend", "soak-ahead"],
-    nutrition: { kcal: 400, proteinG: 24, note: "Black lentils finished with yogurt in place of cream." },
+    nutrition: { kcal: 520, proteinG: 28, note: "Black lentils finished with yogurt in place of cream." },
     ingredients: [
       ing("whole black urad", 1, "cup", "pantry", { search: "urad dal whole" }),
       ing("kidney beans", 0.5, "can (540 ml)", "pantry", { search: "kidney beans" }),
@@ -711,11 +712,12 @@ export const RECIPES: Recipe[] = [
       ing("plain yogurt", 0.5, "cup", "dairy", { search: "plain yogurt" }),
       ing("butter", 1, "tbsp", "dairy", { staple: true }),
       ing("salt", 1, "tsp", "spices", { staple: true }),
+      ing("whole wheat roti", 3, "whole", "bakery", { search: "roti" }),
     ],
     steps: [
-      "Soak the urad in plenty of water the night before. Drain, then simmer in fresh water for 40 minutes until very soft (or pressure cook for 20 minutes).",
+      "Soak the urad in plenty of water the night before. Drain, then pressure cook in fresh water for 25 minutes and let the pressure drop on its own. Without a pressure cooker, simmering takes about 2 hours.",
       "Meanwhile, cook onion, garlic, and ginger in the butter. Add passata and salt. Mash into the lentils with the drained kidney beans.",
-      "Simmer 15 minutes more. Finish with garam masala, then stir in yogurt off the heat.",
+      "Simmer 15 minutes more. Finish with garam masala, then stir in yogurt off the heat. Serve with warm roti.",
     ],
   }),
   recipe({
@@ -1141,7 +1143,7 @@ export const RECIPES: Recipe[] = [
       "Start the rice. Cube tofu.",
       "Brown beef in oil. Add garlic, ginger, and chili sauce for 1 minute.",
       "Add 1 cup water, soy sauce, and tofu. Simmer 6 minutes. Thicken with cornstarch mixed into a spoon of cold water.",
-      "Scatter green onion.",
+      "Scatter green onion and serve over rice.",
     ],
   }),
   recipe({
@@ -1342,7 +1344,7 @@ export const RECIPES: Recipe[] = [
     activeMin: 15,
     servings: 2,
     batchFriendly: false,
-    nutrition: { kcal: 530, proteinG: 36, note: "Lean beef patties, whole-grain buns, big salad." },
+    nutrition: { kcal: 530, proteinG: 36, note: "Lean beef patties with a big green salad." },
     ingredients: [
       ing("lean ground beef", 300, "g", "meat", { search: "lean ground beef" }),
       ing("burger buns", 2, "whole", "bakery", { search: "whole wheat burger buns" }),
@@ -1574,7 +1576,7 @@ export const RECIPES: Recipe[] = [
     title: "Chicken tikka",
     cuisine: "pakistani",
     protein: "chicken",
-    totalMin: 30,
+    totalMin: 35,
     activeMin: 15,
     servings: 3,
     batchFriendly: false,
@@ -1595,7 +1597,7 @@ export const RECIPES: Recipe[] = [
       "Mix yogurt, garlic, ginger, chili, garam masala, juice of half the lemon, and salt.",
       "Cut chicken into chunks, coat in the marinade, and rest 10 minutes while the oven heats to 230°C / 450°F.",
       "Bake 15 minutes, turning once, until the chicken reaches 74°C / 165°F.",
-      "Serve with sliced cucumber and lemon. Serve with warm roti.",
+      "Serve with sliced cucumber, the remaining lemon, and warm roti.",
     ],
   }),
   recipe({
@@ -1919,7 +1921,7 @@ export const RECIPES: Recipe[] = [
     steps: [
       "Boil pasta in salted water.",
       "Cook garlic in olive oil. Add passata, oregano, and drained tuna. Simmer 6 minutes.",
-      "Toss with pasta.",
+      "Toss with pasta and the salt.",
     ],
   }),
   recipe({
@@ -2102,7 +2104,7 @@ export const RECIPES: Recipe[] = [
     steps: [
       "Slice tofu and toss with cumin, paprika, salt, and oil.",
       "Sear 8 minutes until browned.",
-      "Chop cucumber and tomato. Serve with yogurt and lemon. Serve with warm pita.",
+      "Chop cucumber and tomato. Serve with yogurt, lemon, and warm pita.",
     ],
   }),
   recipe({

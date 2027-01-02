@@ -52,7 +52,7 @@ export function recipeMentionsDislike(recipe: Recipe, dislikes: string[]): boole
   return dislikes.some((d) => {
     const term = singular(d.trim().toLowerCase());
     if (!term) return false;
-    return [term, ...(ALIASES[term] ?? [])].some((t) => mentions(hay, t));
+    return [term, ...(Object.hasOwn(ALIASES, term) ? ALIASES[term]! : [])].some((t) => mentions(hay, t));
   });
 }
 
