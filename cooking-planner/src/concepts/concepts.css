@@ -1,0 +1,72 @@
+@import url("https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,650&family=Nunito+Sans:wght@400;700&family=Syne:wght@700;800&family=DM+Sans:wght@400;600;700&family=Shippori+Mincho:wght@500;600&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap");
+
+.concept, .concept-gallery { min-height: 100dvh; }
+.concept { display: grid; grid-template-rows: auto 1fr auto; max-width: 430px; margin: 0 auto; }
+.concept a, .concept-gallery a { text-decoration: none; }
+.dish-art { width: 100%; height: auto; display: block; border-radius: 18px; }
+.c-top, .c-main, .c-tabs { padding-left: 18px; padding-right: 18px; }
+.c-top { display: flex; justify-content: space-between; align-items: flex-end; padding-top: calc(14px + env(safe-area-inset-top)); padding-bottom: 12px; }
+.c-top h1, .c-main h2, .c-main h3, .concept-gallery h1 { margin: 0; }
+.c-kicker, .cg-kicker { margin: 0 0 4px; letter-spacing: 0.14em; text-transform: uppercase; font-size: 0.72rem; font-weight: 700; }
+.c-main { padding-top: 8px; padding-bottom: 96px; }
+.c-hero, .c-card { display: grid; gap: 12px; }
+.c-hero .dish-art, .c-card .dish-art, .c-cook .dish-art { max-height: 148px; object-fit: cover; }
+.c-math { font-weight: 700; }
+.c-lede { line-height: 1.45; }
+.c-actions, .c-mini, .c-chips, .c-stores { display: flex; flex-wrap: wrap; gap: 8px; }
+.c-actions .c-primary, .c-actions .c-ghost { flex: 0 0 auto; white-space: nowrap; padding-inline: 16px; }
+.c-primary, .c-ghost, .c-chip, .c-tabs a, .c-switch {
+  min-height: 48px; border-radius: 14px; padding: 10px 14px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid transparent;
+}
+.c-panel, .c-card, .c-hero { padding: 14px; margin-top: 12px; }
+.c-stack { display: grid; gap: 12px; }
+.c-card { grid-template-columns: 92px 1fr; align-items: start; }
+.c-card .dish-art { width: 92px; height: 92px; }
+.c-mini span { font-size: 0.85rem; min-height: 36px; display: inline-flex; align-items: center; }
+.c-step { font-size: 1.35rem; line-height: 1.35; }
+.c-timer { display: grid; justify-items: center; margin: 16px 0; }
+.c-timer strong { font-size: 2.6rem; letter-spacing: 0.04em; }
+.c-list { list-style: none; padding: 0; margin: 0; }
+.c-list li { padding: 10px 0; border-bottom: 1px solid currentColor; border-color: color-mix(in srgb, currentColor 12%, transparent); }
+.c-list label { display: flex; gap: 10px; align-items: center; min-height: 44px; }
+.c-list input { width: 22px; height: 22px; }
+.c-tabs { position: sticky; bottom: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding-top: 8px; padding-bottom: calc(8px + env(safe-area-inset-bottom)); }
+.c-tabs a { min-height: 48px; font-size: 0.85rem; }
+.concept-gallery { max-width: 430px; margin: 0 auto; padding: 28px 18px; background: #f6f1e8; color: #1c1915; font-family: "Nunito Sans", sans-serif; }
+.cg-list { display: grid; gap: 12px; margin-top: 18px; }
+.cg-card { display: grid; gap: 4px; padding: 16px; border-radius: 18px; background: white; color: inherit; min-height: 72px; }
+
+/* A: Saffron Table */
+.concept-a { background: #f6efe4; color: #2a2118; font-family: "Nunito Sans", sans-serif; }
+.concept-a h1, .concept-a h2, .concept-a h3 { font-family: Fraunces, Palatino, serif; font-weight: 650; }
+.concept-a .c-kicker { color: #7a2e2a; }
+.concept-a .c-hero, .concept-a .c-card, .concept-a .c-panel { background: #fffaf2; border-radius: 22px; box-shadow: 0 16px 36px rgba(80, 48, 20, 0.08); }
+.concept-a .c-primary { background: #7a2e2a; color: #fffaf2; }
+.concept-a .c-ghost, .concept-a .c-chip, .concept-a .c-switch, .concept-a .c-tabs a { background: #efe4d2; color: #2a2118; }
+.concept-a .c-chip.on, .concept-a .c-tabs a.on { background: #c9842a; color: #2a2118; }
+.concept-a .c-math { color: #7a2e2a; }
+.concept-a .c-tabs { background: #f6efe4; }
+
+/* B: Night Market */
+.concept-b { background: #12141c; color: #f4f1ea; font-family: "DM Sans", sans-serif; }
+.concept-b h1, .concept-b h2, .concept-b h3 { font-family: Syne, sans-serif; letter-spacing: -0.03em; }
+.concept-b .c-kicker { color: #ffb703; }
+.concept-b .c-hero, .concept-b .c-card, .concept-b .c-panel { background: #1c2030; border-radius: 18px; }
+.concept-b .c-primary { background: #ffb703; color: #12141c; font-weight: 800; }
+.concept-b .c-ghost, .concept-b .c-chip, .concept-b .c-switch, .concept-b .c-tabs a { background: #2a3144; color: #f4f1ea; }
+.concept-b .c-chip.on, .concept-b .c-tabs a.on { background: #e23d3d; color: white; }
+.concept-b .c-math { color: #3ddc97; }
+.concept-b .c-tabs { background: #12141c; }
+.concept-b .dish-art { filter: saturate(1.15); }
+
+/* C: Quiet Bowl */
+.concept-c { background: #f4f1ea; color: #2c2a26; font-family: "Zen Kaku Gothic New", sans-serif; }
+.concept-c h1, .concept-c h2, .concept-c h3 { font-family: "Shippori Mincho", serif; font-weight: 500; }
+.concept-c .c-kicker { color: #8a8175; letter-spacing: 0.18em; }
+.concept-c .c-hero, .concept-c .c-card, .concept-c .c-panel { background: transparent; border-top: 1px solid rgba(44, 42, 38, 0.12); border-radius: 0; padding-left: 0; padding-right: 0; }
+.concept-c .c-primary { background: #2c2a26; color: #f4f1ea; border-radius: 999px; }
+.concept-c .c-ghost, .concept-c .c-chip, .concept-c .c-switch, .concept-c .c-tabs a { background: transparent; color: #2c2a26; border-color: rgba(44, 42, 38, 0.18); border-radius: 999px; }
+.concept-c .c-chip.on, .concept-c .c-tabs a.on { background: #c46b4a; color: white; border-color: transparent; }
+.concept-c .c-math { color: #c46b4a; font-weight: 500; }
+.concept-c .c-tabs { background: #f4f1ea; }
+.concept-c .dish-art { border-radius: 4px; }
