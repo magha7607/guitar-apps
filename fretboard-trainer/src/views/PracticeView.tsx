@@ -274,7 +274,7 @@ function PickingDiagram({ play }: { play: (s: number, f: number) => void }) {
             key={i}
             role="button"
             tabIndex={0}
-            aria-label={`${down ? "Downstroke" : "Upstroke"}, open low E`}
+            aria-label={`${down ? "Down" : "Up"} ${down ? String(i / 2 + 1) : "and"}, open low E`}
             style={{ cursor: "pointer" }}
             onClick={activate}
             onKeyDown={(e) => {
@@ -294,8 +294,10 @@ function PickingDiagram({ play }: { play: (s: number, f: number) => void }) {
               strokeLinejoin="round"
             />
             <circle cx={x} cy="82" r="15" fill={down ? "#38d9b4" : "#f3ead6"} stroke="#3c261a" strokeWidth="1.5" />
-            <text className="picking-fret" x={x} y="82" textAnchor="middle" dominantBaseline="central" fill={down ? "#06241c" : "#2a1c12"} fontFamily="DM Sans, sans-serif" fontWeight="700">0</text>
+            <text className="picking-fret" x={x} y="82" textAnchor="middle" dominantBaseline="central" fill={down ? "#06241c" : "#2a1c12"} fontFamily="DM Sans, sans-serif" fontWeight="700" />
+            {" "}
             <text className="picking-label" x={x} y="124" textAnchor="middle" fontFamily="DM Sans, sans-serif">{down ? "Down" : "Up"}</text>
+            {" "}
             <text className="picking-count" x={x} y="148" textAnchor="middle" fontFamily="DM Sans, sans-serif">{down ? String(i / 2 + 1) : "and"}</text>
           </g>
         );

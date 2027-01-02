@@ -19,9 +19,11 @@ export type NeckLayout = {
 export function radiiForGap(stringGap: number): { inlayR: number; noteR: number; ringR: number } {
   const half = Math.max(6, stringGap / 2);
   const budget = Math.max(5, half - MARKER_CLEARANCE - 1);
-  let inlayR = Math.min(7.4, Math.max(2.2, budget * 0.3));
+  // Compact necks give up inlay and ring space so note labels stay readable.
+  const compact = budget < 18;
+  let inlayR = Math.min(7.4, Math.max(2, budget * (compact ? 0.18 : 0.3)));
   let ringR = Math.min(budget - inlayR, 18.5);
-  let noteR = Math.min(15.5, Math.max(4.8, ringR - RING_PAD));
+  let noteR = Math.min(15.5, Math.max(4.8, ringR - (compact ? 1.6 : RING_PAD)));
   if (noteR + 1.6 > ringR) ringR = noteR + 1.6;
   if (ringR + inlayR > budget) {
     const scale = budget / (ringR + inlayR);

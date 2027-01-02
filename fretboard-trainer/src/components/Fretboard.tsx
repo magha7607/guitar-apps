@@ -180,7 +180,7 @@ export function Fretboard(props: FretboardProps) {
     return true;
   };
   // Labels shrink to fit small markers on compact necks.
-  const fit = Math.min(1, noteR / 10);
+  const fit = Math.min(1, noteR / 9);
 
   return (
     <div ref={box} className={`fretboard fretboard-${props.orientation}`}>

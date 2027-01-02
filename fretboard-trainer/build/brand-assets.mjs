@@ -84,9 +84,9 @@ ${chips}
 
 const chrome = process.env.CHROME_PATH || "google-chrome";
 const tmp = mkdtempSync(join(tmpdir(), "ft-brand-"));
-const font = (family, file, extra = "") => `@font-face{font-family:"${family}";src:url("${pathToFileURL(join(pub, "fonts", file))}");${extra}}`;
-const fonts = font("DM Sans", "DMSans-normal-400.ttf", "font-weight:400") + font("DM Sans", "DMSans-normal-600.ttf", "font-weight:600") + font("DM Sans", "DMSans-normal-700.ttf", "font-weight:700")
-  + font("IBM Plex Mono", "IBMPlexMono-normal-500.ttf") + font("Instrument Serif", "InstrumentSerif-normal-400.ttf") + font("Instrument Serif", "InstrumentSerif-italic-400.ttf", "font-style:italic");
+const font = (family, file, extra = "") => `@font-face{font-family:"${family}";src:url("${pathToFileURL(join(file.includes("italic") ? join(pub, "..", "build") : pub, "fonts", file))}");${extra}}`;
+const fonts = font("DM Sans", "DMSans-normal-400.woff2", "font-weight:400") + font("DM Sans", "DMSans-normal-600.woff2", "font-weight:600") + font("DM Sans", "DMSans-normal-700.woff2", "font-weight:700")
+  + font("IBM Plex Mono", "IBMPlexMono-normal-500.woff2") + font("Instrument Serif", "InstrumentSerif-normal-400.woff2") + font("Instrument Serif", "InstrumentSerif-italic-400.woff2", "font-style:italic");
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const profile = join(tmp, "profile");

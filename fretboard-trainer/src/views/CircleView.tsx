@@ -181,7 +181,7 @@ export function CircleView({
             <div className="diatonic">
               {diatonic.map((chord) => (
                   <span key={chord.roman} className="diatonic-item">
-                    <button type="button" className="chip" aria-label={`Play ${chord.name}, ${chord.roman}`} onClick={() => playChord(chord.name, store.prefs.sound)}>
+                    <button type="button" className="chip" aria-label={`Play ${chord.roman} ${chord.name}`} onClick={() => playChord(chord.name, store.prefs.sound)}>
                       <b>{chord.roman}</b> {chord.name}
                     </button>
                     <button type="button" className="quiet" aria-label={`${chord.name} diagram`} onClick={() => onOpenChord(chord.name)}>Diagram</button>

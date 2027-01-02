@@ -36,6 +36,8 @@ export async function registerUpdates({ container, reload, doc, win, onReady }: 
   } catch {
     return;
   }
+  // Some embedded browsers resolve without a registration.
+  if (!registration) return;
 
   const offer = (worker: ServiceWorker | null) => {
     if (!worker || !container.controller) return;

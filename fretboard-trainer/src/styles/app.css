@@ -27,7 +27,7 @@
   --surface-2: #f4ecdf;
   --ivory: #1c1915;
   --mute: #5e584e;
-  --gold: #7d5514;
+  --gold: #74500f;
   --teal: #0a6e59;
   --bad: #b42318;
   --on-gold: #ffffff;
@@ -241,7 +241,7 @@ h1 { margin: 2px 0 0; font-size: 1.625rem; letter-spacing: -0.03em; line-height:
 .chord-layout, .song-layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 14px; align-items: start; }
 .chord-list { position: relative; display: flex; flex-direction: column; gap: 6px; max-height: calc(100dvh - 230px); min-height: 46px; overflow-y: auto; padding: 2px; }
 .chord-list .chip { flex: none; }
-.chord-list .chip { text-align: left; }
+.chord-list .chip { text-align: left; white-space: normal; padding-top: 6px; padding-bottom: 6px; }
 .chord-detail h2, .library h2 { margin: 0 0 6px; font-family: "Instrument Serif", serif; font-weight: 400; font-size: 2rem; }
 .chord-detail p, .library p { margin: 0 0 8px; color: var(--mute); line-height: 1.45; }
 .library .kicker, .lesson .kicker { color: var(--gold); margin: 0; }
@@ -254,7 +254,7 @@ h1 { margin: 2px 0 0; font-size: 1.625rem; letter-spacing: -0.03em; line-height:
 .chord-diagram .chord-dot { fill: var(--gold); }
 .chord-diagram .chord-barre { fill: var(--gold); }
 .chord-diagram .chord-finger { fill: var(--on-gold); font-size: 11px; font-weight: 700; }
-.chord-neck { min-height: 220px; height: 240px; }
+.chord-neck { min-height: 220px; height: 300px; }
 .chord-neck .fretboard { min-height: 0; }
 .strum-grid { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; margin: 12px 0; }
 .strum-cell { background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 4px; text-align: center; }
@@ -419,7 +419,7 @@ details[open] > summary { margin-bottom: 8px; }
 .results { display: flex; flex-direction: column; gap: 12px; width: min(100%, 560px); margin: auto; padding: 24px; }
 
 /* Practice */
-.lesson .neck-shell { flex: 1 1 0; min-height: 260px; max-height: 420px; }
+.lesson .neck-shell { flex: 1 1 0; min-height: 320px; max-height: 420px; }
 .lesson-pager { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .routine { display: flex; flex-direction: column; gap: 12px; }
 .lesson .routine-clock { font-family: "IBM Plex Mono", monospace; font-size: 3.5rem; line-height: 1.1; color: var(--ivory); font-variant-numeric: tabular-nums; }
@@ -485,6 +485,10 @@ details[open] > summary { margin-bottom: 8px; }
 .diatonic-item .quiet { padding: 0 10px; }
 .band-card .link-btn { white-space: normal; text-align: center; }
 
+@media (max-width: 1560px) {
+  .icon-btn .wide-only, .brand span { display: none; }
+  .icon-btn { padding: 0; }
+}
 @media (max-width: 1280px) {
   .wide-only, .brand span, .beats { display: none; }
   .topbar { gap: 10px; }
@@ -498,7 +502,7 @@ details[open] > summary { margin-bottom: 8px; }
   .practice-grid, .progress-grid, .metro-full, .chord-layout, .song-layout, .band-list, .circle-layout, .penta-layout { grid-template-columns: minmax(0, 1fr); }
   .practice-grid { align-content: start; gap: 10px; }
   .chord-list, .practice-nav { flex-direction: row; flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; max-height: none; scrollbar-width: none; overscroll-behavior-x: contain; }
-  .chord-list .chip, .practice-nav .chip { flex: none; }
+  .chord-list .chip, .practice-nav .chip { flex: none; white-space: nowrap; }
   .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .answers { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 }
@@ -560,8 +564,9 @@ details[open] > summary { margin-bottom: 8px; }
   .panel { padding: 14px; }
   .chips { gap: 6px; }
   .chip { padding: 0 12px; }
-  .chip-scroll { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain; padding: 2px; margin: -2px; flex: none; max-width: calc(100% + 4px); }
-  .chip-scroll .chip { flex: none; }
+  .chip-scroll { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain; padding: 2px 0; margin: -2px 0; flex: none; max-width: 100%; }
+  .chip-scroll .chip, .modes .mode { flex: none; scroll-margin: 4px; }
+  .chip-scroll :focus-visible, .modes :focus-visible, .chord-list :focus-visible, .practice-nav :focus-visible { outline-offset: -4px; }
   .chip-scroll::-webkit-scrollbar, .chord-list::-webkit-scrollbar, .practice-nav::-webkit-scrollbar, .modes::-webkit-scrollbar { display: none; }
 
   /* Explore: actions sit under the neck, within thumb reach. */
@@ -647,12 +652,13 @@ details[open] > summary { margin-bottom: 8px; }
   .strum-cell { padding: 8px 0; border-radius: 8px; }
   .strum-cell span { font-size: 11px; }
   .circle-wheel { width: 100%; max-width: 360px; }
-  .diatonic { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .diatonic { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr)); }
   .diatonic-item .chip { flex: 1; padding: 0 6px; }
   .diatonic-item .quiet { padding: 0 8px; font-size: 0.8125rem; }
   .tab-block { padding: 10px; font-size: 0.75rem; }
 }
 @media (max-width: 370px) {
+  .tabbar a, .tabbar button { font-size: 10.5px; letter-spacing: -0.02em; padding: 0; }
   .brand-lockup { display: none; }
   .answers { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .answer { min-height: 44px; }
@@ -660,6 +666,7 @@ details[open] > summary { margin-bottom: 8px; }
 @media (max-width: 760px) and (max-height: 700px) {
   .answer { min-height: 44px; }
   .feedback-row .feedback { min-height: 0; }
+  .stage > .neck-shell { min-height: 130px; }
   .stage.fixed > .neck-head .stats { display: none; }
 }
 
@@ -681,19 +688,26 @@ details[open] > summary { margin-bottom: 8px; }
   .portrait-only { display: none; }
   .landscape-only { display: inline-flex; }
   .head-filter { display: flex; }
+  .stage.fixed:has(.train-bar) { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto minmax(120px, 1fr); grid-auto-rows: auto; }
+  .stage.fixed:has(.train-bar) > * { grid-column: 1 / -1; }
+  .stage.fixed:has(.train-bar) > .neck-head { grid-column: 1; }
+  .stage.fixed:has(.train-bar) > .train-bar { grid-column: 2; }
+  .stage.fixed:has(.train-bar) > .notice { grid-row: auto; }
   .train-bar { display: block; }
-  .modes { flex-wrap: nowrap; overflow-x: auto; }
+  .modes { flex-wrap: nowrap; overflow-x: auto; gap: 4px; }
+  .mode { padding: 0 9px; font-size: 0.8125rem; }
   .answers { grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 4px; }
   .answer { min-height: 44px; min-width: 0; font-size: 0.8125rem; }
   .feedback-row { flex-direction: row; align-items: center; }
   .feedback-row .feedback { font-size: 0.8125rem; min-height: 0; }
-  .stage > .neck-shell { min-height: 150px; padding: 3px; }
+  .stage > .neck-shell { min-height: 120px; padding: 3px; }
   .toast, .update-bar { bottom: calc(12px + var(--safe-bottom)); }
   .more-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .library { gap: 8px; }
   .chord-layout, .song-layout { grid-template-columns: 160px minmax(0, 1fr); }
   .chord-hero { grid-template-columns: 132px minmax(0, 1fr); }
   .chord-list { flex-direction: column; max-height: 260px; overflow-y: auto; overflow-x: hidden; }
+  .chord-list .chip { white-space: normal; }
   .chord-diagram { width: 128px; }
   .chord-neck { height: 220px; }
   .tuner { display: grid; grid-template-columns: minmax(240px, 0.9fr) minmax(0, 1.1fr); gap: 8px; }
@@ -702,7 +716,7 @@ details[open] > summary { margin-bottom: 8px; }
   .tuner > .tuner-strings-panel { grid-column: 2; grid-row: 2; }
   .tuner-strings { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .tuner-note { font-size: 3rem; }
-  .circle-layout { grid-template-columns: 280px minmax(0, 1fr); }
+  .circle-layout { grid-template-columns: 330px minmax(0, 1fr); }
   .penta-layout { grid-template-columns: minmax(0, 1.3fr) minmax(200px, 0.7fr); }
   .penta .neck-shell { min-height: 220px; align-self: start; height: 240px; }
   .practice-grid { grid-template-columns: minmax(0, 1fr); }

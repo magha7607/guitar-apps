@@ -213,7 +213,7 @@ export function TrainView({ store, setStore, orientation, play, sheet, setSheet,
 
   const changeMode = (m: TrainMode) => {
     if (m === mode) return;
-    save(score, m);
+    save(score, mode);
     setScore(ZERO);
     setAns(null);
     setMode(m);

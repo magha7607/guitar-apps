@@ -195,10 +195,10 @@ export function TunerView({ store, initial }: { store: Store; initial?: string |
               type="button"
               className={`tuner-string ${(index === targetIndex && hasTarget) ? "active" : ""} ${inTune && index === targetIndex ? "in-tune" : ""} ${done[index] ? "done" : ""}`}
               aria-pressed={locked === index}
-              aria-label={`${string.label}, ${stringFrequency(string.midi, a4).toFixed(1)} Hz${done[index] ? ", tuned" : ""}`}
+              aria-label={`${string.label} ${stringFrequency(string.midi, a4).toFixed(1)} Hz${done[index] ? ", tuned" : ""}`}
               onClick={() => tapString(index)}
             >
-              <b>{done[index] ? <span className="tick" aria-hidden="true">✓</span> : null}{string.label}</b>
+              <b>{done[index] ? <span className="tick" aria-hidden="true">✓</span> : null}{string.label}</b>{" "}
               <span>{stringFrequency(string.midi, a4).toFixed(1)} Hz</span>
             </button>
           ))}
