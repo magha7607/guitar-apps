@@ -1,3 +1,4 @@
+import { recoverMission } from "./progress";
 import { START_FOLLOWERS, START_MONEY } from "./puzzles";
 import { LOC } from "./locations";
 import { SAVE_KEY, type Look, type SaveData } from "./types";
@@ -11,7 +12,7 @@ export const DEFAULT_LOOK: Look = {
 
 export function defaultSave(): SaveData {
   return {
-    version: 1,
+    version: 2,
     money: START_MONEY,
     followers: START_FOLLOWERS,
     mission: "outfit",
@@ -19,7 +20,7 @@ export function defaultSave(): SaveData {
     look: { ...DEFAULT_LOOK },
     x: LOC.spawn.x,
     z: LOC.spawn.z,
-    yaw: 0.35,
+    yaw: -0.35,
     wearingOutfit: false,
     cart: [],
     filmed: [],
@@ -36,9 +37,15 @@ export function loadSave(): SaveData | null {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as SaveData;
-    if (parsed.version !== 1) return null;
-    return { ...defaultSave(), ...parsed, look: { ...DEFAULT_LOOK, ...parsed.look } };
+    const parsed = JSON.parse(raw) as Omit<SaveData, "version"> & { version: number };
+    if (parsed.version !== 1 && parsed.version !== 2) return null;
+    const data: SaveData = { ...defaultSave(), ...parsed, version: 2, look: { ...DEFAULT_LOOK, ...parsed.look } };
+    if (parsed.version === 1) {
+      // Version 1 stored positions in the old, mirrored layout.
+      if (typeof parsed.x === "number") data.x = -parsed.x;
+      if (typeof parsed.yaw === "number") data.yaw = -parsed.yaw;
+    }
+    return recoverMission(data);
   } catch {
     return null;
   }

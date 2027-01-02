@@ -3,7 +3,9 @@ import { sfxBad, sfxClick, sfxOk, sfxSpark, tone, unlockAudio } from "./audio";
 import { animateWalk, applyLook, createCharacter, createNpc, type CharacterRig } from "./character";
 import { Hud, missionMarker } from "./hud";
 import { Input } from "./input";
-import { LOC, PHOTO_SPOTS, SPARKS, STATIONS } from "./locations";
+import { LOC, PHOTO_SPOTS, SPARKS, STATION_PAD_OFFSET_X, STATIONS } from "./locations";
+import { moveDirection } from "./orientation";
+import { atArena, canBuyOutfit, deliveryStopAt } from "./progress";
 import {
   checkBackstage,
   checkOutfit,
@@ -70,6 +72,7 @@ export class Game {
       onShopToggle: (id) => this.toggleShop(id),
       onShopBuy: () => this.buyOutfit(),
       onCloseModal: () => this.closeModal(),
+      onModalOpen: () => this.input.setLockAllowed(false),
       onTravel: (id) => this.travel(id),
       onBackstageSubmit: (value) => this.submitBackstage(value),
       onPatternPad: (index) => this.pressPad(index),
@@ -111,6 +114,7 @@ export class Game {
     this.player.group.position.set(this.data.x, 0, this.data.z);
     this.hud.showGame();
     this.hud.setPaused(false);
+    this.input.setLockAllowed(true);
     this.hud.setStats(this.data);
     this.refreshSparks();
     this.persist();
@@ -120,7 +124,7 @@ export class Game {
     this.persist();
     this.mode = "title";
     this.paused = false;
-    document.exitPointerLock();
+    this.input.setLockAllowed(false);
     this.hud.setPaused(false);
     this.hud.hideModal();
     this.hud.showTitle(hasSave());
@@ -134,11 +138,12 @@ export class Game {
   private setPaused(paused: boolean): void {
     this.paused = paused;
     this.hud.setPaused(paused);
-    if (paused) document.exitPointerLock();
+    this.input.setLockAllowed(!paused && !this.hud.isModalOpen());
   }
 
   private closeModal(): void {
     this.hud.hideModal();
+    this.input.setLockAllowed(true);
   }
 
   private queueDialogue(lines: { speaker: string; text: string }[]): void {
@@ -149,7 +154,7 @@ export class Game {
   private nextDialogue(): void {
     const line = this.dialogueQueue.shift();
     if (!line) {
-      this.hud.hideModal();
+      this.closeModal();
       return;
     }
     this.hud.showDialogue(line.speaker, line.text);
@@ -196,6 +201,11 @@ export class Game {
   }
 
   private buyOutfit(): void {
+    if (!canBuyOutfit(this.data)) {
+      this.closeModal();
+      this.hud.toast("You already have your concert outfit.");
+      return;
+    }
     const result = checkOutfit(this.shopCart, this.data.money);
     if (!result.ok) {
       sfxBad();
@@ -217,9 +227,9 @@ export class Game {
   private travel(id: StationId): void {
     const station = STATIONS.find((stop) => stop.id === id);
     if (!station) return;
-    this.player.group.position.set(station.x + 5, 0, station.z);
+    this.player.group.position.set(station.x + STATION_PAD_OFFSET_X, 0, station.z);
     this.data.riding = "none";
-    this.hud.hideModal();
+    this.closeModal();
     this.hud.toast(`Lake Line arrived: ${station.name}`);
     sfxOk();
     this.persist();
@@ -324,7 +334,7 @@ export class Game {
       return;
     }
     for (const station of STATIONS) {
-      if (this.dist(station.x + 5, station.z) < 2.6 || this.dist(station.x, station.z) < 5) {
+      if (this.dist(station.x + STATION_PAD_OFFSET_X, station.z) < 2.6 || this.dist(station.x, station.z) < 5) {
         this.hud.showTravel(station.id);
         return;
       }
@@ -334,8 +344,8 @@ export class Game {
       return;
     }
     if (this.dist(LOC.mallDoor.x, LOC.mallDoor.z) < 3.2) {
-      if (this.data.mission !== "outfit" && !this.data.wearingOutfit) {
-        this.hud.toast("The concert outfit mission comes first.");
+      if (!canBuyOutfit(this.data)) {
+        this.hud.toast("You already have your concert outfit.");
         return;
       }
       this.shopCart = [];
@@ -354,7 +364,7 @@ export class Game {
       return;
     }
     if (this.tryDeliverStop()) return;
-    if (this.dist(LOC.arenaDoor.x, LOC.arenaDoor.z) < 3.4) {
+    if (atArena(this.player.group.position)) {
       this.arenaDoor();
       return;
     }
@@ -414,43 +424,35 @@ export class Game {
   }
 
   private tryDeliverStop(): boolean {
-    const stops = [
-      { id: "ridge", x: LOC.ridgeDrop.x, z: LOC.ridgeDrop.z },
-      { id: "whitby", x: LOC.whitbyDrop.x, z: LOC.whitbyDrop.z },
-      { id: "arena", x: LOC.arenaDrop.x, z: LOC.arenaDrop.z },
-    ];
-    for (const stop of stops) {
-      if (this.dist(stop.x, stop.z) < 3.2) {
-        if (this.data.mission !== "route") {
-          this.hud.toast("No delivery for this stop right now.");
-          return true;
-        }
-        if (!this.data.carrying) {
-          this.hud.toast("Pick up the bags from the courier at Sparkle Galleria first.");
-          return true;
-        }
-        const result = tryDeliver(this.data.delivered, stop.id);
-        if (!result.ok) {
-          sfxBad();
-          this.hud.toast(result.reason);
-          return true;
-        }
-        this.data.delivered = result.delivered;
-        sfxOk();
-        if (!nextDelivery(this.data.delivered)) {
-          this.data.carrying = null;
-          this.complete("route", 30, 30, "backstage");
-          this.queueDialogue([
-            { speaker: "Courier", text: "All three shows got their bags. Next: find the backstage beat clues." },
-          ]);
-        } else {
-          this.hud.toast("Delivered. Next showtime is on the mission card.");
-          this.persist();
-        }
-        return true;
-      }
+    const stopId = deliveryStopAt(this.player.group.position, this.data.mission);
+    if (!stopId) return false;
+    if (this.data.mission !== "route") {
+      this.hud.toast("No delivery for this stop right now.");
+      return true;
     }
-    return false;
+    if (!this.data.carrying) {
+      this.hud.toast("Pick up the bags from the courier at Sparkle Galleria first.");
+      return true;
+    }
+    const result = tryDeliver(this.data.delivered, stopId);
+    if (!result.ok) {
+      sfxBad();
+      this.hud.toast(result.reason);
+      return true;
+    }
+    this.data.delivered = result.delivered;
+    sfxOk();
+    if (!nextDelivery(this.data.delivered)) {
+      this.data.carrying = null;
+      this.complete("route", 30, 30, "backstage");
+      this.queueDialogue([
+        { speaker: "Courier", text: "All three shows got their bags. Next: find the backstage beat clues." },
+      ]);
+    } else {
+      this.hud.toast("Delivered. Next showtime is on the mission card.");
+      this.persist();
+    }
+    return true;
   }
 
   private arenaDoor(): void {
@@ -514,7 +516,7 @@ export class Game {
     if (this.dist(LOC.mallDoor.x, LOC.mallDoor.z) < 3.2) return "E  Enter Sparkle Galleria";
     if (this.dist(LOC.cam.x, LOC.cam.z) < 2.6) return "E  Talk to Cam";
     if (this.dist(LOC.courier.x, LOC.courier.z) < 2.6) return "E  Talk to courier";
-    if (this.dist(LOC.arenaDoor.x, LOC.arenaDoor.z) < 3.4) return "E  Lakeside Arena";
+    if (atArena(this.player.group.position)) return "E  Lakeside Arena";
     if (this.dist(LOC.grove.x, LOC.grove.z) < 4) return "E  Lantern Grove stage";
     if (this.dist(LOC.ridgeDrop.x, LOC.ridgeDrop.z) < 3.2) return "E  Ridge Hill cafe";
     if (this.dist(LOC.whitbyDrop.x, LOC.whitbyDrop.z) < 3.2) return "E  Whitby pier";
@@ -548,13 +550,9 @@ export class Game {
       if (this.input.down("KeyD") || this.input.down("ArrowRight")) mx += 1;
       const moving = mx !== 0 || mz !== 0;
       if (moving) {
-        const len = Math.hypot(mx, mz);
-        mx /= len;
-        mz /= len;
-        const sin = Math.sin(this.yaw);
-        const cos = Math.cos(this.yaw);
-        const dx = (mx * cos + mz * sin) * speed * dt;
-        const dz = (-mx * sin + mz * cos) * speed * dt;
+        const dir = moveDirection(this.yaw, mx, mz);
+        const dx = dir.x * speed * dt;
+        const dz = dir.z * speed * dt;
         const next = resolveCollision(
           this.player.group.position.x + dx,
           this.player.group.position.z + dz,
@@ -625,7 +623,7 @@ export class Game {
     this.world.update(time);
     if (this.mode === "play") this.updatePlay(dt, time);
     else {
-      this.camera.position.set(18, 10, 28);
+      this.camera.position.set(-18, 10, 28);
       this.camera.lookAt(0, 8, -10);
     }
     this.renderer.render(this.world.scene, this.camera);

@@ -4,6 +4,7 @@ export class Input {
   mouseDY = 0;
   pointerLocked = false;
   private justPressed = new Set<string>();
+  private lockAllowed = false;
 
   constructor(private readonly canvas: HTMLCanvasElement) {
     window.addEventListener("keydown", this.onKeyDown);
@@ -21,6 +22,18 @@ export class Input {
 
   down(code: string): boolean {
     return this.keys.has(code);
+  }
+
+  /** Menus need a free cursor, so capture is released and refused while they are open. */
+  setLockAllowed(allowed: boolean): void {
+    this.lockAllowed = allowed;
+    if (!allowed) this.releaseLock();
+  }
+
+  private releaseLock(): void {
+    this.mouseDX = 0;
+    this.mouseDY = 0;
+    if (document.pointerLockElement === this.canvas) document.exitPointerLock();
   }
 
   endFrame(): void {
@@ -52,16 +65,18 @@ export class Input {
 
   private onLock = (): void => {
     this.pointerLocked = document.pointerLockElement === this.canvas;
+    // A capture request can finish after a menu has already opened.
+    if (this.pointerLocked && !this.lockAllowed) this.releaseLock();
   };
 
   private onMouse = (event: MouseEvent): void => {
-    if (!this.pointerLocked) return;
+    if (!this.pointerLocked || !this.lockAllowed) return;
     this.mouseDX += event.movementX;
     this.mouseDY += event.movementY;
   };
 
   private onClick = (): void => {
-    if (document.pointerLockElement !== this.canvas) {
+    if (this.lockAllowed && document.pointerLockElement !== this.canvas) {
       void this.canvas.requestPointerLock();
     }
   };

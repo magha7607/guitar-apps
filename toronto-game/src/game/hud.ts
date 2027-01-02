@@ -1,4 +1,6 @@
 import { missionHint, missionTitle, salePrice, SHOP_ITEMS, cartTotal, OUTFIT_BUDGET } from "./puzzles";
+import { LOC } from "./locations";
+import { minimapArrowRotation, toMinimap } from "./orientation";
 import { DEFAULT_LOOK } from "./save";
 import type { Look, MissionId, SaveData, StationId } from "./types";
 
@@ -16,6 +18,7 @@ export type HudHandlers = {
   onShopToggle: (id: string) => void;
   onShopBuy: () => void;
   onCloseModal: () => void;
+  onModalOpen: () => void;
   onTravel: (id: StationId) => void;
   onBackstageSubmit: (value: number) => void;
   onPatternPad: (index: number) => void;
@@ -89,31 +92,31 @@ export class Hud {
     const h = canvas.height;
     ctx.fillStyle = "#6aa35c";
     ctx.fillRect(0, 0, w, h);
-    const mapX = (x: number) => ((x + 80) / 260) * w;
-    const mapZ = (z: number) => h - ((z + 50) / 250) * h;
+    const mapX = (x: number) => toMinimap(x, 0, w, h).x;
+    const mapZ = (z: number) => toMinimap(0, z, w, h).y;
     ctx.fillStyle = "#3a8fbf";
     ctx.fillRect(0, mapZ(-34), w, h - mapZ(-34));
     ctx.strokeStyle = "#3d424c";
     ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.moveTo(mapX(8), mapZ(-20));
-    ctx.lineTo(mapX(8), mapZ(180));
-    ctx.moveTo(mapX(-70), mapZ(12));
-    ctx.lineTo(mapX(80), mapZ(12));
-    ctx.moveTo(mapX(-60), mapZ(94));
-    ctx.lineTo(mapX(160), mapZ(94));
+    ctx.moveTo(mapX(-8), mapZ(-20));
+    ctx.lineTo(mapX(-8), mapZ(180));
+    ctx.moveTo(mapX(70), mapZ(12));
+    ctx.lineTo(mapX(-80), mapZ(12));
+    ctx.moveTo(mapX(60), mapZ(94));
+    ctx.lineTo(mapX(-160), mapZ(94));
     ctx.stroke();
     ctx.fillStyle = "#f4d27a";
-    ctx.fillRect(mapX(-8), mapZ(-26), 7, 7);
+    ctx.fillRect(mapX(8), mapZ(-26), 7, 7);
     ctx.fillStyle = "#ff8fb8";
-    ctx.fillRect(mapX(44), mapZ(32), 7, 7);
+    ctx.fillRect(mapX(-44), mapZ(32), 7, 7);
     ctx.fillStyle = "#9be7ff";
-    ctx.fillRect(mapX(-44), mapZ(8), 7, 7);
+    ctx.fillRect(mapX(44), mapZ(8), 7, 7);
     ctx.fillStyle = "#ffd166";
-    ctx.fillRect(mapX(18), mapZ(16), 6, 6);
+    ctx.fillRect(mapX(-18), mapZ(16), 6, 6);
     ctx.fillStyle = "#d9b48f";
-    ctx.fillRect(mapX(10), mapZ(176), 6, 6);
-    ctx.fillRect(mapX(150), mapZ(104), 6, 6);
+    ctx.fillRect(mapX(-10), mapZ(176), 6, 6);
+    ctx.fillRect(mapX(-150), mapZ(104), 6, 6);
     if (marker) {
       ctx.fillStyle = "#ff4f8b";
       ctx.beginPath();
@@ -122,7 +125,7 @@ export class Hud {
     }
     ctx.save();
     ctx.translate(mapX(player.x), mapZ(player.z));
-    ctx.rotate(-player.yaw);
+    ctx.rotate(minimapArrowRotation(player.yaw));
     ctx.fillStyle = "#ffffff";
     ctx.beginPath();
     ctx.moveTo(0, -6);
@@ -231,6 +234,7 @@ export class Hud {
     modal.innerHTML = `<div class="card">${html}</div>`;
     modal.classList.remove("hidden");
     this.modalOpen = true;
+    this.handlers.onModalOpen();
   }
 
   private bind(): void {
@@ -360,25 +364,25 @@ export class Hud {
 export function missionMarker(mission: MissionId, data: SaveData): { x: number; z: number } {
   switch (mission) {
     case "outfit":
-      return data.completed.includes("outfit") ? { x: 24, z: 16 } : { x: 16, z: 7 };
+      return data.completed.includes("outfit") ? { ...LOC.cam } : { ...LOC.lila };
     case "viral":
-      if (data.filmed.length === 0) return { x: -5, z: -22 };
-      if (data.filmed.length === 1) return { x: 22, z: 6 };
-      return { x: -30, z: -34 };
+      if (data.filmed.length === 0) return { x: LOC.needleLook.x, z: LOC.needleLook.z - 6 };
+      if (data.filmed.length === 1) return { x: LOC.squareLook.x, z: LOC.squareLook.z - 2 };
+      return { ...LOC.pierLook };
     case "route":
-      if (data.delivered.length === 0) return { x: 14, z: 172 };
-      if (data.delivered.length === 1) return { x: 154, z: 102 };
-      return { x: -34, z: 18 };
+      if (data.delivered.length === 0) return { ...LOC.ridgeDrop };
+      if (data.delivered.length === 1) return { ...LOC.whitbyDrop };
+      return { ...LOC.arenaDoor };
     case "backstage":
-      if (!data.clues.includes("square")) return { x: 28, z: 18 };
-      if (!data.clues.includes("mall")) return { x: 54, z: 22 };
-      if (!data.clues.includes("needle")) return { x: 0, z: -24 };
-      return { x: -34, z: 18 };
+      if (!data.clues.includes("square")) return { ...LOC.clueSquare };
+      if (!data.clues.includes("mall")) return { ...LOC.clueMall };
+      if (!data.clues.includes("needle")) return { ...LOC.clueNeedle };
+      return { ...LOC.arenaDoor };
     case "pattern":
-      return { x: 20, z: 180 };
+      return { ...LOC.grove };
     case "finale":
-      return { x: -34, z: 18 };
+      return { ...LOC.arenaDoor };
     default:
-      return { x: 16, z: 7 };
+      return { ...LOC.lila };
   }
 }

@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { LOC, PHOTO_SPOTS, SPARKS, STATIONS } from "./locations";
+import { LOC, PHOTO_SPOTS, SPARKS, STATION_PAD_OFFSET_X, STATIONS } from "./locations";
 
 export type Collider = { minX: number; maxX: number; minZ: number; maxZ: number };
 
@@ -168,7 +168,7 @@ function makeVehicle(color: string, kind: "scooter" | "car"): THREE.Group {
 }
 
 function addNeedle(scene: THREE.Scene, colliders: Collider[]): void {
-  const x = -5;
+  const x = 5;
   const z = -30;
   const base = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.6, 4, 10), lambert("#d9dde6"));
   base.position.set(x, 2, z);
@@ -188,7 +188,7 @@ function addNeedle(scene: THREE.Scene, colliders: Collider[]): void {
   antenna.position.set(x, 37, z);
   scene.add(antenna);
   colliders.push({ minX: x - 3.6, maxX: x + 3.6, minZ: z - 3.6, maxZ: z + 3.6 });
-  addSign(scene, "SKY NEEDLE", x + 6.5, 5.2, z + 5.5, "#1b2a4a", "#f4d27a", 0, 5.4, 1.3);
+  addSign(scene, "SKY NEEDLE", x - 6.5, 5.2, z + 5.5, "#1b2a4a", "#f4d27a", 0, 5.4, 1.3);
 }
 
 function addStation(scene: THREE.Scene, colliders: Collider[], x: number, z: number, name: string): void {
@@ -207,47 +207,47 @@ export function createWorld(): World {
   const hemi = new THREE.HemisphereLight("#fff4dc", "#6d8f62", 1.05);
   scene.add(hemi);
   const sun = new THREE.DirectionalLight("#fff1cf", 1.15);
-  sun.position.set(40, 60, 20);
+  sun.position.set(-40, 60, 20);
   scene.add(sun);
 
   const colliders: Collider[] = [];
 
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(320, 320), lambert("#79b56a"));
   ground.rotation.x = -Math.PI / 2;
-  ground.position.set(40, 0, 60);
+  ground.position.set(-40, 0, 60);
   scene.add(ground);
 
   const lake = new THREE.Mesh(new THREE.PlaneGeometry(280, 70), lambert("#3a8fbf"));
   lake.rotation.x = -Math.PI / 2;
-  lake.position.set(20, 0.02, -62);
+  lake.position.set(-20, 0.02, -62);
   scene.add(lake);
 
   const shore = new THREE.Mesh(new THREE.BoxGeometry(220, 0.08, 10), lambert("#d8c39a"));
-  shore.position.set(10, 0.04, -32);
+  shore.position.set(-10, 0.04, -32);
   scene.add(shore);
 
-  addRoad(scene, 8, 40, 8, 150);
-  addRoad(scene, 8, -8, 8, 40);
+  addRoad(scene, -8, 40, 8, 150);
+  addRoad(scene, -8, -8, 8, 40);
   addRoad(scene, 0, 12, 150, 8);
-  addRoad(scene, 10, -22, 180, 7, "#4a5160");
-  addRoad(scene, 50, 94, 230, 10, "#353942");
-  addRoad(scene, 8, 140, 10, 90, "#353942");
-  addRoad(scene, 90, 94, 12, 10, "#353942");
-  addRoad(scene, 150, 94, 40, 28);
+  addRoad(scene, -10, -22, 180, 7, "#4a5160");
+  addRoad(scene, -50, 94, 230, 10, "#353942");
+  addRoad(scene, -8, 140, 10, 90, "#353942");
+  addRoad(scene, -90, 94, 12, 10, "#353942");
+  addRoad(scene, -150, 94, 40, 28);
 
   const downtown: [number, number, number, number, number, string][] = [
-    [-22, 28, 12, 12, 16, "#c97b84"],
-    [-22, 46, 12, 12, 20, "#7aa0c4"],
-    [-40, 28, 12, 12, 14, "#d2b48c"],
-    [-40, 46, 12, 12, 22, "#8fbc8f"],
-    [36, 42, 12, 12, 18, "#c9a0dc"],
-    [36, -2, 12, 12, 15, "#e0a96d"],
-    [-8, 28, 10, 12, 24, "#6d8ea0"],
-    [-8, 46, 10, 12, 19, "#b5838d"],
-    [52, 4, 12, 12, 17, "#7d9d7a"],
-    [20, 42, 12, 12, 21, "#d9896a"],
-    [-56, 12, 12, 12, 13, "#89a7c2"],
-    [64, 28, 12, 12, 16, "#c2b280"],
+    [22, 28, 12, 12, 16, "#c97b84"],
+    [22, 46, 12, 12, 20, "#7aa0c4"],
+    [40, 28, 12, 12, 14, "#d2b48c"],
+    [40, 46, 12, 12, 22, "#8fbc8f"],
+    [-36, 42, 12, 12, 18, "#c9a0dc"],
+    [-36, -2, 12, 12, 15, "#e0a96d"],
+    [8, 28, 10, 12, 24, "#6d8ea0"],
+    [8, 46, 10, 12, 19, "#b5838d"],
+    [-52, 4, 12, 12, 17, "#7d9d7a"],
+    [-20, 42, 12, 12, 21, "#d9896a"],
+    [56, 12, 12, 12, 13, "#89a7c2"],
+    [-64, 28, 12, 12, 16, "#c2b280"],
   ];
   for (const [x, z, w, d, h, color] of downtown) {
     addBuilding(scene, colliders, x, z, w, d, h, color);
@@ -255,33 +255,33 @@ export function createWorld(): World {
 
   addNeedle(scene, colliders);
 
-  addBuilding(scene, colliders, 48, 28, 22, 16, 10, "#f2c6de");
-  addSign(scene, "SPARKLE GALLERIA", 48, 11.4, 19.6, "#7a2d5a", "#ffe6f4", 0, 8.4, 1.6);
+  addBuilding(scene, colliders, -48, 28, 22, 16, 10, "#f2c6de");
+  addSign(scene, "SPARKLE GALLERIA", -48, 11.4, 19.6, "#7a2d5a", "#ffe6f4", 0, 8.4, 1.6);
 
   const arena = new THREE.Mesh(new THREE.CylinderGeometry(12, 13, 8, 16), lambert("#4d6d9a"));
-  arena.position.set(-40, 4, 4);
+  arena.position.set(40, 4, 4);
   scene.add(arena);
-  colliders.push({ minX: -53, maxX: -27, minZ: -9, maxZ: 15.2 });
+  colliders.push({ minX: 27, maxX: 53, minZ: -9, maxZ: 15.2 });
   const roof = new THREE.Mesh(new THREE.SphereGeometry(8.5, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), lambert("#7ea0c9"));
-  roof.position.set(-40, 8, 4);
+  roof.position.set(40, 8, 4);
   scene.add(roof);
-  addSign(scene, "LAKESIDE ARENA", -34, 6.4, 18.6, "#1b2a4a", "#9be7ff", 0, 7.2, 1.5);
+  addSign(scene, "LAKESIDE ARENA", 34, 6.4, 18.6, "#1b2a4a", "#9be7ff", 0, 7.2, 1.5);
 
   const plaza = new THREE.Mesh(new THREE.BoxGeometry(18, 0.08, 16), lambert("#cfc6b8"));
-  plaza.position.set(22, 0.05, 12);
+  plaza.position.set(-22, 0.05, 12);
   scene.add(plaza);
-  addSign(scene, "SPARK SQUARE", 22, 4.8, 19.6, "#222831", "#ffd166", Math.PI, 6.4, 1.4);
-  addBox(scene, colliders, 16, 18, 1.2, 1.2, 5.5, "#333", true);
-  addBox(scene, colliders, 28, 18, 1.2, 1.2, 5.5, "#333", true);
-  addSign(scene, "STARLIGHT", 16, 6.2, 17.3, "#ff5d8f", "#fff", Math.PI, 5.4, 2.2);
-  addSign(scene, "4 MEMBERS", 28, 6.2, 17.3, "#3d5a80", "#fff", Math.PI, 5.4, 2.2);
+  addSign(scene, "SPARK SQUARE", -22, 4.8, 19.6, "#222831", "#ffd166", Math.PI, 6.4, 1.4);
+  addBox(scene, colliders, -16, 18, 1.2, 1.2, 5.5, "#333", true);
+  addBox(scene, colliders, -28, 18, 1.2, 1.2, 5.5, "#333", true);
+  addSign(scene, "STARLIGHT", -16, 6.2, 17.3, "#ff5d8f", "#fff", Math.PI, 5.4, 2.2);
+  addSign(scene, "4 MEMBERS", -28, 6.2, 17.3, "#3d5a80", "#fff", Math.PI, 5.4, 2.2);
 
   const pier = new THREE.Mesh(new THREE.BoxGeometry(8, 0.3, 18), lambert("#b08968"));
-  pier.position.set(-30, 0.15, -38);
+  pier.position.set(30, 0.15, -38);
   scene.add(pier);
   for (const z of [-32, -38, -44]) {
-    addBox(scene, colliders, -34.2, z, 0.25, 0.25, 1.1, "#8a6239", false);
-    addBox(scene, colliders, -25.8, z, 0.25, 0.25, 1.1, "#8a6239", false);
+    addBox(scene, colliders, 34.2, z, 0.25, 0.25, 1.1, "#8a6239", false);
+    addBox(scene, colliders, 25.8, z, 0.25, 0.25, 1.1, "#8a6239", false);
   }
 
   addStation(scene, colliders, LOC.downtownStation.x, LOC.downtownStation.z, "LAKE LINE");
@@ -290,38 +290,38 @@ export function createWorld(): World {
 
   for (const [x, z] of [
     [0, 168],
-    [16, 168],
+    [-16, 168],
     [0, 184],
-    [28, 176],
-    [-8, 176],
+    [-28, 176],
+    [8, 176],
   ] as const) {
     addBuilding(scene, colliders, x, z, 8, 8, 6, "#d9b48f");
-    addTree(scene, x + 6, z + 5);
+    addTree(scene, x - 6, z + 5);
   }
-  addSign(scene, "LANTERN GROVE", 20, 5.4, 186, "#3d2a55", "#ffe6a3", Math.PI, 6.4, 1.4);
-  addBox(scene, colliders, 20, 180, 10, 6, 1.2, "#6b4c9a", false);
+  addSign(scene, "LANTERN GROVE", -20, 5.4, 186, "#3d2a55", "#ffe6a3", Math.PI, 6.4, 1.4);
+  addBox(scene, colliders, -20, 180, 10, 6, 1.2, "#6b4c9a", false);
   const groveStage = new THREE.Mesh(new THREE.BoxGeometry(10, 1.2, 6), lambert("#6b4c9a"));
-  groveStage.position.set(20, 0.6, 180);
+  groveStage.position.set(-20, 0.6, 180);
   scene.add(groveStage);
 
-  addBuilding(scene, colliders, 154, 108, 10, 8, 5, "#8fb8c9");
-  addSign(scene, "WHITBY PIER", 154, 6.2, 103.5, "#1b4d5c", "#d7f6ff", Math.PI, 6.2, 1.4);
+  addBuilding(scene, colliders, -154, 108, 10, 8, 5, "#8fb8c9");
+  addSign(scene, "WHITBY PIER", -154, 6.2, 103.5, "#1b4d5c", "#d7f6ff", Math.PI, 6.2, 1.4);
   const whitbyPier = new THREE.Mesh(new THREE.BoxGeometry(6, 0.3, 12), lambert("#b08968"));
-  whitbyPier.position.set(160, 0.15, 92);
+  whitbyPier.position.set(-160, 0.15, 92);
   scene.add(whitbyPier);
 
-  addSign(scene, "ENCORE #3", 54, 4.4, 20.4, "#7a2d5a", "#fff", Math.PI, 5.2, 1.3);
-  addSign(scene, "LIGHTS: 2", 4.5, 3.6, -23.2, "#1b2a4a", "#f4d27a", 0, 4.4, 1.2);
-  addSign(scene, "401 EAST", 70, 3.4, 88.4, "#1f6b3a", "#fff", 0, 5.2, 1.3);
-  addSign(scene, "404 NORTH", 14.8, 3.4, 110, "#1f6b3a", "#fff", Math.PI / 2, 5.2, 1.3);
+  addSign(scene, "ENCORE #3", -54, 4.4, 20.4, "#7a2d5a", "#fff", Math.PI, 5.2, 1.3);
+  addSign(scene, "LIGHTS: 2", -4.5, 3.6, -23.2, "#1b2a4a", "#f4d27a", 0, 4.4, 1.2);
+  addSign(scene, "401 EAST", -70, 3.4, 88.4, "#1f6b3a", "#fff", 0, 5.2, 1.3);
+  addSign(scene, "404 NORTH", -14.8, 3.4, 110, "#1f6b3a", "#fff", -Math.PI / 2, 5.2, 1.3);
 
   for (let i = 0; i < 18; i += 1) {
-    addTree(scene, -60 + i * 8, -26);
-    addLamp(scene, -50 + i * 8, 16);
+    addTree(scene, 60 - i * 8, -26);
+    addLamp(scene, 50 - i * 8, 16);
   }
   for (let i = 0; i < 10; i += 1) {
-    addTree(scene, 4, 100 + i * 8);
-    addTree(scene, 40 + i * 10, 100);
+    addTree(scene, -4, 100 + i * 8);
+    addTree(scene, -40 - i * 10, 100);
   }
 
   const photoRings: THREE.Mesh[] = [];
@@ -358,7 +358,7 @@ export function createWorld(): World {
 
   for (const station of STATIONS) {
     const pad = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.4, 0.12, 12), lambert("#9be7ff"));
-    pad.position.set(station.x + 5, 0.08, station.z);
+    pad.position.set(station.x + STATION_PAD_OFFSET_X, 0.08, station.z);
     scene.add(pad);
   }
 
@@ -411,13 +411,13 @@ export function resolveCollision(x: number, z: number, radius: number, colliders
     }
   }
 
-  const onWestPier = nx > -35 && nx < -25 && nz > -48 && nz < -30;
-  const onWhitbyPier = nx > 156 && nx < 164 && nz > 85 && nz < 99;
+  const onWestPier = nx > 25 && nx < 35 && nz > -48 && nz < -30;
+  const onWhitbyPier = nx > -164 && nx < -156 && nz > 85 && nz < 99;
   if (nz < -34 && !onWestPier) nz = -34;
-  if (nx < -78) nx = -78;
-  if (nx > 172) nx = 172;
+  if (nx > 78) nx = 78;
+  if (nx < -172) nx = -172;
   if (nz > 192) nz = 192;
-  if (nx > 148 && nz < 78 && !onWhitbyPier) {
+  if (nx < -148 && nz < 78 && !onWhitbyPier) {
     nz = Math.max(nz, 78);
   }
   return { x: nx, z: nz };

@@ -31,7 +31,7 @@ export type ShopItem = {
 export type Vec2 = { x: number; z: number };
 
 export type SaveData = {
-  version: 1;
+  version: 2;
   money: number;
   followers: number;
   mission: MissionId;
