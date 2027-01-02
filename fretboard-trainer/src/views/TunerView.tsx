@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { pluckHz } from "../audio/engine";
 import { micTuner, type MicStatus } from "../audio/mic";
-import { centsBetween, noteFromFreq } from "../audio/pitch";
-import { smoothCents, TuneLock } from "../audio/tunerTrack";
+import { noteFromFreq } from "../audio/pitch";
+import { formatCents, TunerReadout, type TrackedPitch, type TunerDisplay } from "../audio/tunerTrack";
 import {
   TUNING_GROUPS,
   TUNINGS,
+  isTuningId,
   loadTunerPrefs,
-  nearestString,
   saveTunerPrefs,
   stringFrequency,
   tuningById,
@@ -15,107 +15,132 @@ import {
 } from "../music/tunings";
 import type { Store } from "../storage/progress";
 
+const EMPTY: TunerDisplay = { frequency: null, targetIndex: 0, cents: 0, inTune: false, held: false };
+
 export function TunerView({
   store,
   metroRunning,
   onPauseMetro,
+  initialTuning,
 }: {
   store: Store;
   metroRunning: boolean;
   onPauseMetro: () => void;
+  initialTuning?: string | null;
 }) {
   const saved = useMemo(() => loadTunerPrefs(), []);
   const [a4, setA4] = useState(saved.a4);
-  const [tuningId, setTuningId] = useState<TuningId>(saved.tuning);
+  const [tuningId, setTuningId] = useState<TuningId>(isTuningId(initialTuning) ? initialTuning : saved.tuning);
   const [status, setStatus] = useState<MicStatus>("idle");
+  const [starting, setStarting] = useState(false);
   const [locked, setLocked] = useState<number | null>(null);
-  const [frequency, setFrequency] = useState<number | null>(null);
-  const [cents, setCents] = useState(0);
-  const [inTune, setInTune] = useState(false);
-  const [pulse, setPulse] = useState(0);
-  const smooth = useRef<number | null>(null);
-  const lock = useRef(new TuneLock());
+  const [display, setDisplay] = useState<TunerDisplay>(EMPTY);
+  const [level, setLevel] = useState(0);
+  const [tuned, setTuned] = useState<number[]>([]);
+  const readout = useRef(new TunerReadout());
+  const lastPitch = useRef<TrackedPitch | null>(null);
+  const mounted = useRef(true);
   const tuning = tuningById(tuningId);
+  const targets = useMemo(() => tuning.strings.map((string) => stringFrequency(string.midi, a4)), [tuning, a4]);
+  const config = useRef({ targets, locked });
+  config.current = { targets, locked };
+
+  useEffect(() => {
+    if (isTuningId(initialTuning)) {
+      setTuningId(initialTuning);
+      setLocked(null);
+      setTuned([]);
+    }
+  }, [initialTuning]);
 
   useEffect(() => {
     saveTunerPrefs({ a4, tuning: tuningId });
-    smooth.current = null;
-    lock.current.reset();
-    setInTune(false);
   }, [a4, tuningId]);
 
   useEffect(() => {
-    micTuner.onReading((reading) => {
-      if (!reading) {
-        smooth.current = null;
-        lock.current.reset();
-        setFrequency(null);
-        setInTune(false);
-        return;
+    micTuner.setTargets(locked == null ? targets : [targets[locked]]);
+    readout.current.reset();
+    setDisplay(readout.current.update(lastPitch.current, targets, locked, performance.now()));
+  }, [targets, locked]);
+
+  useEffect(() => {
+    mounted.current = true;
+    let steadySince: number | null = null;
+    micTuner.onReading((reading, input) => {
+      lastPitch.current = reading;
+      const now = performance.now();
+      const next = readout.current.update(reading, config.current.targets, config.current.locked, now);
+      setDisplay((prev) => (prev.frequency == null && next.frequency == null ? prev : next));
+      setLevel(Math.min(1, Math.round(Math.sqrt(input) * 30) / 10));
+      if (!next.inTune || next.held) steadySince = null;
+      else if (steadySince == null) steadySince = now;
+      else if (now - steadySince > 500) {
+        setTuned((prev) => (prev.includes(next.targetIndex) ? prev : [...prev, next.targetIndex]));
       }
-      setFrequency(reading.frequency);
-      setPulse((value) => value + 1);
     });
-    const stopIfHidden = () => {
-      if (document.visibilityState === "hidden") {
-        micTuner.stop();
-        setStatus("idle");
-        setFrequency(null);
-        setInTune(false);
-      }
+    const halt = () => {
+      micTuner.stop();
+      lastPitch.current = null;
+      readout.current.reset();
+      setStatus("idle");
+      setStarting(false);
+      setDisplay(EMPTY);
+      setLevel(0);
     };
+    const stopIfHidden = () => {
+      // Some browsers hide the page behind the permission prompt, so only stop a live tuner.
+      if (document.visibilityState === "hidden" && micTuner.status === "listening") halt();
+    };
+    micTuner.onEnded(halt);
     document.addEventListener("visibilitychange", stopIfHidden);
     return () => {
+      mounted.current = false;
       document.removeEventListener("visibilitychange", stopIfHidden);
       micTuner.stop();
       micTuner.onReading(() => undefined);
+      micTuner.onEnded(null);
     };
   }, []);
 
-  const targetIndex = frequency == null ? (locked ?? 0) : (locked ?? nearestString(frequency, tuning, a4));
+  const { frequency, cents, inTune, held } = display;
+  const targetIndex = frequency == null ? (locked ?? 0) : Math.min(display.targetIndex, 5);
   const target = tuning.strings[targetIndex];
-  const targetHz = stringFrequency(target.midi, a4);
-  const rawCents = frequency == null ? 0 : centsBetween(frequency, targetHz);
-  useEffect(() => {
-    if (frequency == null) {
-      setCents(0);
-      setInTune(false);
-      return;
-    }
-    const near = Math.abs(rawCents) <= 12;
-    const next = smoothCents(smooth.current, rawCents, near);
-    smooth.current = next;
-    setCents(next);
-    setInTune(lock.current.update(next, performance.now()));
-  }, [frequency, rawCents, pulse]);
-
+  const targetHz = targets[targetIndex];
   const detected = frequency == null ? null : noteFromFreq(frequency, a4, tuning.flats);
   const hint = frequency == null
-    ? status === "listening" ? "Play one string and let it ring." : "Start the tuner, then play one string."
-    : inTune ? "In tune" : cents < 0 ? "Tune up" : "Tune down";
+    ? starting ? "Waiting for microphone permission…" : status === "listening" ? "Play one string and let it ring." : "Start the tuner, then play one string."
+    : inTune ? "In tune" : Math.abs(cents) <= 4 ? "Hold it…" : cents < 0 ? "Tune up" : "Tune down";
   const needle = Math.max(-50, Math.min(50, cents));
 
   const start = async () => {
     if (metroRunning) onPauseMetro();
+    setStarting(true);
+    let next: MicStatus = "unavailable";
     try {
-      const next = await micTuner.start();
-      setStatus(next);
+      next = await micTuner.start();
     } catch {
-      setStatus("unavailable");
+      next = "unavailable";
     }
+    if (!mounted.current) return;
+    setStarting(false);
+    setStatus(next);
   };
 
   const stop = () => {
     micTuner.stop();
+    lastPitch.current = null;
+    readout.current.reset();
     setStatus("idle");
-    setFrequency(null);
-    setInTune(false);
+    setDisplay(EMPTY);
+    setLevel(0);
   };
 
   const playString = (index: number) => {
     const string = tuning.strings[index];
-    micTuner.ignoreFor(1600);
-    if (store.prefs.sound) pluckHz(stringFrequency(string.midi, a4), string.midi < 48);
+    if (store.prefs.sound) {
+      micTuner.ignoreFor(2200);
+      pluckHz(targets[index], string.midi < 48);
+    }
     setLocked(index);
   };
 
@@ -129,64 +154,78 @@ export function TunerView({
         {status === "listening" ? (
           <button type="button" className="primary" onClick={stop}>Stop tuner</button>
         ) : (
-          <button type="button" className="primary" onClick={() => void start()}>Start tuner</button>
+          <button type="button" className="primary" disabled={starting} onClick={() => void start()}>{starting ? "Starting…" : "Start tuner"}</button>
         )}
       </div>
 
-      <section className="panel tuner-readout" aria-live="polite">
+      <section className={`panel tuner-readout ${held ? "held" : ""}`} aria-label="Tuner reading">
         <p className="tuner-note">{detected ? `${detected.name}${detected.octave}` : "—"}</p>
         <p className="tuner-hz">{frequency == null ? "No pitch yet" : `${frequency.toFixed(1)} Hz`} · target {target.label} {targetHz.toFixed(1)} Hz</p>
         <div
-          className={`tuner-strip ${inTune ? "in-tune" : ""}`}
+          className={`tuner-strip ${inTune ? "in-tune" : ""} ${frequency == null ? "idle" : ""}`}
           role="meter"
           aria-label="Cents from the target pitch"
           aria-valuemin={-50}
           aria-valuemax={50}
           aria-valuenow={Math.round(needle)}
+          aria-valuetext={frequency == null ? "No pitch yet" : formatCents(cents)}
         >
           <i className="tuner-zone" />
           <b style={{ left: `${((needle + 50) / 100) * 100}%` }} />
         </div>
-        <p className="tuner-cents">{frequency == null ? "±50 cents" : `${cents > 0 ? "+" : ""}${cents.toFixed(0)} cents`}</p>
-        <p className={`tuner-hint ${inTune ? "in-tune" : ""}`}>{hint}</p>
+        <div className="tuner-scale" aria-hidden="true"><span>♭ flat</span><span>sharp ♯</span></div>
+        <p className="tuner-cents">{frequency == null ? "±50 cents" : `${formatCents(cents)}${held ? " · holding" : ""}`}</p>
+        <p className={`tuner-hint ${inTune ? "in-tune" : ""}`} role="status">{hint}</p>
+        {status === "listening" ? (
+          <div className="tuner-level" aria-hidden="true"><i style={{ transform: `scaleX(${level})` }} /></div>
+        ) : null}
       </section>
 
       {status === "denied" ? (
-        <section className="panel">
+        <section className="panel" role="alert">
           <h2>Microphone is blocked</h2>
-          <p>Safari needs permission before the tuner can hear the guitar. On iPhone, open Settings, tap Safari or this app, and allow Microphone. Then come back and tap Start tuner. The tuner only listens while this screen is open.</p>
+          <p>The tuner needs microphone permission. On iPhone, open Settings, tap Safari or this app, and allow Microphone. In other browsers, allow the microphone from the site settings next to the address bar. Then come back and tap Start tuner. The tuner only listens while this screen is open.</p>
         </section>
       ) : null}
       {status === "unavailable" ? (
-        <section className="panel">
+        <section className="panel" role="alert">
           <h2>Microphone unavailable</h2>
-          <p>This browser did not open a microphone. Use Safari or Chrome over HTTPS, then tap Start tuner again.</p>
+          <p>This browser did not open a microphone. Use Safari or Chrome over HTTPS, then tap Start tuner again. You can still tap a string to hear its reference tone.</p>
         </section>
       ) : null}
       <section className="panel tuner-strings-panel">
         <h2>{tuning.name}</h2>
         <p className="tuner-help">{locked == null ? "Nearest string is selected automatically. Tap a string to lock it." : `Locked on ${target.label}. Tap it again to unlock.`}</p>
         <div className="tuner-strings">
-          {tuning.strings.map((string, index) => (
-            <button
-              key={`${tuning.id}-${string.label}`}
-              type="button"
-              className={`tuner-string ${index === targetIndex && frequency != null ? "active" : ""} ${inTune && index === targetIndex ? "in-tune" : ""}`}
-              aria-pressed={locked === index}
-              onClick={() => {
-                if (locked === index) setLocked(null);
-                else playString(index);
-              }}
-            >
-              <b>{string.label}</b>
-              <span>{stringFrequency(string.midi, a4).toFixed(1)} Hz</span>
-            </button>
-          ))}
+          {tuning.strings.map((string, index) => {
+            const done = tuned.includes(index);
+            return (
+              <button
+                key={`${tuning.id}-${string.label}`}
+                type="button"
+                className={`tuner-string ${index === targetIndex && frequency != null ? "active" : ""} ${inTune && index === targetIndex ? "in-tune" : ""}`}
+                aria-pressed={locked === index}
+                onClick={() => {
+                  if (locked === index) setLocked(null);
+                  else playString(index);
+                }}
+              >
+                <b>{string.label}{done ? <span className="tuned-mark"><span aria-hidden="true"> ✓</span><span className="sr-only"> tuned</span></span> : null}</b>
+                <span>{targets[index].toFixed(1)} Hz</span>
+              </button>
+            );
+          })}
         </div>
+        {tuned.length ? (
+          <div className="row tuner-done">
+            <p className="tuner-help">{tuned.length} of 6 strings tuned</p>
+            <button type="button" className="quiet" onClick={() => setTuned([])}>Clear checks</button>
+          </div>
+        ) : null}
       </section>
 
       {status === "idle" ? (
-        <p className="tuner-help">Start tuner asks for the microphone. Reference tones still play if you tap a string first.</p>
+        <p className="tuner-help">{store.prefs.sound ? "Start tuner asks for the microphone. Reference tones still play if you tap a string first." : "Sound is off, so tapping a string locks it without a reference tone."}</p>
       ) : null}
 
       <section className="panel">
@@ -204,6 +243,7 @@ export function TunerView({
                   onClick={() => {
                     setTuningId(item.id);
                     setLocked(null);
+                    setTuned([]);
                   }}
                 >
                   {item.name}
@@ -223,6 +263,7 @@ export function TunerView({
             onChange={(event) => setA4(Number(event.target.value))}
           />
         </label>
+        {a4 !== 440 ? <button type="button" className="chip" onClick={() => setA4(440)}>Reset to 440 Hz</button> : null}
       </section>
     </div>
   );

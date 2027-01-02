@@ -20,10 +20,21 @@
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
-    <link rel="stylesheet" href="/fonts/fonts.css" />
+    <style>html { background: #0d1014; } html[data-theme="light"] { background: #f3efe6; }</style>
+    <script>
+      // Apply the saved theme and text size before the first paint.
+      try {
+        var prefs = (JSON.parse(localStorage.getItem("fretboard-trainer.studio.v1") || "{}") || {}).prefs || {};
+        var theme = new URLSearchParams(location.search).get("theme") || prefs.theme;
+        if (theme !== "light" && theme !== "dark") theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        document.documentElement.dataset.theme = theme;
+        if (prefs.textSize) document.documentElement.dataset.textSize = prefs.textSize;
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>
+    <noscript>Fretboard Trainer needs JavaScript to run.</noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

@@ -13,7 +13,7 @@ export function ChordDiagram({ chord }: { chord: Chord }) {
   const y = (row: number) => top + row * fretH;
 
   return (
-    <svg className="chord-diagram" viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`${chord.name} chord diagram, starting fret ${chord.startFret}`}>
+    <svg className="chord-diagram" viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`${chord.name} chord diagram, starting fret ${chord.startFret}. Low to high: ${chord.strings.map((string) => string.fret ?? "muted").join(", ")}`}>
       {chord.startFret === 1 ? (
         <rect x={left - 2} y={top - 5} width={gap * 5 + 4} height="6" rx="1" fill="currentColor" />
       ) : (

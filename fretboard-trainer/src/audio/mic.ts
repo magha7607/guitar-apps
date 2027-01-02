@@ -1,37 +1,65 @@
 import { getAudioContext } from "./engine";
-import { detectPitch, PITCH_MAX_HZ, PITCH_MIN_HZ, rms, type PitchReading } from "./pitch";
-import { PitchSmoother } from "./tunerTrack";
+import { ANALYSIS_INTERVAL_MS, TunerEngine, frameSizeFor } from "./tunerEngine";
+import type { TrackedPitch } from "./tunerTrack";
 
 export type MicStatus = "idle" | "listening" | "denied" | "unavailable";
 
-type Listener = (reading: PitchReading | null, level: number) => void;
+type Listener = (reading: TrackedPitch | null, level: number) => void;
+
+export function statusForError(error: unknown): MicStatus {
+  const name = (error as { name?: string } | null)?.name ?? "";
+  return name === "NotAllowedError" || name === "PermissionDeniedError" || name === "SecurityError" ? "denied" : "unavailable";
+}
 
 export class MicTuner {
   status: MicStatus = "idle";
   private stream: MediaStream | null = null;
   private source: MediaStreamAudioSourceNode | null = null;
   private analyser: AnalyserNode | null = null;
+  private sink: GainNode | null = null;
+  private buffer: Float32Array<ArrayBuffer> | null = null;
   private frame = 0;
-  private smoother = new PitchSmoother();
+  private lastRun = 0;
+  private session = 0;
+  private engine = new TunerEngine();
   private listener: Listener | null = null;
+  private ended: (() => void) | null = null;
   private ignoreUntil = 0;
 
   onReading(listener: Listener) {
     this.listener = listener;
   }
 
+  /** Called when the microphone goes away on its own, for example when a headset is unplugged. */
+  onEnded(listener: (() => void) | null) {
+    this.ended = listener;
+  }
+
+  setTargets(targets: readonly number[]) {
+    this.engine.setTargets(targets);
+  }
+
   ignoreFor(ms: number) {
     this.ignoreUntil = performance.now() + ms;
+    this.engine.reset();
   }
 
   async start(): Promise<MicStatus> {
     this.stop();
+    const session = this.session;
     if (!navigator.mediaDevices?.getUserMedia) {
       this.status = "unavailable";
       return this.status;
     }
+    // Create the context inside the tap so iOS lets it run.
+    const audio = getAudioContext();
+    if (!audio) {
+      this.status = "unavailable";
+      return this.status;
+    }
+    let stream: MediaStream;
     try {
-      this.stream = await navigator.mediaDevices.getUserMedia({
+      stream = await navigator.mediaDevices.getUserMedia({
         audio: {
           echoCancellation: false,
           noiseSuppression: false,
@@ -41,55 +69,79 @@ export class MicTuner {
         video: false,
       });
     } catch (error) {
-      const name = error instanceof DOMException ? error.name : "";
-      this.status = name === "NotAllowedError" || name === "PermissionDeniedError" ? "denied" : "unavailable";
+      if (session !== this.session) return "idle";
+      this.status = statusForError(error);
       return this.status;
     }
-    const audio = getAudioContext();
-    if (!audio) {
+    // The player left or cancelled while the permission prompt was open.
+    if (session !== this.session) {
+      stream.getTracks().forEach((track) => track.stop());
+      return "idle";
+    }
+    this.stream = stream;
+    try {
+      if (audio.state !== "running") void audio.resume().catch(() => undefined);
+      this.source = audio.createMediaStreamSource(stream);
+      this.analyser = audio.createAnalyser();
+      this.analyser.fftSize = frameSizeFor(audio.sampleRate);
+      this.analyser.smoothingTimeConstant = 0;
+      this.buffer = new Float32Array(this.analyser.fftSize);
+      // Some WebKit versions only pull audio through nodes connected to the output.
+      this.sink = audio.createGain();
+      this.sink.gain.value = 0;
+      this.source.connect(this.analyser);
+      this.analyser.connect(this.sink);
+      this.sink.connect(audio.destination);
+    } catch {
       this.stop();
       this.status = "unavailable";
       return this.status;
     }
-    this.source = audio.createMediaStreamSource(this.stream);
-    this.analyser = audio.createAnalyser();
-    this.analyser.fftSize = 8192;
-    this.analyser.smoothingTimeConstant = 0;
-    this.source.connect(this.analyser);
+    stream.getAudioTracks().forEach((track) => {
+      track.addEventListener("ended", () => {
+        if (this.stream !== stream) return;
+        this.stop();
+        this.ended?.();
+      });
+    });
     this.status = "listening";
-    this.smoother.reset();
-    this.tick();
+    this.engine.reset();
+    this.ignoreUntil = 0;
+    this.lastRun = 0;
+    this.frame = requestAnimationFrame(this.tick);
     return this.status;
   }
 
   stop() {
+    this.session += 1;
     if (this.frame) cancelAnimationFrame(this.frame);
     this.frame = 0;
     this.source?.disconnect();
     this.analyser?.disconnect();
+    this.sink?.disconnect();
     this.stream?.getTracks().forEach((track) => track.stop());
     this.source = null;
     this.analyser = null;
+    this.sink = null;
+    this.buffer = null;
     this.stream = null;
-    this.smoother.reset();
+    this.engine.reset();
     if (this.status === "listening") this.status = "idle";
   }
 
   private tick = () => {
-    if (!this.analyser || this.status !== "listening") return;
-    const buffer = new Float32Array(this.analyser.fftSize);
-    this.analyser.getFloatTimeDomainData(buffer);
-    const level = rms(buffer);
-    const now = performance.now();
-    if (now < this.ignoreUntil) {
-      this.listener?.(null, level);
-    } else {
-      const sampleRate = this.analyser.context.sampleRate;
-      const reading = detectPitch(buffer, sampleRate, PITCH_MIN_HZ, PITCH_MAX_HZ);
-      const tracked = this.smoother.push(reading?.frequency ?? null, reading?.confidence ?? 0, now);
-      this.listener?.(tracked ? { frequency: tracked.frequency, confidence: tracked.confidence } : null, level);
-    }
+    if (!this.analyser || !this.buffer || this.status !== "listening") return;
     this.frame = requestAnimationFrame(this.tick);
+    const now = performance.now();
+    if (now - this.lastRun < ANALYSIS_INTERVAL_MS) return;
+    this.lastRun = now;
+    if (now < this.ignoreUntil) {
+      this.listener?.(null, 0);
+      return;
+    }
+    this.analyser.getFloatTimeDomainData(this.buffer);
+    const { pitch, level } = this.engine.process(this.buffer, this.analyser.context.sampleRate, now);
+    this.listener?.(pitch, level);
   };
 }
 

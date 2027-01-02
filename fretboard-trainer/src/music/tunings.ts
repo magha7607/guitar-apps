@@ -105,5 +105,13 @@ export function loadTunerPrefs(): TunerPrefs {
 }
 
 export function saveTunerPrefs(prefs: TunerPrefs) {
-  localStorage.setItem(KEY, JSON.stringify(prefs));
+  try {
+    localStorage.setItem(KEY, JSON.stringify(prefs));
+  } catch {
+    // Storage can be full or blocked. The tuner still works for this visit.
+  }
+}
+
+export function isTuningId(id: string | null | undefined): id is TuningId {
+  return TUNINGS.some((item) => item.id === id);
 }

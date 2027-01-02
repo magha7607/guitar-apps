@@ -1,11 +1,14 @@
-import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
-import { Fretboard } from "../components/Fretboard";
-import { MetronomeMark } from "../components/MetronomeMark";
-import { pluck } from "../audio/engine";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { setPrefs, useSequence, type Orientation, type SetStore } from "../app/hooks";
+import { Chip, ChipGroup, MetroButton, SoundHint, TabBlock } from "../components/Controls";
+import { Fretboard, type Marks } from "../components/Fretboard";
+import { pluck, pluckHz } from "../audio/engine";
 import { metronome } from "../audio/metronome";
 import {
   PRACTICE_BPMS,
   ascendingNotes,
+  degreeName,
+  fullNeckNotes,
   keyById,
   keysFor,
   licksFor,
@@ -14,10 +17,12 @@ import {
   relativeMajor,
   relativeMinor,
   renderTab,
+  roundTrip,
   scaleNoteNames,
   type ScaleKind,
-  type ScaleLick,
+  type TabEvent,
 } from "../music/pentatonic";
+import { FRETS, STRING_NAMES, freqOf } from "../music/theory";
 import type { Store } from "../storage/progress";
 
 const KINDS: { id: ScaleKind; label: string }[] = [
@@ -26,106 +31,122 @@ const KINDS: { id: ScaleKind; label: string }[] = [
   { id: "blues", label: "Blues scale" },
 ];
 
-export function PentatonicView({
-  store,
-  setStore,
-  orientation,
-  running,
-  onToggleMetro,
-}: {
-  store: Store;
-  setStore: Dispatch<SetStateAction<Store>>;
-  orientation: "horizontal" | "vertical";
-  beat: number;
-  running: boolean;
-  onToggleMetro: () => void;
-}) {
+type LabelMode = "fingers" | "notes" | "degrees";
+const LABEL_MODES: [LabelMode, string][] = [["fingers", "Fingers"], ["notes", "Notes"], ["degrees", "Degrees"]];
+const FULL_NECK = 0;
+
+export function PentatonicView({ store, setStore, orientation, running }: { store: Store; setStore: SetStore; orientation: Orientation; running: boolean }) {
   const [kind, setKind] = useState<ScaleKind>("minor");
   const [keyId, setKeyId] = useState("A");
   const [positionId, setPositionId] = useState(1);
+  const [wholeNeck, setWholeNeck] = useState(false);
+  const [labels, setLabels] = useState<LabelMode>("fingers");
   const [practiceOn, setPracticeOn] = useState(false);
   const [step, setStep] = useState(0);
-  const timers = useRef<number[]>([]);
+  const [sounding, setSounding] = useState<TabEvent | null>(null);
+  const stepRef = useRef(-1);
+  const { playing, run, stop } = useSequence();
+  const { sound } = store.prefs;
+
   const key = keyById(kind, keyId);
   const positions = useMemo(() => positionsFor(key, kind), [key, kind]);
   const position = positions.find((item) => item.id === positionId) ?? positions[0];
   const line = useMemo(() => ascendingNotes(position), [position]);
+  const loop = useMemo(() => roundTrip(line), [line]);
   const licks = useMemo(() => licksFor(position), [position]);
   const relative = kind === "major" ? relativeMinor(key) : relativeMajor(key);
   const frets = useMemo(() => {
+    if (wholeNeck) return [...FRETS];
     const lo = Math.max(0, position.startFret - 1);
     const hi = Math.min(15, Math.max(...position.notes.map((note) => note.f)) + 1);
-    const list = [];
-    for (let fret = lo; fret <= hi; fret++) list.push(fret);
-    return list;
-  }, [position]);
+    return Array.from({ length: hi - lo + 1 }, (_, i) => lo + i);
+  }, [position, wholeNeck]);
 
-  const clearTimers = () => {
-    timers.current.forEach((id) => window.clearTimeout(id));
-    timers.current = [];
-  };
-
-  useEffect(() => () => clearTimers(), []);
+  useEffect(() => {
+    stepRef.current = -1;
+    setStep(0);
+    stop();
+    setSounding(null);
+  }, [position, stop]);
 
   useEffect(() => {
     if (!practiceOn || !running) return;
     const off = metronome.onBeat(() => {
-      setStep((current) => {
-        const next = (current + 1) % Math.max(1, line.length);
-        const note = line[next];
-        if (note && store.prefs.sound) pluck(note.s, note.f);
-        return next;
-      });
+      stepRef.current = (stepRef.current + 1) % Math.max(1, loop.length);
+      const note = loop[stepRef.current];
+      setStep(stepRef.current);
+      if (note && sound) pluck(note.s, note.f);
     });
     return () => {
       off();
     };
-  }, [practiceOn, running, line, store.prefs.sound]);
+  }, [practiceOn, running, loop, sound]);
 
   const marks = useMemo(() => {
-    const next: Record<string, { kind: "highlight" | "root" | "target"; label: string }> = {};
-    position.notes.forEach((note) => {
-      next[`${note.s}-${note.f}`] = {
-        kind: note.root ? "root" : "highlight",
-        label: String(note.finger),
-      };
+    const next: Marks = {};
+    const labelFor = (pc: number, finger?: number) => {
+      if (labels === "degrees") return degreeName(pc, key.rootPc);
+      if (labels === "notes" || finger == null) return noteName(pc, key.spelling);
+      return String(finger);
+    };
+    const notes: { s: number; f: number; pc: number; root: boolean; finger?: number }[] = wholeNeck ? fullNeckNotes(key, kind) : position.notes;
+    notes.forEach((note) => {
+      next[`${note.s}-${note.f}`] = { kind: note.root ? "root" : "highlight", label: labelFor(note.pc, note.finger) };
     });
-    if (practiceOn && line[step]) {
-      const note = line[step];
-      next[`${note.s}-${note.f}`] = { kind: "target", label: String(note.finger) };
-    }
+    const active = playing && sounding ? sounding : practiceOn ? loop[step] : null;
+    const hit = active ? next[`${active.s}-${active.f}`] : undefined;
+    if (active && hit) next[`${active.s}-${active.f}`] = { ...hit, kind: "active" };
     return next;
-  }, [position, practiceOn, line, step]);
+  }, [position, wholeNeck, labels, key, kind, practiceOn, loop, step, playing, sounding]);
 
-  const playNotes = (notes: { s: number; f: number }[], gap = 280) => {
-    clearTimers();
-    if (!store.prefs.sound) return;
-    notes.forEach((note, index) => {
-      timers.current.push(window.setTimeout(() => pluck(note.s, note.f), index * gap));
-    });
-  };
-
-  const playLick = (lick: ScaleLick) => {
-    playNotes(lick.events, 240);
+  const playNotes = (id: string, notes: TabEvent[], gap = 280) => {
+    if (playing === id) {
+      stop();
+      setSounding(null);
+      return;
+    }
+    const steps = notes.map((note, index) => ({
+      ms: index * gap,
+      fn: () => {
+        setSounding(note);
+        if (sound) pluckHz(freqOf(note.s, note.f), note.s < 2, note.tech === "bend" ? { bend: 2, length: gap / 1000 * 1.6 } : {});
+      },
+    }));
+    run(id, steps, notes.length * gap + 200);
   };
 
   const setBpm = (bpm: number) => {
     metronome.setBpm(bpm);
-    setStore((prev) => ({ ...prev, prefs: { ...prev.prefs, metroBpm: bpm } }));
+    setPrefs(setStore, { metroBpm: bpm });
   };
 
   const chooseKind = (next: ScaleKind) => {
     if (next === kind) return;
-    if (next === "major") setKeyId(relativeMajor(kind === "major" ? key : keyById("minor", keyId)).id);
+    if (next === "major") setKeyId(relativeMajor(key).id);
     else if (kind === "major") setKeyId(relativeMinor(key).id);
     setKind(next);
-    setStep(0);
   };
 
+  const preset = (nextKind: ScaleKind, id: string) => {
+    setKind(nextKind);
+    setKeyId(id);
+  };
+
+  const togglePractice = () => {
+    stepRef.current = -1;
+    setStep(0);
+    setPracticeOn(!practiceOn);
+    if (!practiceOn && !running) metronome.start();
+  };
+
+  const handFret = Math.max(1, position.startFret);
   const fingerRows = [1, 2, 3, 4].map((finger) => ({
     finger,
     frets: [...new Set(position.notes.filter((note) => note.finger === finger).map((note) => note.f))].sort((a, b) => a - b),
   }));
+  const current = loop[step];
+  const scaleName = kind === "blues" ? `${key.label.replace(" minor", "")} blues` : `${key.label} pentatonic`;
+  const shownLabels = wholeNeck && labels === "fingers" ? "notes" : labels;
 
   return (
     <div className="library penta">
@@ -136,42 +157,38 @@ export function PentatonicView({
         </div>
       </div>
 
-      <section className="panel">
-        <h2>What a pentatonic scale is</h2>
-        <p>A pentatonic scale uses five notes instead of seven. The gaps make it hard to hit a sour note, which is why it is the first scale most rock players learn.</p>
-        <p>The minor pentatonic is built from the root, flat 3rd, 4th, 5th, and flat 7th. A minor pentatonic is A C D E G. The major pentatonic is the root, 2nd, 3rd, 5th, and 6th. C major pentatonic is C D E G A.</p>
-        <p>Those two scales use the same five notes. A minor pentatonic and C major pentatonic are relatives: same frets, different home note. E minor pentatonic is the same set of notes as G major pentatonic, which is why so many Guns N' Roses and Pearl Jam style solos sit in those keys.</p>
-        <p className="stats">Now showing {key.label}: {scaleNoteNames(key, kind).join(" ")}. Relative {kind === "major" ? relative.label : relative.label}.</p>
-      </section>
-
-      <div className="chips" role="tablist" aria-label="Scale type">
+      <ChipGroup label="Scale type" className="chips scale-kinds">
         {KINDS.map((item) => (
-          <button key={item.id} type="button" className="chip" role="tab" aria-selected={kind === item.id} aria-pressed={kind === item.id} onClick={() => chooseKind(item.id)}>
-            {item.label}
-          </button>
+          <Chip key={item.id} on={kind === item.id} onClick={() => chooseKind(item.id)}>{item.label}</Chip>
         ))}
+      </ChipGroup>
+
+      <div className="key-picker">
+        <label className="field-inline">
+          <span>Key</span>
+          <select value={key.id} onChange={(event) => setKeyId(event.target.value)}>
+            {keysFor(kind).map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
+          </select>
+        </label>
+        <ChipGroup label="Favorite keys">
+          <Chip on={kind === "minor" && key.id === "A"} onClick={() => preset("minor", "A")}>A minor</Chip>
+          <Chip on={kind === "minor" && key.id === "E"} onClick={() => preset("minor", "E")}>E minor</Chip>
+          <Chip on={kind === "major" && key.id === "G"} onClick={() => preset("major", "G")}>G major</Chip>
+        </ChipGroup>
       </div>
 
-      <div className="chips" aria-label="Keys">
-        <button type="button" className="chip" aria-pressed={kind !== "major" && key.id === "A"} onClick={() => { setKind("minor"); setKeyId("A"); }}>A minor</button>
-        <button type="button" className="chip" aria-pressed={kind !== "major" && key.id === "E"} onClick={() => { setKind("minor"); setKeyId("E"); }}>E minor</button>
-        <button type="button" className="chip" aria-pressed={kind === "major" && key.id === "G"} onClick={() => { setKind("major"); setKeyId("G"); }}>G major</button>
-        {keysFor(kind).map((item) => (
-          <button key={item.id} type="button" className="chip" aria-pressed={key.id === item.id} onClick={() => { setKeyId(item.id); setStep(0); }}>
-            {item.label}
-          </button>
-        ))}
-      </div>
-
-      <div className="chips" aria-label="Box positions">
-        {positions.map((item) => (
-          <button key={item.id} type="button" className="chip" aria-pressed={position.id === item.id} onClick={() => { setPositionId(item.id); setStep(0); }}>
+      <ChipGroup label="Box positions" className="chips chip-scroll">
+        {[...positions.map((item) => ({ id: item.id, name: item.name })), { id: FULL_NECK, name: "Whole neck" }].map((item) => (
+          <Chip key={item.id} on={item.id === FULL_NECK ? wholeNeck : !wholeNeck && position.id === item.id} onClick={() => {
+            setWholeNeck(item.id === FULL_NECK);
+            if (item.id !== FULL_NECK) setPositionId(item.id);
+          }}>
             {item.name}
-          </button>
+          </Chip>
         ))}
-      </div>
+      </ChipGroup>
 
-      <section className="penta-layout">
+      <section className={wholeNeck ? "penta-layout whole" : "penta-layout"}>
         <div className="neck-shell">
           <Fretboard
             orientation={orientation}
@@ -180,25 +197,65 @@ export function PentatonicView({
             showNotes="none"
             marks={marks}
             onTap={(s, f) => {
-              if (store.prefs.sound) pluck(s, f);
+              if (sound) pluck(s, f);
             }}
           />
         </div>
         <article className="panel">
-          <h2>{key.label} · {position.name}</h2>
-          <p>Gold notes are roots. Teal notes are the other scale tones. The number on each note is the finger: 1 index, 2 middle, 3 ring, 4 pinky.</p>
-          <ul className="penta-fingers">
-            {fingerRows.map((row) => (
-              <li key={row.finger}>
-                Finger {row.finger}: {row.frets.length ? `fret ${row.frets.join(" and ")}` : `covers fret ${position.startFret + row.finger - 1}, ready even when this box has no note there`}
-              </li>
+          <h2>{scaleName} · {wholeNeck ? "Whole neck" : position.name}</h2>
+          <p className="stats">{scaleNoteNames(key, kind).join(" ")}. Relative {relative.label}.</p>
+          <ChipGroup label="Labels on the neck">
+            {LABEL_MODES.filter(([id]) => !(wholeNeck && id === "fingers")).map(([id, text]) => (
+              <Chip key={id} on={shownLabels === id} onClick={() => setLabels(id)}>{text}</Chip>
             ))}
-          </ul>
+          </ChipGroup>
+          <p>Gold notes are roots. Teal notes are the other scale tones.{shownLabels === "fingers" ? " The number on each note is the finger: 1 index, 2 middle, 3 ring, 4 pinky, 0 open." : ""}</p>
+          {wholeNeck ? <p>Every box is a slice of this map. Follow the gold roots to find your way between positions. Playback below uses {position.name}.</p> : (
+            <ul className="penta-fingers">
+              {fingerRows.map((row) => (
+                <li key={row.finger}>
+                  Finger {row.finger}: {row.frets.length ? `fret ${row.frets.join(" and ")}` : `covers fret ${handFret + row.finger - 1}, ready even when this box has no note there`}
+                </li>
+              ))}
+            </ul>
+          )}
           <div className="chips">
-            <button type="button" className="primary" onClick={() => playNotes(line)}>Play up</button>
-            <button type="button" className="quiet" onClick={() => playNotes(line.slice().reverse())}>Play down</button>
+            <button type="button" className="primary" onClick={() => playNotes("up", line)}>{playing === "up" ? "Stop" : "Play up"}</button>
+            <button type="button" className="quiet" onClick={() => playNotes("down", line.slice().reverse())}>{playing === "down" ? "Stop" : "Play down"}</button>
           </div>
+          <SoundHint on={sound} />
         </article>
+      </section>
+
+      <section className="panel">
+        <h2>Practice with the metronome</h2>
+        <p>Practice mode walks up and down the box, one note per beat, and plays each note if sound is on. Stay at a tempo for two clean passes, then raise it.</p>
+        <ChipGroup label="Suggested tempos">
+          {PRACTICE_BPMS.map((bpm) => (
+            <Chip key={bpm} on={store.prefs.metroBpm === bpm} onClick={() => setBpm(bpm)}>{bpm} BPM</Chip>
+          ))}
+        </ChipGroup>
+        <div className="chips spaced">
+          <button type="button" className="primary" onClick={togglePractice}>{practiceOn ? "Stop practice" : "Start practice"}</button>
+          <MetroButton className="quiet" play="Start metronome" stop="Pause metronome" />
+        </div>
+        {practiceOn ? <p className="stats">Beat note: {current ? `${noteName(current.pc, key.spelling)} · ${STRING_NAMES[current.s]} string · fret ${current.f} · ${current.finger ? `finger ${current.finger}` : "open"}` : "—"}</p> : null}
+      </section>
+
+      <section className="panel">
+        <h2>Original licks for {position.name}</h2>
+        {licks.map((lick) => (
+          <article key={lick.id} className="penta-lick">
+            <div className="row">
+              <h3>{lick.title}</h3>
+              <button type="button" className="quiet" aria-label={`${playing === lick.id ? "Stop" : "Play lick"}: ${lick.title}`} onClick={() => playNotes(lick.id, lick.events, 240)}>
+                {playing === lick.id ? "Stop" : "Play lick"}
+              </button>
+            </div>
+            <p>{lick.blurb}</p>
+            <TabBlock className="tab" text={renderTab(lick.events)} label={`${lick.title} tab`} />
+          </article>
+        ))}
       </section>
 
       <section className="panel">
@@ -212,38 +269,13 @@ export function PentatonicView({
           <li>Practice with the metronome. Stay at a tempo until every note is even, then move up.</li>
         </ol>
         <p className="stats">Suggested tempos: 60, then 72, 84, 96, 108, and 120 BPM. Two clean passes at one tempo before you raise it.</p>
-        <div className="chips">
-          {PRACTICE_BPMS.map((bpm) => (
-            <button key={bpm} type="button" className="chip" aria-pressed={store.prefs.metroBpm === bpm} onClick={() => setBpm(bpm)}>{bpm} BPM</button>
-          ))}
-          <button type="button" className="quiet" onClick={onToggleMetro} aria-label={running ? "Pause metronome" : "Start metronome"}><MetronomeMark label={running ? "Pause metronome" : "Start metronome"} /></button>
-        </div>
       </section>
 
       <section className="panel">
-        <h2>Practice with the metronome</h2>
-        <p>Practice mode lights one note at a time on each beat and plays it if sound is on. Start the metronome, then start practice.</p>
-        <div className="chips">
-          <button type="button" className="primary" onClick={() => { setPracticeOn((on) => !on); setStep(0); }}>
-            {practiceOn ? "Stop practice" : "Start practice"}
-          </button>
-          <button type="button" className="quiet" onClick={onToggleMetro} aria-label={running ? "Pause metronome" : "Start metronome"}><MetronomeMark label={running ? "Pause metronome" : "Start metronome"} /></button>
-        </div>
-        {practiceOn ? <p className="stats">Beat note: {line[step] ? `${noteName(line[step].pc, key.spelling)} · string ${line[step].s + 1} · fret ${line[step].f} · finger ${line[step].finger}` : "—"}</p> : null}
-      </section>
-
-      <section className="panel">
-        <h2>Original licks for {position.name}</h2>
-        {licks.map((lick) => (
-          <article key={lick.id} className="penta-lick">
-            <div className="row">
-              <h3>{lick.title}</h3>
-              <button type="button" className="quiet" onClick={() => playLick(lick)}>Play lick</button>
-            </div>
-            <p>{lick.blurb}</p>
-            <pre className="tab">{renderTab(lick.events)}</pre>
-          </article>
-        ))}
+        <h2>What a pentatonic scale is</h2>
+        <p>A pentatonic scale uses five notes instead of seven. The gaps make it hard to hit a sour note, which is why it is the first scale most rock players learn.</p>
+        <p>The minor pentatonic is built from the root, flat 3rd, 4th, 5th, and flat 7th. A minor pentatonic is A C D E G. The major pentatonic is the root, 2nd, 3rd, 5th, and 6th. C major pentatonic is C D E G A.</p>
+        <p>Those two scales use the same five notes. A minor pentatonic and C major pentatonic are relatives: same frets, different home note. E minor pentatonic is the same set of notes as G major pentatonic, which is why so many Guns N' Roses and Pearl Jam style solos sit in those keys.</p>
       </section>
 
       <section className="panel">

@@ -143,9 +143,13 @@ export function chordFor(keyId: string, mode: Mode, roman: string): string {
     if (roman === "VII") return notes[6];
     if (roman === "VI") return notes[5];
     if (roman === "V") return notes[4];
+    if (roman === "III") return notes[2];
+    if (roman === "iv") return `${notes[3]}m`;
     return `${notes[0]}m`;
   }
   const chords = diatonicChords(majorRoot(keyId, mode));
+  const borrowed: Record<string, number> = { bIII: 2, bVI: 5, bVII: 6 };
+  if (roman in borrowed) return scaleNotes(keyId, true)[borrowed[roman]];
   const seventh = roman.endsWith("7");
   const bare = seventh ? roman.slice(0, -1) : roman;
   const found = chords.find((chord) => chord.roman === bare);
@@ -214,6 +218,9 @@ export const PROGRESSIONS: Progression[] = [
   },
   { id: "doo-wop", name: "50s doo-wop", numerals: "I–vi–IV–V", mode: "major", defaultKey: "C", pattern: "ballad", style: "The 1950s doo-wop loop, one chord per bar.", steps: bar(["I", "vi", "IV", "V"]) },
   { id: "minor-rock", name: "Minor rock", numerals: "i–VII–VI–VII", mode: "minor", defaultKey: "Am", pattern: "eighths", style: "A minor-rock loop that rocks between the tonic and the flat seventh.", steps: bar(["i", "VII", "VI", "VII"]) },
+  { id: "mixo-rock", name: "Arena rock", numerals: "I–bVII–IV–I", mode: "major", defaultKey: "D", pattern: "eighths", style: "The borrowed flat seventh gives this loop its swagger. A staple of late-80s hard rock.", steps: bar(["I", "bVII", "IV", "I"]) },
+  { id: "grunge-lift", name: "90s alt-rock lift", numerals: "I–bIII–IV–I", mode: "major", defaultKey: "A", pattern: "eighths", style: "A major chord jumps to the borrowed flat third. Common in early-90s Seattle rock.", steps: bar(["I", "bIII", "IV", "I"]) },
+  { id: "minor-climb", name: "Minor climb", numerals: "i–III–VII–iv", mode: "minor", defaultKey: "Em", pattern: "ballad", style: "A brooding minor loop that opens up on the second chord.", steps: bar(["i", "III", "VII", "iv"]) },
   { id: "andalusian", name: "Andalusian", numerals: "i–VII–VI–V", mode: "minor", defaultKey: "Am", pattern: "ballad", style: "The descending Andalusian cadence, ending on the major dominant.", steps: bar(["i", "VII", "VI", "V"]) },
 ];
 
@@ -265,6 +272,27 @@ export const SOLOS: Solo[] = [
     notes: [n(5, 0, 0), n(5, 3, 1), n(4, 1, 2), n(4, 3, 3), n(3, 0, 4), n(3, 2, 5), n(4, 1, 6), n(5, 0, 7), n(4, 3, 8), n(5, 3, 9), n(4, 1, 10), n(3, 2, 11), n(4, 1, 12), n(5, 0, 13), n(4, 3, 14), n(5, 0, 15)],
   },
   {
+    progressionId: "mixo-rock",
+    scale: "major pentatonic",
+    tip: "Major pentatonic over a Mixolydian loop. Land on the root of I and let the bVII chord pass under the 2nd and 5th.",
+    // D major pentatonic: D E F# A B
+    notes: [n(4, 7, 0), n(4, 10, 1), n(5, 10, 2), n(4, 10, 3), n(4, 12, 4), n(5, 10, 5), n(5, 12, 6), n(4, 10, 7), n(4, 12, 8), n(5, 10, 9), n(4, 12, 10), n(4, 10, 11), n(3, 11, 12), n(3, 9, 13), n(2, 12, 14), n(5, 10, 15)],
+  },
+  {
+    progressionId: "grunge-lift",
+    scale: "minor pentatonic",
+    tip: "Minor pentatonic over major chords is the classic grunge clash. Bend into the flat third and release.",
+    // A minor pentatonic: A C D E G
+    notes: [n(3, 7, 0), n(4, 5, 1), n(4, 8, 2), n(5, 5, 3), n(5, 8, 4), n(5, 5, 5), n(4, 8, 6), n(4, 5, 7), n(3, 7, 8), n(3, 5, 9), n(2, 7, 10), n(3, 7, 11), n(4, 5, 12), n(3, 7, 13), n(2, 7, 14), n(5, 5, 15)],
+  },
+  {
+    progressionId: "minor-climb",
+    scale: "minor pentatonic",
+    tip: "Leave space between phrases. Aim for the root of each chord on beat 1.",
+    // E minor pentatonic: E G A B D
+    notes: [n(5, 12, 0), n(4, 15, 1), n(4, 12, 2), n(3, 14, 3), n(5, 15, 4), n(5, 12, 5), n(4, 15, 6), n(4, 12, 7), n(4, 15, 8), n(4, 12, 9), n(3, 14, 10), n(3, 12, 11), n(3, 14, 12), n(3, 12, 13), n(2, 14, 14), n(5, 12, 15)],
+  },
+  {
     progressionId: "andalusian",
     scale: "minor pentatonic",
     tip: "When the cadence reaches V, aim for that chord's root or fifth so the line points home.",
@@ -278,19 +306,19 @@ export function soloFor(progressionId: string): Solo {
 
 export function soloTab(solo: Solo): string[] {
   const bars = Math.ceil((Math.max(...solo.notes.map((note) => note.beat)) + 1) / 4);
-  const width = bars * 8;
-  const rows = ["e", "B", "G", "D", "A", "E"].map((label) => `${label}|${"-".repeat(width)}|`);
-  const stringRow = [5, 4, 3, 2, 1, 0];
-  for (const note of solo.notes) {
-    const row = stringRow.indexOf(note.s);
-    const col = note.beat * 2;
-    const text = String(note.f);
-    const chars = rows[row].split("");
-    chars[2 + col] = text[0];
-    if (text[1]) chars[3 + col] = text[1];
-    rows[row] = chars.join("");
-  }
-  return rows;
+  const cell = solo.notes.some((note) => note.f > 9) ? 3 : 2;
+  return ["e", "B", "G", "D", "A", "E"].map((label, row) => {
+    const s = 5 - row;
+    let line = `${label}|`;
+    for (let bar = 0; bar < bars; bar++) {
+      for (let beat = 0; beat < 4; beat++) {
+        const note = solo.notes.find((item) => item.s === s && item.beat === bar * 4 + beat);
+        line += `-${(note ? String(note.f) : "").padEnd(cell, "-")}`;
+      }
+      line += "|";
+    }
+    return line;
+  });
 }
 
 export function chordIndexAtBeat(steps: { bars: number }[], beat: number): number {
@@ -309,8 +337,10 @@ export function scaleBoxFrets(notes: SoloNote[]): number[] {
   const low = fretted.length ? Math.min(...fretted) : 1;
   const high = Math.max(low + 3, ...notes.map((note) => note.f));
   const start = Math.max(1, Math.min(low, high - 3));
-  const end = Math.min(12, Math.max(high, start + 3));
-  return [0, ...Array.from({ length: end - start + 1 }, (_, index) => start + index)];
+  const end = Math.min(15, Math.max(high, start + 3));
+  const box = Array.from({ length: end - start + 1 }, (_, index) => start + index);
+  // Only show the open strings when the line uses them or sits near the nut.
+  return start <= 2 || notes.some((note) => note.f === 0) ? [0, ...box] : box;
 }
 
 export function transposeSolo(solo: Solo, fromKey: string, toKey: string, mode: Mode): SoloNote[] {
@@ -318,6 +348,15 @@ export function transposeSolo(solo: Solo, fromKey: string, toKey: string, mode: 
   const to = parseNote(mode === "major" ? toKey : minorRoot(toKey)).pc;
   const shift = (to - from + 12) % 12;
   if (shift === 0) return solo.notes;
+  // Move the whole line together so its shape survives.
+  const frets = solo.notes.map((note) => note.f);
+  const low = Math.min(...frets);
+  const high = Math.max(...frets);
+  const fits = [shift, shift - 12].filter((move) => low + move >= 0 && high + move <= 15);
+  if (fits.length) {
+    const move = fits.sort((a, b) => Math.abs(a) - Math.abs(b))[0];
+    return solo.notes.map((note) => ({ ...note, f: note.f + move }));
+  }
   return solo.notes.map((note) => {
     let fret = note.f + shift;
     if (fret > 12) fret -= 12;

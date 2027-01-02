@@ -8,6 +8,7 @@ export type ScaleNote = {
   midi: number;
   pc: number;
   root: boolean;
+  /** 1 to 4, or 0 for an open string. */
   finger: number;
 };
 
@@ -137,13 +138,16 @@ export function positionsFor(key: ScaleKey, kind: ScaleKind): ScalePosition[] {
         const midi = OPEN_MIDI[s] + f;
         const pc = midi % 12;
         if (!allowed.has(pc)) continue;
+        // The same pitch already sits on the string below.
+        if (notes.some((note) => note.midi === midi)) continue;
         notes.push({
           s,
           f,
           midi,
           pc,
           root: pc === displayRoot,
-          finger: Math.max(1, Math.min(4, f - startFret + 1)),
+          // Open strings take no finger, so the index covers fret 1.
+          finger: f === 0 ? 0 : Math.max(1, Math.min(4, f - Math.max(1, startFret) + 1)),
         });
       }
     }
@@ -176,7 +180,7 @@ export type ScaleLick = {
 function noteAt(position: ScalePosition, stringFromHigh: number, which: 0 | 1): ScaleNote {
   const s = 5 - stringFromHigh;
   const onString = position.notes.filter((note) => note.s === s).sort((a, b) => a.f - b.f);
-  return onString[Math.min(which, onString.length - 1)] ?? position.notes[0];
+  return (which === 0 ? onString[0] : onString[onString.length - 1]) ?? position.notes[0];
 }
 
 export function licksFor(position: ScalePosition): ScaleLick[] {
@@ -194,19 +198,23 @@ export function licksFor(position: ScalePosition): ScaleLick[] {
       { s: line[i + 3].s, f: line[i + 3].f },
     );
   }
-  const low = noteAt(position, 5, 0);
-  const lowHigh = noteAt(position, 5, 1);
-  const aLow = noteAt(position, 4, 0);
-  const aHigh = noteAt(position, 4, 1);
-  const gHigh = noteAt(position, 3, 1);
+  const ev = (note: ScaleNote, tech?: TabEvent["tech"]): TabEvent => (tech && note.f > 0 ? { s: note.s, f: note.f, tech } : { s: note.s, f: note.f });
+  const dHigh = noteAt(position, 3, 1);
+  const gLow = noteAt(position, 2, 0);
+  const gHigh = noteAt(position, 2, 1);
+  const bLow = noteAt(position, 1, 0);
+  const bHigh = noteAt(position, 1, 1);
+  const eLow = noteAt(position, 0, 0);
   const bendSlide: TabEvent[] = [
-    { s: low.s, f: low.f },
-    { s: lowHigh.s, f: lowHigh.f, tech: "slide" },
-    { s: aLow.s, f: aLow.f },
-    { s: aHigh.s, f: aHigh.f, tech: "bend" },
-    { s: gHigh.s, f: gHigh.f },
-    { s: aHigh.s, f: aHigh.f },
-    { s: lowHigh.s, f: lowHigh.f, tech: "slide" },
+    ev(dHigh),
+    ev(gLow),
+    ev(gHigh, "slide"),
+    ev(bLow),
+    ev(bHigh, "bend"),
+    ev(eLow),
+    ev(bHigh),
+    ev(bLow),
+    ev(gHigh),
   ];
   return [
     {
@@ -224,7 +232,7 @@ export function licksFor(position: ScalePosition): ScaleLick[] {
     {
       id: "bend-slide",
       title: "Slide and bend",
-      blurb: "Slide into the higher note, then bend the next note up a whole step and bring it back.",
+      blurb: "Slide up the G string (/), then bend the B string up a whole step (b) and walk back down.",
       events: bendSlide,
     },
   ];
@@ -246,3 +254,27 @@ export function renderTab(events: TabEvent[]): string {
 }
 
 export const PRACTICE_BPMS = [60, 72, 84, 96, 108, 120];
+
+const DEGREES: Record<number, string> = { 0: "R", 2: "2", 3: "b3", 4: "3", 5: "4", 6: "b5", 7: "5", 9: "6", 10: "b7" };
+
+export function degreeName(pc: number, rootPc: number): string {
+  return DEGREES[(pc - rootPc + 12) % 12] ?? "";
+}
+
+/** Every note of the scale across the neck, for seeing how the boxes connect. */
+export function fullNeckNotes(key: ScaleKey, kind: ScaleKind): { s: number; f: number; pc: number; root: boolean }[] {
+  const allowed = new Set(scalePcs(key.rootPc, kind));
+  const out = [];
+  for (let s = 0; s < 6; s++) {
+    for (let f = 0; f <= 15; f++) {
+      const pc = (OPEN_MIDI[s] + f) % 12;
+      if (allowed.has(pc)) out.push({ s, f, pc, root: pc === key.rootPc });
+    }
+  }
+  return out;
+}
+
+/** Up the box and back down, without repeating the top or bottom note when looped. */
+export function roundTrip(line: ScaleNote[]): ScaleNote[] {
+  return [...line, ...line.slice(1, -1).reverse()];
+}
