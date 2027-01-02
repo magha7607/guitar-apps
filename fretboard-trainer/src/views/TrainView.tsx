@@ -153,7 +153,8 @@ export function TrainView({ store, setStore, orientation, play, mobile, drillWea
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (ended || sheet || e.repeat) return;
+      if (ended || e.repeat) return;
+      if (sheet && document.querySelector<HTMLElement>("#filter-sheet")?.offsetParent) return;
       const target = e.target instanceof Element ? e.target : null;
       if (target?.closest("input, textarea, select")) return;
       if (ans && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key === "Enter" || e.key === "n" || e.key === "N")) {

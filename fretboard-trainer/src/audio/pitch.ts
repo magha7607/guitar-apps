@@ -40,6 +40,7 @@ export function rms(buffer: Float32Array): number {
   for (let i = 0; i < buffer.length; i++) sum += buffer[i] * buffer[i];
   return Math.sqrt(sum / buffer.length);
 }
+
 export type PitchHints = {
   /** Pitch currently being tracked. Breaks ties between octave candidates. */
   prior?: number | null;

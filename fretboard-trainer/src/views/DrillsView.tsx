@@ -190,16 +190,18 @@ export function DrillsView({ store, setStore, orientation, initial }: { store: S
             <div className="tab-col tab-labels" aria-hidden="true">
               {techs.includes("mute") ? <span>&nbsp;</span> : null}
               {labels.map((l, i) => <span key={i}>{l.padEnd(2)}|</span>)}
+              <span className="count">{"   "}</span>
             </div>
             {columns.map((col) => (
               <div key={col.index} data-col={col.index} className={`tab-col ${col.bar ? "bar" : ""} ${active === col.index ? "on" : ""}`} aria-hidden="true">
                 {techs.includes("mute") ? <span className="pm">{col.muted ? "PM".padEnd(col.cells[0].length) : " ".repeat(col.cells[0].length)}</span> : null}
                 {col.cells.map((c, i) => <span key={i}>{c}</span>)}
+                <span className="count">{col.count}</span>
               </div>
             ))}
             <ol className="sr-only">
               {drill.events.map((e, i) => (
-                <li key={i}>Bar {Math.floor(e.at / 4 + 1e-6) + 1}: {e.notes.map(([s, f]) => `string ${6 - s} fret ${f}`).join(" and ")}{e.tech ? `, ${TECH_LEGEND[e.tech].label}` : ""}</li>
+                <li key={i}>Bar {Math.floor(e.at / 4 + 1e-6) + 1}, beat {Number(((e.at % 4) + 1).toFixed(2))}: {e.notes.map(([s, f]) => `string ${6 - s} fret ${f}`).join(" and ")}{e.tech ? `, ${TECH_LEGEND[e.tech].label}` : ""}</li>
               ))}
             </ol>
           </div>

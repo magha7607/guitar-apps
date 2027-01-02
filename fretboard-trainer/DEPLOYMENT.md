@@ -51,9 +51,18 @@ Use **Cloudflare Pages**.
 
 The finished app is a static bundle of HTML, CSS, JavaScript, fonts, and icons. It does not use server rendering, API routes, or a database. Cloudflare Pages matches that shape: static hosting, low cost, and a global CDN. Vercel can host the same `dist` folder if you already use Vercel, but it does not add anything this app needs.
 
+## Service worker and updates
+
+`npm run build` generates `dist/sw.js` from `sw/sw.js`. It precaches every built file and derives its version from their contents, so there is no cache name to bump by hand.
+
+- Browsers still running the old `fretboard-studio-v12` worker switch to the new one and reload once, automatically.
+- Online, pages load fresh from the network. Offline, or after 3.5 seconds without a response, the cached copy is used.
+- If a new build is deployed while the app is open, a banner offers to update.
+- Upload the whole `dist` folder. The worker refuses to install if any precached file is missing.
+
 ## After deploy
 
 - Confirm `https://trainer.murtazaagha.com/` loads Explore.
 - Confirm `/manifest.webmanifest`, `/sw.js`, the icons, and `https://trainer.murtazaagha.com/og-image.png` load from that origin.
 - Install the PWA from the browser menu if you want offline practice after the first visit.
-- Progress remains on that device and browser. Clearing site data clears it.
+- Progress remains on that device and browser. Clearing site data clears it, so download a backup from the Progress screen first.

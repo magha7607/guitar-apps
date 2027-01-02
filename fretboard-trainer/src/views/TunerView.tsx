@@ -66,12 +66,17 @@ export function TunerView({
   useEffect(() => {
     mounted.current = true;
     let steadySince: number | null = null;
+    let steadyIndex = -1;
     micTuner.onReading((reading, input) => {
       lastPitch.current = reading;
       const now = performance.now();
       const next = readout.current.update(reading, config.current.targets, config.current.locked, now);
       setDisplay((prev) => (prev.frequency == null && next.frequency == null ? prev : next));
       setLevel(Math.min(1, Math.round(Math.sqrt(input) * 30) / 10));
+      if (next.targetIndex !== steadyIndex) {
+        steadySince = null;
+        steadyIndex = next.targetIndex;
+      }
       if (!next.inTune || next.held) steadySince = null;
       else if (steadySince == null) steadySince = now;
       else if (now - steadySince > 500) {

@@ -76,6 +76,8 @@ export class Sequencer<T> {
       this.origin = time;
       this.anchorBeat = beat;
       this.cursor++;
+      // Steps missed while the tab was in the background are dropped.
+      if (time < now - 0.25) continue;
       const delay = Math.max(0, time - now);
       if (item.step) opts.onStep(item.step.data, delay, spb);
       else if (item.beat != null) opts.onBeat?.(item.beat, delay);

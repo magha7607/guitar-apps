@@ -168,6 +168,8 @@ export type TabEvent = {
   s: number;
   f: number;
   tech?: "slide" | "bend";
+  /** Semitones to bend, chosen so the bend lands on a scale tone. */
+  bend?: number;
 };
 
 export type ScaleLick = {
@@ -205,12 +207,15 @@ export function licksFor(position: ScalePosition): ScaleLick[] {
   const bLow = noteAt(position, 1, 0);
   const bHigh = noteAt(position, 1, 1);
   const eLow = noteAt(position, 0, 0);
+  const inScale = new Set(position.notes.map((note) => note.pc));
+  const bendUp = [2, 3, 1].find((step) => inScale.has((bHigh.pc + step) % 12)) ?? 2;
+  const bent = ev(bHigh, "bend");
   const bendSlide: TabEvent[] = [
     ev(dHigh),
     ev(gLow),
     ev(gHigh, "slide"),
     ev(bLow),
-    ev(bHigh, "bend"),
+    bent.tech ? { ...bent, bend: bendUp } : bent,
     ev(eLow),
     ev(bHigh),
     ev(bLow),
@@ -232,7 +237,7 @@ export function licksFor(position: ScalePosition): ScaleLick[] {
     {
       id: "bend-slide",
       title: "Slide and bend",
-      blurb: "Slide up the G string (/), then bend the B string up a whole step (b) and walk back down.",
+      blurb: `Slide up the G string (/), then bend the B string up ${bendUp === 1 ? "a half step" : bendUp === 2 ? "a whole step" : "a step and a half"} (b) and walk back down.`,
       events: bendSlide,
     },
   ];

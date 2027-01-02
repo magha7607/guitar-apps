@@ -109,7 +109,7 @@ export function PentatonicView({ store, setStore, orientation, running }: { stor
       ms: index * gap,
       fn: () => {
         setSounding(note);
-        if (sound) pluckHz(freqOf(note.s, note.f), note.s < 2, note.tech === "bend" ? { bend: 2, length: gap / 1000 * 1.6 } : {});
+        if (sound) pluckHz(freqOf(note.s, note.f), note.s < 2, note.tech === "bend" ? { bend: note.bend ?? 2, length: gap / 1000 * 1.6 } : {});
       },
     }));
     run(id, steps, notes.length * gap + 200);

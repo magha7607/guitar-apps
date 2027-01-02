@@ -149,7 +149,10 @@ export function chordFor(keyId: string, mode: Mode, roman: string): string {
   }
   const chords = diatonicChords(majorRoot(keyId, mode));
   const borrowed: Record<string, number> = { bIII: 2, bVI: 5, bVII: 6 };
-  if (roman in borrowed) return scaleNotes(keyId, true)[borrowed[roman]];
+  if (roman in borrowed) {
+    const name = scaleNotes(keyId, true)[borrowed[roman]];
+    return ({ Fb: "E", Cb: "B", Bbb: "A" } as Record<string, string>)[name] ?? name;
+  }
   const seventh = roman.endsWith("7");
   const bare = seventh ? roman.slice(0, -1) : roman;
   const found = chords.find((chord) => chord.roman === bare);
@@ -274,21 +277,21 @@ export const SOLOS: Solo[] = [
   {
     progressionId: "mixo-rock",
     scale: "major pentatonic",
-    tip: "Major pentatonic over a Mixolydian loop. Land on the root of I and let the bVII chord pass under the 2nd and 5th.",
+    tip: "Major pentatonic over a Mixolydian loop. Land on the root of I. Over bVII, the 2nd and 6th of the key become chord tones.",
     // D major pentatonic: D E F# A B
     notes: [n(4, 7, 0), n(4, 10, 1), n(5, 10, 2), n(4, 10, 3), n(4, 12, 4), n(5, 10, 5), n(5, 12, 6), n(4, 10, 7), n(4, 12, 8), n(5, 10, 9), n(4, 12, 10), n(4, 10, 11), n(3, 11, 12), n(3, 9, 13), n(2, 12, 14), n(5, 10, 15)],
   },
   {
     progressionId: "grunge-lift",
     scale: "minor pentatonic",
-    tip: "Minor pentatonic over major chords is the classic grunge clash. Bend into the flat third and release.",
+    tip: "Minor pentatonic over major chords is the classic grunge clash. For extra bite, bend up into the flat third.",
     // A minor pentatonic: A C D E G
     notes: [n(3, 7, 0), n(4, 5, 1), n(4, 8, 2), n(5, 5, 3), n(5, 8, 4), n(5, 5, 5), n(4, 8, 6), n(4, 5, 7), n(3, 7, 8), n(3, 5, 9), n(2, 7, 10), n(3, 7, 11), n(4, 5, 12), n(3, 7, 13), n(2, 7, 14), n(5, 5, 15)],
   },
   {
     progressionId: "minor-climb",
     scale: "minor pentatonic",
-    tip: "Leave space between phrases. Aim for the root of each chord on beat 1.",
+    tip: "Aim for the root of each chord on beat 1, then let the line fall back home.",
     // E minor pentatonic: E G A B D
     notes: [n(5, 12, 0), n(4, 15, 1), n(4, 12, 2), n(3, 14, 3), n(5, 15, 4), n(5, 12, 5), n(4, 15, 6), n(4, 12, 7), n(4, 15, 8), n(4, 12, 9), n(3, 14, 10), n(3, 12, 11), n(3, 14, 12), n(3, 12, 13), n(2, 14, 14), n(5, 12, 15)],
   },

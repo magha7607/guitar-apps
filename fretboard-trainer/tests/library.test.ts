@@ -39,6 +39,7 @@ describe("rock progressions", () => {
     expect(chordFor("D", "major", "bVII")).toBe("C");
     expect(chordFor("A", "major", "bIII")).toBe("C");
     expect(chordFor("E", "major", "bVI")).toBe("C");
+    expect(chordFor("Db", "major", "bIII")).toBe("E");
     expect(chordFor("Em", "minor", "III")).toBe("G");
     expect(chordFor("Em", "minor", "iv")).toBe("Am");
   });
@@ -77,6 +78,19 @@ describe("scales", () => {
         expect(new Set(renderTab(lick.events).split("\n").map((r) => r.length)).size).toBe(1);
       }
     }
+  });
+
+  it("bends up to a note in the scale", () => {
+    for (const kind of kinds) for (const key of scaleKeys(kind)) for (const pos of positionsFor(key, kind)) {
+      const allowed = pos.notes.map((n) => n.pc);
+      for (const e of licksFor(pos).flatMap((lick) => lick.events)) {
+        if (e.tech !== "bend") continue;
+        const from = pos.notes.find((n) => n.s === e.s && n.f === e.f)!;
+        expect(allowed).toContain((from.pc + e.bend!) % 12);
+      }
+    }
+    const box1 = licksFor(positionsFor(keyById("minor", "A"), "minor")[0])[2];
+    expect(box1.events.find((e) => e.tech === "bend")).toEqual({ s: 4, f: 8, tech: "bend", bend: 2 });
   });
 
   it("walks up and back down", () => {

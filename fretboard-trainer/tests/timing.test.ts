@@ -118,6 +118,15 @@ describe("sequencer", () => {
     advance(3000);
     expect(log).toHaveLength(5);
   });
+
+  it("drops steps missed in the background", () => {
+    const { seq, log } = setup(true);
+    log.length = 0;
+    audio.currentTime = 10.05;
+    seq.tick();
+    expect(log).toEqual(["a@10.0"]);
+    seq.stop();
+  });
 });
 
 describe("microphone", () => {

@@ -103,7 +103,7 @@ export const DRILLS: Drill[] = [
     bars: 4,
     startBpm: 60,
     goalBpm: 92,
-    summary: "Long, vocal bends that reach the target pitch and stay there. Each bend is answered by the fretted note it should match.",
+    summary: "Long, vocal bends that reach the target pitch and stay there. The first two bends land on the fretted note that follows, so you can check your pitch.",
     tips: ["Push with the ring finger and back it up with the middle and index fingers.", "Turn the wrist like a doorknob. The fingers alone will drift flat.", "Before you start, play the target note two frets higher so your ear knows where to stop."],
     events: parseLine("3:14b*1.5 2:12 2:15*1 1:12*1 | 2:15b*2 1:12*1 2:15*1 | 3:14br*1.5 3:12 4:14*1 3:12*1 | 2:15br*1 2:12 3:14 4:14v*2"),
   },
@@ -289,17 +289,41 @@ export function tabCell(fret: number, tech?: Technique): string {
   }
 }
 
-export type TabColumn = { index: number; cells: string[]; muted: boolean; bar: boolean };
+export type TabColumn = { index: number; cells: string[]; muted: boolean; bar: boolean; count: string };
+
+/** Where a note falls in the bar, as a player would count it. */
+export function countLabel(at: number): string {
+  const beat = Math.floor(at + 1e-6);
+  const part = at - beat;
+  if (part < 0.01) return String((beat % 4) + 1);
+  if (Math.abs(part - 0.5) < 0.01) return "&";
+  if (Math.abs(part - 1 / 3) < 0.01) return "trip";
+  if (Math.abs(part - 2 / 3) < 0.01) return "let";
+  return Math.abs(part - 0.25) < 0.01 ? "e" : "a";
+}
 
 /** Columns of tab, one per event, with bar markers. Cells run from the high string down. */
 export function drillColumns(drill: Drill): TabColumn[] {
   let lastBar = 0;
+  const gap = (beats: number) => "-".repeat(Math.max(0, Math.min(4, Math.round(beats * 4))));
   return drill.events.map((event, index) => {
     const bar = Math.floor(event.at / 4 + 1e-6);
     const cells = ["-", "-", "-", "-", "-", "-"];
     for (const [s, f] of event.notes) cells[5 - s] = tabCell(f, event.tech);
-    const width = Math.max(...cells.map((c) => c.length));
-    const col = { index, cells: cells.map((c) => `-${c.padEnd(width, "-")}-`), muted: event.tech === "mute", bar: bar !== lastBar };
+    const count = countLabel(event.at);
+    const width = Math.max(count.length, ...cells.map((c) => c.length));
+    const opens = index === 0 || bar !== lastBar;
+    // Space out long notes and rests so the rhythm is readable.
+    const lead = opens ? gap(event.at - bar * 4) : "";
+    const until = Math.min(drill.events[index + 1]?.at ?? Infinity, (bar + 1) * 4);
+    const tail = gap(until - event.at - 0.5);
+    const col = {
+      index,
+      cells: cells.map((c) => `${lead}-${c.padEnd(width, "-")}-${tail}`),
+      count: `${" ".repeat(lead.length + 1)}${count.padEnd(width + 1 + tail.length)}`,
+      muted: event.tech === "mute",
+      bar: bar !== lastBar,
+    };
     lastBar = bar;
     return col;
   });

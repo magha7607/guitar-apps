@@ -10,15 +10,30 @@ npm ci
 npm run dev
 ```
 
+Run `npm test` for the test suite and `npm run build` for a production build. The service worker is only active in production builds (`npm run preview`).
+
 ## What is included
 
 - Explore, Train, Practice, Tuner, Scales, Chords, Circle, Tabs, and Progress
-- Name the note and Find the fret, with the original scoring rules
-- The six practice lessons and their teaching copy
-- Karplus-Strong note playback and a lookahead metronome
+- Name the note and Find the fret, with the original scoring rules, weak-spot drills, and auto-advance
+- Twelve original rock drills in Guns N' Roses and Pearl Jam styles, with playback and a tempo ladder
+- The six practice lessons and their teaching copy, under Practice → Fundamentals
+- A microphone tuner with 14 tunings
+- Karplus-Strong note playback and a lookahead metronome with a speed trainer
 - Dark and light Studio themes
-- Local progress, streaks, and preferences, with no account
-- Installable PWA shell
+- Local progress, streaks, and preferences, with no account, plus backup and restore
+- Installable PWA that works offline
+
+## Layout
+
+- `src/views/`: one component per screen
+- `src/app/`: hash routing and shared hooks
+- `src/audio/`: pitch detection, tuner tracking, microphone, synth, metronome, sequencer
+- `src/music/`, `src/practice/`, `src/tabs/`: theory and teaching content
+- `src/storage/`: saved progress and migration
+- `sw/sw.js`, `src/pwa/`: service worker template and update flow
+
+Drills live in `src/practice/drills.ts` in a compact text notation described at the top of that file.
 
 Phase 1 audit and concepts remain in `AUDIT.md`, `RECOMMENDATION.md`, and `concepts/`.
 

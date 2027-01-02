@@ -411,7 +411,8 @@ h1 { margin: 2px 0 0; font-size: 1.625rem; letter-spacing: -0.03em; line-height:
 .tab-col.bar { border-left: 2px solid var(--mute); border-radius: 0; }
 .tab-col.on { background: var(--gold); color: var(--on-gold); }
 .tab-col .pm { color: var(--gold); }
-.tab-col.on .pm { color: inherit; }
+.tab-col .count { color: var(--mute); margin-top: 4px; }
+.tab-col.on .pm, .tab-col.on .count { color: inherit; }
 .tab-labels { position: sticky; left: 0; z-index: 1; background: var(--surface-2); padding-left: 10px; color: var(--mute); border-radius: 0; }
 .drill-tab > ol { left: 0; top: 0; }
 .drill-log { margin-top: 12px; align-items: center; }
@@ -440,6 +441,7 @@ h1 { margin: 2px 0 0; font-size: 1.625rem; letter-spacing: -0.03em; line-height:
 }
 
 @media (min-width: 901px) {
+  .library .tab-block { font-size: 1rem; }
   .chord-layout > .chord-list, .song-layout > .chord-list { max-height: calc(100dvh - 220px); min-height: 200px; overflow-y: auto; position: sticky; top: 0; padding: 3px; }
   .drill-layout > .chord-list { min-height: 0; }
 }
@@ -495,6 +497,10 @@ h1 { margin: 2px 0 0; font-size: 1.625rem; letter-spacing: -0.03em; line-height:
   .top-actions .sound-btn { width: 6.9em; padding: 0 8px; gap: 4px; }
   .text-size { font-size: 0.75rem; }
   .text-size select { max-width: 7.4em; font-size: 0.875rem; padding: 0 4px; }
+  html[data-text-size="large"] .header-sub .icon-btn, html[data-text-size="xlarge"] .header-sub .icon-btn,
+  html[data-text-size="large"] .text-size select, html[data-text-size="xlarge"] .text-size select { font-size: 15px; }
+  html[data-text-size="large"] .text-size, html[data-text-size="xlarge"] .text-size { font-size: 13px; }
+  html[data-text-size="large"] .theme-btn, html[data-text-size="xlarge"] .theme-btn { min-width: 0; }
   .stage { padding: 8px 10px 8px; gap: 6px; }
   .stage.scroll { overflow: auto; padding-bottom: 14px; scroll-padding-bottom: 18px; }
   h1 { font-size: 1.125rem; }
@@ -608,14 +614,21 @@ h1 { margin: 2px 0 0; font-size: 1.625rem; letter-spacing: -0.03em; line-height:
 @media (max-height: 500px) and (orientation: landscape) {
   .app { grid-template-rows: auto minmax(0, 1fr); }
   .topbar { display: flex; flex-wrap: nowrap; padding: 2px 6px; gap: 4px; }
-  .brand strong { font-size: 1.125rem; }
-  .top-actions, .header-sub { display: flex; flex-wrap: nowrap; gap: 3px; }
-  .top-actions .icon-btn, .metro-chip .quiet { padding: 0 6px; }
+  .brand { flex: 0 0 auto; }
+  .brand-lockup { display: none; }
+  .top-actions, .header-sub { display: flex; flex-wrap: nowrap; flex: 0 0 auto; gap: 3px; }
+  .metro-chip { gap: 2px; padding: 1px 2px 1px 4px; }
+  .metro-chip b { font-size: 0.9375rem; }
+  .metro-chip .quiet { font-size: 0.875rem; }
+  .metro-bpm .metro-mark > span, .text-size > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); }
+  .top-actions .icon-btn, .metro-chip .quiet { padding: 0 6px; font-size: 0.8125rem; }
   .top-actions .sound-btn { width: 38px; padding: 0; }
   .sound-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); }
-  .text-size select { min-height: 36px; }
+  .text-size select { min-height: 36px; max-width: 6.5rem; font-size: 0.8125rem; padding: 0 2px; }
   .theme-btn { min-width: 0; }
   .brand span, .stage.fixed .stats, .desktop-controls, .tabbar, .stage.fixed .kicker { display: none; }
+  .stage.fixed .stats.train-stats { display: block; font-size: 0.75rem; }
+  .stage.fixed .row:has(.train-stats) .kicker { display: block; margin: 0; }
   .dest { display: flex; flex: 1 1 auto; order: 0; justify-content: flex-start; }
   .sheet-backdrop { display: block; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.45); z-index: 19; }
   .dest button, .icon-btn, .metro-chip .quiet { min-height: 36px; }
@@ -639,7 +652,7 @@ h1 { margin: 2px 0 0; font-size: 1.625rem; letter-spacing: -0.03em; line-height:
   .tuner > .tuner-strings-panel { grid-column: 2; grid-row: 2; }
   .tuner-note { font-size: 3rem; }
   .tuner-hz, .tuner-help { font-size: 0.6875rem; }
-    .circle-layout { grid-template-columns: 250px minmax(0, 1fr); }
+  .circle-layout { grid-template-columns: 250px minmax(0, 1fr); }
   .circle-wheel { width: 240px; }
   .penta-layout { grid-template-columns: minmax(0, 1.3fr) minmax(200px, 0.7fr); }
   .penta .neck-shell { min-height: 168px; }

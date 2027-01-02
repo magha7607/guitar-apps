@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { MAX_BPM, MIN_BPM } from "../src/audio/metronome";
 import { isTuningId } from "../src/music/tunings";
-import { DRILLS, STYLES, TECH_LEGEND, bendSemitones, drillById, drillColumns, drillFrets, drillMidi, drillStringLabels, nextTempo, parseLine, tabCell } from "../src/practice/drills";
+import { DRILLS, STYLES, TECH_LEGEND, bendSemitones, countLabel, drillById, drillColumns, drillFrets, drillMidi, drillStringLabels, nextTempo, parseLine, tabCell } from "../src/practice/drills";
 
 describe("drill notation", () => {
   it("parses notes, chords, rests, techniques, and lengths", () => {
@@ -62,12 +62,21 @@ describe("rock drills", () => {
       const columns = drillColumns(drill);
       expect(columns).toHaveLength(drill.events.length);
       expect(columns.filter((c) => c.bar)).toHaveLength(drill.bars - 1);
-      for (const c of columns) expect(new Set(c.cells.map((cell) => cell.length)).size).toBe(1);
+      for (const c of columns) expect(new Set([...c.cells, c.count].map((cell) => cell.length)).size).toBe(1);
       const frets = drillFrets(drill);
       for (const e of drill.events) for (const [, f] of e.notes) expect(frets).toContain(f);
       expect(frets.every((f) => f >= 0 && f <= 15)).toBe(true);
     });
   }
+
+  it("shows counts and leaves room for rests", () => {
+    expect([0, 0.5, 5, 1 / 3, 2 / 3].map(countLabel)).toEqual(["1", "&", "2", "trip", "let"]);
+    const cols = drillColumns(drillById("ar-dropd")!);
+    expect(cols[1].cells[0].length).toBeGreaterThan(cols[0].cells[0].length);
+    const second = cols.find((c) => c.bar)!;
+    expect(second.count.trim()).toBe("&");
+    expect(second.cells[5].startsWith("---")).toBe(true);
+  });
 
   it("sounds in the drill's own tuning", () => {
     expect(drillMidi(drillById("hr-chug")!, 0, 0)).toBe(39);

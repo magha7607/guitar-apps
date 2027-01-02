@@ -1,5 +1,20 @@
 # QA — Fretboard Trainer
 
+## Enhancement pass: tuner, updates, accessibility, rock drills
+
+Tested against the production build in Chrome. Nothing was deployed.
+
+### Verified
+- `npm test` passed, 168 tests, up from 48. `npm run build` succeeded.
+- Tuner: synthetic plucks with strong harmonics, noise, hum, decay, and overdrive on every string of all 14 tunings. A fake microphone in Chrome showed B3, E4, and a flat E2 in order with no stray notes.
+- Service worker: the live `fretboard-studio-v12` worker handed over to the new build on first open and kept saved progress. Offline reload, the update banner, and silent updates all worked.
+- End-to-end flows on every screen at 390×844 and 1440×900 in both themes, with no console errors.
+- axe-core reported no WCAG A or AA violations on any screen in either theme.
+- No horizontal overflow at 360, 390, 820, 844 (landscape), 1024, 1280, and 1440 pixels wide, including extra large text.
+
+### Not verified
+- A real guitar and microphone, Safari, Firefox, or screen readers.
+
 ## Tuner hold and high strings, plus Pentatonic Scales
 
 Tested against the production build at `http://127.0.0.1:4173/`. Nothing was deployed.
