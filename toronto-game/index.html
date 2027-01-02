@@ -2,16 +2,49 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
     <title>Toronto Dreams</title>
-    <meta name="description" content="A kid-friendly 3D city adventure around a stylised Toronto. Shop, film, solve puzzles, and reach the concert. Progress stays on this device." />
-    <meta name="theme-color" content="#1b2a4a" />
-    <meta name="color-scheme" content="dark" />
+    <meta name="description" content="A 3D city adventure in a stylised Toronto. Shop, film, solve puzzles, and earn your way on stage at the Starlight Social." />
+    <meta name="theme-color" content="#2b1b5a" />
+    <meta name="color-scheme" content="light" />
+    <meta name="format-detection" content="telephone=no" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Toronto Dreams" />
+    <meta name="application-name" content="Toronto Dreams" />
+
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="canonical" href="https://torontodreams.murtazaagha.com/" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Toronto Dreams" />
+    <meta property="og:title" content="Toronto Dreams" />
+    <meta property="og:description" content="Shop, film, solve puzzles, and earn your way on stage in a 3D Toronto adventure. Free to play in your browser." />
+    <meta property="og:url" content="https://torontodreams.murtazaagha.com/" />
+    <meta property="og:image" content="https://torontodreams.murtazaagha.com/og-card.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Toronto Dreams title over a sunset skyline with the Sky Needle" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Toronto Dreams" />
+    <meta name="twitter:description" content="Shop, film, solve puzzles, and earn your way on stage in a 3D Toronto adventure." />
+    <meta name="twitter:image" content="https://torontodreams.murtazaagha.com/og-card.png" />
+    <meta name="twitter:image:alt" content="Toronto Dreams title over a sunset skyline with the Sky Needle" />
+    <style>
+      html, body { margin: 0; height: 100%; background: #2b1b5a; }
+      #boot { position: fixed; inset: 0; display: grid; place-items: center; color: #fff; font: 800 22px system-ui, sans-serif; background: linear-gradient(160deg, #2b1b5a, #c2307e); }
+    </style>
   </head>
   <body>
-    <canvas id="view" aria-label="Toronto Dreams game view"></canvas>
+    <canvas id="view" aria-label="Toronto Dreams 3D city"></canvas>
     <div id="ui"></div>
+    <div id="boot">✦ Toronto Dreams ✦</div>
+    <noscript><p style="color:#fff;position:fixed;top:60%;width:100%;text-align:center;font-family:sans-serif">Turn on JavaScript to play Toronto Dreams.</p></noscript>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

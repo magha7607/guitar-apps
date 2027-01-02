@@ -1,4 +1,4 @@
-export type Rng = {
+export type Rng = (() => number) & {
   next: () => number;
   int: (min: number, max: number) => number;
   pick: <T>(items: readonly T[]) => T;
@@ -15,11 +15,11 @@ export function makeRng(seed: number): Rng {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
   const int = (min: number, max: number) => min + Math.floor(next() * (max - min + 1));
-  return {
+  return Object.assign(next, {
     next,
     int,
-    pick: (items) => items[Math.floor(next() * items.length)],
-    shuffle: (items) => {
+    pick: <T>(items: readonly T[]) => items[Math.floor(next() * items.length)],
+    shuffle: <T>(items: readonly T[]) => {
       const out = [...items];
       for (let i = out.length - 1; i > 0; i -= 1) {
         const j = Math.floor(next() * (i + 1));
@@ -27,7 +27,7 @@ export function makeRng(seed: number): Rng {
       }
       return out;
     },
-  };
+  });
 }
 
 /** Independent stream per puzzle so changing one generator never shifts another. */

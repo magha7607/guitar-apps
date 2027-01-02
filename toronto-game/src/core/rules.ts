@@ -55,7 +55,7 @@ export function completeMission(s: SaveData, m: MissionId): Reward | undefined {
   if (bonus) s.stats.perfect += 1;
   s.completed.push(m);
   s.stage = MISSIONS[MISSIONS.indexOf(m) + 1] ?? "done";
-  s.briefed = s.stage === "backstage" || s.stage === "finale" || s.stage === "done";
+  s.briefed = s.stage === "backstage" || s.stage === "finale";
   s.missionMistakes = 0;
   let item: string | undefined;
   if (m === "tv") item = "director-jacket";

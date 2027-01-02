@@ -5,6 +5,7 @@ export default defineConfig({
   build: {
     sourcemap: false,
     assetsInlineLimit: 0,
+    chunkSizeWarningLimit: 900,
   },
   test: {
     environment: "node",
