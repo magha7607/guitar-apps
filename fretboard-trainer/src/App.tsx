@@ -48,7 +48,7 @@ function destFromHash(): Dest {
 
 function chordFromHash(): string | null {
   const raw = location.hash.replace(/^#\/?/, "");
-  return raw.startsWith("chords/") ? raw.slice("chords/".length) : null;
+  return raw.startsWith("chords/") ? decodeURIComponent(raw.slice("chords/".length)) : null;
 }
 
 function useMedia(query: string) {
@@ -141,6 +141,12 @@ export default function App() {
     setSheet(false);
   };
 
+  useEffect(() => {
+    document.querySelectorAll<HTMLElement>(".dest button[aria-current='page'], .tabbar button[aria-current='page']").forEach((button) => {
+      button.scrollIntoView({ inline: "nearest", block: "nearest" });
+    });
+  }, [dest]);
+
   const orientation: "horizontal" | "vertical" = (() => {
     if (store.prefs.orientation === "horizontal") return "horizontal";
     if (store.prefs.orientation === "vertical") return "vertical";
@@ -204,7 +210,7 @@ export default function App() {
         {!metroOpen && dest === "train" ? <TrainView store={store} setStore={setStore} orientation={orientation} play={play} sheet={sheet} setSheet={setSheet} mobile={mobile} /> : null}
         {!metroOpen && dest === "practice" ? <PracticeView store={store} orientation={orientation} play={play} /> : null}
         {!metroOpen && dest === "chords" ? <ChordsView store={store} orientation={orientation} focusId={chordFocus} /> : null}
-        {!metroOpen && dest === "circle" ? <CircleView store={store} setStore={setStore} orientation={orientation} beat={beat} running={running} onToggleMetro={toggleMetro} onOpenChord={(id) => { location.hash = `#/chords/${id}`; setChordFocus(id); setDest("chords"); }} /> : null}
+        {!metroOpen && dest === "circle" ? <CircleView store={store} setStore={setStore} orientation={orientation} beat={beat} running={running} onToggleMetro={toggleMetro} onOpenChord={(id) => { location.hash = `#/chords/${encodeURIComponent(id)}`; setChordFocus(id); setDest("chords"); }} /> : null}
         {!metroOpen && dest === "tabs" ? <TabsView store={store} setStore={setStore} beat={beat} running={running} onToggleMetro={toggleMetro} /> : null}
         {!metroOpen && dest === "progress" ? <ProgressView store={store} onContinue={() => go(store.lastPractice?.dest === "practice" ? "practice" : "train")} onGoal={(mins) => setStore((s) => ({ ...s, prefs: { ...s.prefs, dailyGoalMin: mins } }))} /> : null}
         {metroOpen ? (

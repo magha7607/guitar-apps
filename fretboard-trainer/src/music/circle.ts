@@ -244,13 +244,13 @@ export const SOLOS: Solo[] = [
     progressionId: "jazz",
     scale: "major pentatonic",
     tip: "Resolve to the root or third when the I chord arrives. Those notes settle the ii–V–I.",
-    notes: [n(3, 2, 0), n(4, 1, 1), n(5, 0, 2), n(4, 1, 3), n(3, 0, 4), n(3, 2, 5), n(4, 1, 6), n(5, 3, 7), n(5, 0, 8), n(4, 1, 9), n(3, 2, 10), n(3, 0, 11)],
+    notes: [n(3, 2, 0), n(4, 1, 1), n(5, 0, 2), n(4, 1, 3), n(3, 0, 4), n(3, 2, 5), n(4, 1, 6), n(5, 3, 7), n(5, 0, 8), n(4, 1, 9), n(3, 2, 10), n(3, 0, 11), n(4, 1, 12), n(5, 0, 13), n(4, 1, 14), n(3, 0, 15)],
   },
   {
     progressionId: "blues",
     scale: "blues",
     tip: "Touch the blue note briefly, then resolve to the fifth or the root.",
-    notes: [n(5, 0, 0), n(5, 3, 1), n(4, 0, 2), n(4, 3, 3), n(3, 0, 4), n(3, 2, 5), n(4, 3, 6), n(5, 3, 7), n(5, 0, 8), n(4, 3, 9), n(3, 2, 10), n(3, 0, 11), n(4, 0, 12), n(5, 0, 13), n(4, 3, 14), n(5, 0, 15)],
+    notes: [n(5, 0, 0), n(5, 3, 1), n(4, 0, 2), n(4, 3, 3), n(3, 0, 4), n(3, 2, 5), n(3, 3, 6), n(3, 2, 7), n(5, 0, 8), n(4, 3, 9), n(3, 3, 10), n(3, 0, 11), n(4, 0, 12), n(5, 0, 13), n(3, 3, 14), n(5, 0, 15)],
   },
   {
     progressionId: "doo-wop",
@@ -291,6 +291,26 @@ export function soloTab(solo: Solo): string[] {
     rows[row] = chars.join("");
   }
   return rows;
+}
+
+export function chordIndexAtBeat(steps: { bars: number }[], beat: number): number {
+  const total = steps.reduce((sum, step) => sum + step.bars, 0) * 4;
+  let cursor = ((beat % total) + total) % total;
+  for (let index = 0; index < steps.length; index++) {
+    const length = steps[index].bars * 4;
+    if (cursor < length) return index;
+    cursor -= length;
+  }
+  return 0;
+}
+
+export function scaleBoxFrets(notes: SoloNote[]): number[] {
+  const fretted = notes.map((note) => note.f).filter((fret) => fret > 0);
+  const low = fretted.length ? Math.min(...fretted) : 1;
+  const high = Math.max(low + 3, ...notes.map((note) => note.f));
+  const start = Math.max(1, Math.min(low, high - 3));
+  const end = Math.min(12, Math.max(high, start + 3));
+  return [0, ...Array.from({ length: end - start + 1 }, (_, index) => start + index)];
 }
 
 export function transposeSolo(solo: Solo, fromKey: string, toKey: string, mode: Mode): SoloNote[] {

@@ -74,7 +74,7 @@ button { cursor: pointer; white-space: nowrap; }
 .brand-lockup { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
 .brand strong { font-family: "Instrument Serif", serif; font-size: 26px; font-weight: 400; }
 .brand span { color: var(--gold); font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; font-weight: 700; }
-.dest { display: flex; gap: 4px; overflow-x: auto; }
+.dest { display: flex; gap: 4px; overflow-x: auto; flex: 1 1 auto; min-width: 0; }
 .dest button, .icon-btn, .chip, .mode, .answer, .primary, .quiet {
   border: 1px solid var(--line);
   background: var(--surface);
@@ -229,7 +229,9 @@ h1 { margin: 2px 0 0; font-size: 26px; letter-spacing: -0.03em; line-height: 1.1
 .wheel-key.near { stroke: var(--teal); stroke-width: 2; }
 .wheel-key.on, .wheel-minor.on { fill: var(--gold); }
 .wheel-minor { fill: var(--surface); stroke: var(--line); }
-.wheel-label, .wheel-minor-label { fill: var(--ivory); font-family: "DM Sans", sans-serif; font-size: 12px; font-weight: 700; pointer-events: none; }
+.wheel-label, .wheel-minor-label { fill: var(--ivory); font-family: "DM Sans", sans-serif; font-size: 11px; font-weight: 700; pointer-events: none; }
+.wheel-key:focus, .wheel-minor:focus { outline: none; }
+.circle-wheel rect:focus-visible { outline: 2px solid var(--teal); outline-offset: 1px; }
 .wheel-key.on + .wheel-label, .wheel-minor.on + .wheel-minor-label { fill: #1a140c; }
 .diatonic { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
 .diatonic-item { display: inline-flex; align-items: center; gap: 4px; }
@@ -357,8 +359,9 @@ h1 { margin: 2px 0 0; font-size: 26px; letter-spacing: -0.03em; line-height: 1.1
   .chord-list { flex-direction: column; max-height: 250px; overflow: auto; }
   .chord-diagram { width: 124px; }
   .library h1 { font-size: 16px; }
-  .circle-layout { grid-template-columns: 220px minmax(0, 1fr); }
-  .circle-wheel { width: 210px; }
+  .circle-layout { grid-template-columns: 250px minmax(0, 1fr); }
+  .circle-wheel { width: 240px; }
+  .dest button { font-size: 12px; padding: 0 6px; }
   .stage { padding: 4px 8px; gap: 4px; overflow: hidden; }
   .stage.scroll { overflow: auto; }
   h1 { font-size: 15px; margin: 0; }

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ChordDiagram } from "../components/ChordDiagram";
 import { Fretboard } from "../components/Fretboard";
 import { pluck } from "../audio/engine";
-import { CHORDS, CHORD_TYPES, type Chord, type ChordType } from "../music/chords";
+import { CHORDS, CHORD_TYPES, chordForName, type Chord, type ChordType } from "../music/chords";
 import type { Store } from "../storage/progress";
 
 function strum(chord: Chord, sound: boolean) {
@@ -15,15 +15,18 @@ function strum(chord: Chord, sound: boolean) {
 
 export function ChordsView({ store, orientation, focusId }: { store: Store; orientation: "horizontal" | "vertical"; focusId?: string | null }) {
   const [filter, setFilter] = useState<ChordType | "all">("all");
-  const [selectedId, setSelectedId] = useState(focusId && CHORDS.some((chord) => chord.id === focusId) ? focusId : CHORDS[0].id);
-  const visible = CHORDS.filter((chord) => filter === "all" || chord.type === filter);
-  const chord = visible.find((item) => item.id === selectedId) ?? visible[0] ?? CHORDS[0];
+  const focused = focusId ? chordForName(focusId) : null;
+  const [selectedId, setSelectedId] = useState(focused?.id ?? CHORDS[0].id);
+  const library = focused && !CHORDS.some((chord) => chord.id === focused.id) ? [focused, ...CHORDS] : CHORDS;
+  const visible = library.filter((chord) => filter === "all" || chord.type === filter || chord.id === focused?.id);
+  const chord = library.find((item) => item.id === selectedId) ?? visible[0] ?? CHORDS[0];
 
   useEffect(() => {
-    if (focusId && CHORDS.some((item) => item.id === focusId)) {
-      setFilter("all");
-      setSelectedId(focusId);
-    }
+    if (!focusId) return;
+    const next = chordForName(focusId);
+    if (!next) return;
+    setFilter("all");
+    setSelectedId(next.id);
   }, [focusId]);
 
   const marks = useMemo(() => {

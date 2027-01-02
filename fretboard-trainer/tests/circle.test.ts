@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest";
+import { chordForName, chordProblems } from "../src/music/chords";
 import {
   CIRCLE,
   PROGRESSIONS,
   SOLOS,
   chordFor,
+  chordIndexAtBeat,
   diatonicChords,
   notePc,
   realize,
+  scaleBoxFrets,
   scalePcs,
   signatureNotes,
   soloFor,
@@ -69,6 +72,7 @@ describe("circle of fifths", () => {
     for (const progression of PROGRESSIONS) {
       const solo = soloFor(progression.id);
       const allowed = new Set(scalePcs(progression.defaultKey, solo.scale));
+      expect(Math.max(...solo.notes.map((note) => note.beat))).toBeGreaterThanOrEqual(15);
       expect(solo.notes.length).toBeGreaterThanOrEqual(8);
       for (const note of solo.notes) {
         expect(note.s).toBeGreaterThanOrEqual(0);
@@ -84,6 +88,31 @@ describe("circle of fifths", () => {
       const moved = transposeSolo(solo, progression.defaultKey, other, progression.mode);
       const movedScale = new Set(scalePcs(other, solo.scale));
       for (const note of moved) expect(movedScale.has(notePc(note)), `${progression.id} transposed`).toBe(true);
+      const box = scaleBoxFrets(solo.notes);
+      for (const note of solo.notes) expect(box).toContain(note.f);
     }
+  });
+
+  it("holds each progression chord for a full bar", () => {
+    const pop = PROGRESSIONS.find((item) => item.id === "pop")!;
+    expect(chordIndexAtBeat(pop.steps, 0)).toBe(0);
+    expect(chordIndexAtBeat(pop.steps, 3)).toBe(0);
+    expect(chordIndexAtBeat(pop.steps, 4)).toBe(1);
+    expect(chordIndexAtBeat(pop.steps, 16)).toBe(0);
+  });
+
+  it("opens a playable diagram for every diatonic chord and blues seventh", () => {
+    const names = new Set<string>();
+    for (const key of CIRCLE) {
+      for (const chord of diatonicChords(key.major)) names.add(chord.name);
+      for (const roman of ["I7", "IV7", "V7"]) names.add(chordFor(key.major, "major", roman));
+    }
+    for (const name of names) {
+      const shape = chordForName(name);
+      expect(shape, name).not.toBeNull();
+      expect(chordProblems(shape!), name).toEqual([]);
+    }
+    const blues = soloFor("blues");
+    expect(blues.notes.some((note) => notePc(note) === 10)).toBe(true);
   });
 });
