@@ -1,5 +1,12 @@
 # QA — Fretboard Trainer
 
+## Filter sheet Apply
+
+- Explore and Train are the only sections with a Filters sheet. Practice, Chords, Tabs, and Progress have none.
+- On mobile portrait and landscape, the sheet ends with a full-width Apply button. Chip changes apply immediately. Apply closes the sheet and returns to the fretboard.
+- The chip list scrolls inside the sheet. Apply stays above the bottom tab bar.
+- Desktop Explore still shows the filter chips inline. Desktop Train still opens Strings and frets inline, without the mobile sheet.
+
 ## Chords and Tabs
 
 Tested against the production build at `http://127.0.0.1:4173/`. Nothing was deployed.
