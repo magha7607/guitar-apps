@@ -1,5 +1,17 @@
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), interest-cohort=()
+  Content-Security-Policy: default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'self'; form-action 'none'
+
+/
+  Cache-Control: no-cache, no-transform
+
 /index.html
-  Cache-Control: no-cache
+  Cache-Control: no-cache, no-transform
+
+/manifest.json
+  Content-Type: application/manifest+json
 
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
