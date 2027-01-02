@@ -1,24 +1,22 @@
 # Cook by Eight design concepts
 
-Phase 1 only. These are screenshot prototypes, not the finished redesign. The current app remains at `/`. Open `/#/concepts` to switch.
+Phase 1 prototypes. The live planner stays at `/`. Open `/?concept=a`, `/?concept=b`, or `/?concept=c`. A tiny corner mark is the only switcher.
 
-## A. Saffron Table
+## A. Tonight
 
-A warm editorial cookbook: cream paper, saffron, and maroon, with Fraunces headlines and illustrated plates. It treats dinner like a page from a well-kept kitchen journal, which suits a home cook who wants calm guidance after a long day rather than a dashboard.
+A phone-first cooking companion. Home is one hero card for tonight’s dinner, with a countdown ring to the start-cooking time and a swipeable week strip underneath. Planning opens as a bottom sheet. Cook mode takes the whole screen: huge step text, progress, an inline timer, and a keep-awake note. Navigation is Tonight, Week, Shop.
 
-Palette: `#F6EFE4` paper, `#2A2118` ink, `#C9842A` saffron, `#7A2E2A` maroon.  
-Type: Fraunces for titles, Nunito Sans for UI.
+## B. The Table
 
-## B. Night Market
+An editorial cookbook. The week is a magazine spread with a large feature and supporting dishes. Recipe pages read like print: serif title, ingredients, method. Planning is conversational, one question per screen. Navigation is a masthead index: This week, Recipe, Plan, Market.
 
-A bold modern app with strong colour blocks, Syne headlines, and a dark ground. Cuisine and timing read at a glance on a phone, which fits a 12-hour workday: open the app, see tonight’s plate, start cooking.
+## C. Dayline
 
-Palette: `#12141C` ground, `#FFB703` saffron, `#E23D3D` chili, `#3DDC97` mint.  
-Type: Syne for titles, DM Sans for UI.
+A smart evening dashboard. The day is a vertical timeline: shop, arrive home, start cooking, eat at 8. Tonight’s meal sits on that track. Groceries become an aisle map with progress and pantry chips. Navigation is Day, Cook, Aisles.
 
-## C. Quiet Bowl
+## Motion notes
 
-A calm, Japanese-inspired layout with generous space, thin rules, and one persimmon accent. The interface stays quiet so the cooking steps and start time can be large and easy to read.
-
-Palette: `#F4F1EA` stone, `#2C2A26` charcoal, `#C46B4A` persimmon.  
-Type: Shippori Mincho for titles, Zen Kaku Gothic New for UI.
+- Tonight’s countdown ring eases as the minute changes.
+- Cook mode uses a filling progress bar between steps.
+- Bottom sheets rise from the lower edge; the week strip snaps horizontally.
+- Dayline’s current stop uses a soft pulse on the timeline dot.

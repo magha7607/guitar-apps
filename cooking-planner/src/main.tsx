@@ -1,22 +1,26 @@
 import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
-import ConceptApp from "./concepts/ConceptApp";
+import ConceptApp, { conceptActive } from "./concepts/ConceptApp";
 import "./styles.css";
 
-function useHash() {
-  const [hash, setHash] = useState(() => location.hash);
+function useLocationKey() {
+  const [key, setKey] = useState(() => location.href);
   useEffect(() => {
-    const onHash = () => setHash(location.hash);
-    window.addEventListener("hashchange", onHash);
-    return () => window.removeEventListener("hashchange", onHash);
+    const sync = () => setKey(location.href);
+    window.addEventListener("hashchange", sync);
+    window.addEventListener("popstate", sync);
+    return () => {
+      window.removeEventListener("hashchange", sync);
+      window.removeEventListener("popstate", sync);
+    };
   }, []);
-  return hash;
+  return key;
 }
 
 function Root() {
-  const hash = useHash();
-  if (hash.startsWith("#/concept")) return <ConceptApp />;
+  useLocationKey();
+  if (conceptActive()) return <ConceptApp />;
   return <App />;
 }
 
