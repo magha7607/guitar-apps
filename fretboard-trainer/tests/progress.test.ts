@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cellIndex, defaultPrefs, masteryPercent, todayKey, weakestCells, type Store } from "../src/storage/progress";
+import { cellIndex, defaultPrefs, masteryPercent, normalizeTextSize, todayKey, weakestCells, type Store } from "../src/storage/progress";
 
 function blank(): Store {
   return {
@@ -42,5 +42,11 @@ describe("progress helpers", () => {
     store.right[cellIndex(4, 13)] = 1;
     store.misses[cellIndex(4, 13)] = 1;
     expect(weakestCells(store)).toEqual([{ s: 4, f: 13, acc: 0.5 }]);
+  });
+
+  it("defaults text size and keeps the four named steps", () => {
+    expect(defaultPrefs.textSize).toBe("default");
+    expect(normalizeTextSize("xlarge")).toBe("xlarge");
+    expect(normalizeTextSize("huge")).toBe("default");
   });
 });

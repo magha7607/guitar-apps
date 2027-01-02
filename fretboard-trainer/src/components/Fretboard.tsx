@@ -243,19 +243,19 @@ export function Fretboard(props: FretboardProps) {
                   strokeWidth={kind === "none" ? 0.8 : 1.2}
                 />
                 {parts.length === 2 ? (
-                  <text x={c.x} y={c.y} textAnchor="middle" fill={colors.text} fontFamily="DM Sans, sans-serif" fontSize={Math.max(7, noteR * 0.62)} fontWeight="700">
+                  <text className="note-label note-label-split" x={c.x} y={c.y} textAnchor="middle" fill={colors.text} fontFamily="DM Sans, sans-serif" fontWeight="700">
                     <tspan x={c.x} dy="-0.42em">{parts[0]}</tspan>
                     <tspan x={c.x} dy="1.02em">{parts[1]}</tspan>
                   </text>
                 ) : (
                   <text
+                    className="note-label"
                     x={c.x}
                     y={c.y + 0.4}
                     textAnchor="middle"
                     dominantBaseline="central"
                     fill={colors.text}
                     fontFamily="DM Sans, sans-serif"
-                    fontSize={Math.max(9, Math.min(15, noteR * (label === "?" ? 1.15 : 0.92)))}
                     fontWeight="700"
                   >
                     {label}
@@ -348,7 +348,7 @@ function HorizontalNeck(props: {
             {wound ? (
               <line x1={geom.left} y1={y} x2={geom.right} y2={y} stroke="#8d704e" strokeWidth={STRING_WIDTH[s] * 0.62} strokeDasharray="1.1 2.6" opacity="0.7" />
             ) : null}
-            <text className="string-name" x={geom.left - 12} y={y} textAnchor="end" dominantBaseline="central" fontFamily="DM Sans, sans-serif" fontSize="12" fontWeight="600">
+            <text className="string-name" x={geom.left - 12} y={y} textAnchor="end" dominantBaseline="central" fontFamily="DM Sans, sans-serif" fontWeight="600">
               {STRING_SHORT[s]}
             </text>
           </g>
@@ -357,7 +357,7 @@ function HorizontalNeck(props: {
       {frets.map((f) => {
         const marked = MARKERS.includes(f as (typeof MARKERS)[number]) || f === 12;
         return (
-          <text key={`fn-${f}`} className={marked ? "fret-num is-marked" : "fret-num"} x={geom.fx(f)} y={geom.H - (geom.H < 210 ? 5 : 10)} textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="11" fontWeight={marked ? 600 : 400}>
+          <text key={`fn-${f}`} className={marked ? "fret-num is-marked" : "fret-num"} x={geom.fx(f)} y={geom.H - (geom.H < 210 ? 5 : 10)} textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontWeight={marked ? 600 : 400}>
             {f}
           </text>
         );
@@ -412,7 +412,7 @@ function VerticalNeck(props: {
             {wound ? (
               <line x1={x} y1={geom.header} x2={x} y2={geom.bottom} stroke="#8d704e" strokeWidth={STRING_WIDTH[s] * 0.62} strokeDasharray="1.1 2.6" opacity="0.7" />
             ) : null}
-            <text className="string-name" x={x} y="15" textAnchor="middle" fontFamily="DM Sans, sans-serif" fontSize="11" fontWeight="600">
+            <text className="string-name" x={x} y="15" textAnchor="middle" fontFamily="DM Sans, sans-serif" fontWeight="600">
               {STRING_SHORT[s]}
             </text>
           </g>
@@ -421,7 +421,7 @@ function VerticalNeck(props: {
       {frets.map((f) => {
         const marked = MARKERS.includes(f as (typeof MARKERS)[number]) || f === 12;
         return (
-          <text key={`fn-${f}`} className={marked ? "fret-num is-marked" : "fret-num"} x={geom.left - 8} y={geom.cy(f)} textAnchor="end" dominantBaseline="central" fontFamily="IBM Plex Mono, monospace" fontSize="11" fontWeight={marked ? 600 : 400}>
+          <text key={`fn-${f}`} className={marked ? "fret-num is-marked" : "fret-num"} x={geom.left - 8} y={geom.cy(f)} textAnchor="end" dominantBaseline="central" fontFamily="IBM Plex Mono, monospace" fontWeight={marked ? 600 : 400}>
             {f}
           </text>
         );

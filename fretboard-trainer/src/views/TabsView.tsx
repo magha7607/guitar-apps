@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { metronome } from "../audio/metronome";
+import { MetronomeMark } from "../components/MetronomeMark";
 import { CAMPFIRE, GUNS_N_ROSES, PATTERNS, PEARL_JAM, type BandSong } from "../tabs/content";
 import type { Store } from "../storage/progress";
 import type { Dispatch, SetStateAction } from "react";
@@ -102,7 +103,7 @@ export function TabsView({
             metronome.meter = beats;
             setStore((prev) => ({ ...prev, prefs: { ...prev.prefs, metroMeter: beats } }));
             onToggleMetro();
-          }}>{running ? "Stop metronome" : "Play with metronome"}</button>
+          }} aria-label={running ? "Stop metronome" : "Play with metronome"}><MetronomeMark label={running ? "Stop metronome" : "Play with metronome"} /></button>
         </section>
       ) : null}
 

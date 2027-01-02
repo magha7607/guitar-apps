@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { Fretboard } from "../components/Fretboard";
+import { MetronomeMark } from "../components/MetronomeMark";
 import { pluck } from "../audio/engine";
 import { metronome } from "../audio/metronome";
 import {
@@ -215,7 +216,7 @@ export function PentatonicView({
           {PRACTICE_BPMS.map((bpm) => (
             <button key={bpm} type="button" className="chip" aria-pressed={store.prefs.metroBpm === bpm} onClick={() => setBpm(bpm)}>{bpm} BPM</button>
           ))}
-          <button type="button" className="quiet" onClick={onToggleMetro}>{running ? "Pause metronome" : "Start metronome"}</button>
+          <button type="button" className="quiet" onClick={onToggleMetro} aria-label={running ? "Pause metronome" : "Start metronome"}><MetronomeMark label={running ? "Pause metronome" : "Start metronome"} /></button>
         </div>
       </section>
 
@@ -226,7 +227,7 @@ export function PentatonicView({
           <button type="button" className="primary" onClick={() => { setPracticeOn((on) => !on); setStep(0); }}>
             {practiceOn ? "Stop practice" : "Start practice"}
           </button>
-          <button type="button" className="quiet" onClick={onToggleMetro}>{running ? "Pause metronome" : "Start metronome"}</button>
+          <button type="button" className="quiet" onClick={onToggleMetro} aria-label={running ? "Pause metronome" : "Start metronome"}><MetronomeMark label={running ? "Pause metronome" : "Start metronome"} /></button>
         </div>
         {practiceOn ? <p className="stats">Beat note: {line[step] ? `${noteName(line[step].pc, key.spelling)} · string ${line[step].s + 1} · fret ${line[step].f} · finger ${line[step].finger}` : "—"}</p> : null}
       </section>
