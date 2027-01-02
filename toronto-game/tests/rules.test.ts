@@ -157,8 +157,8 @@ describe("saves", () => {
     expect(s).toMatchObject({ stage: "backstage", money: 42, followers: 120, sparks: ["s1"] });
     expect(s.worn.top).toBe("star-tee");
     expect(s.look.skin).toBe("#8d5524");
-    expect(s.x).toBeGreaterThan(130);
-    expect(migrateLegacy({ ...v1, version: 2, x: -150 })!.x).toBeGreaterThan(130);
+    expect(s.x).toBeGreaterThan(2500);
+    expect(migrateLegacy({ ...v1, version: 2, x: -150 })!.x).toBeGreaterThan(2500);
     expect(sanitize(JSON.parse(JSON.stringify(s)))).toEqual(s);
   });
   it("recovers stuck and finished legacy saves", () => {

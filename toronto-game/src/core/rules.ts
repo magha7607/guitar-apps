@@ -1,5 +1,5 @@
 import { itemById, PAINTS, UPGRADES } from "./catalog";
-import { CLUES, dist, LOC, RACES, SPARKS, SPOTS, spotById, STATIONS, STOPS } from "./map";
+import { CLUES, dist, HOPS, LOC, nearestFree, pathLength, RACES, RAMPS, regionAt, SPARKS, SPOTS, spotById, STATIONS, STOPS } from "./map";
 import { checkCode, checkDelivery, checkOrder, checkOutfit, checkShot, clock, concertPass, fail, itemNames, puzzlesFor, TV_SHOW, type Puzzles } from "./puzzles";
 import { subRng } from "./rng";
 import { RISING_GAP } from "./save";
@@ -266,9 +266,9 @@ export function buyPaint(s: SaveData, id: string): Outcome {
 }
 
 export function speedFor(s: SaveData, run: boolean): number {
-  if (s.ride === "car") return has(s, "nitro") ? 34 : 26;
-  if (s.ride === "scooter") return has(s, "turbo") ? 21 : 15.5;
-  return run ? 11 : 7;
+  if (s.ride === "car") return has(s, "nitro") ? 36 : 28;
+  if (s.ride === "scooter") return has(s, "turbo") ? 24 : 18;
+  return run ? 14 : 10;
 }
 
 export function collectSpark(s: SaveData, id: string): boolean {
@@ -304,7 +304,9 @@ export function startExpress(s: SaveData): Outcome {
   const g = gigGate(s);
   if (g) return g;
   const stop = gigRng(s).pick(STOP_IDS);
-  const limit = Math.round((stop === "ridge" || stop === "whitby" ? 80 : 55) * timeScale(s));
+  const to = STOPS[stop], far = regionAt(to.x, to.z);
+  const len = far === "downtown" ? pathLength(LOC.courier, to) : pathLength(LOC.courier, STATIONS[0]) + pathLength(STATIONS.find((x) => x.id === far)!, to);
+  const limit = Math.round((len / 8 + (far === "downtown" ? 15 : 25)) * timeScale(s));
   s.gig = { kind: "express", stop, left: limit, limit };
   return { ok: true, text: gigText(s)! };
 }
@@ -389,14 +391,30 @@ export function finishRemix(s: SaveData, kind: "schedule" | "edit" | "code", ans
   return { ok: true, reward };
 }
 
-export function travel(s: SaveData, id: StationId) {
-  const st = STATIONS.find((x) => x.id === id)!;
+export type TravelMode = "rail" | "road";
+/** Fast travel between areas. The train drops you at the station; the highway brings your car along. */
+export function travel(s: SaveData, id: StationId, mode: TravelMode = "rail") {
+  const st = (mode === "road" ? RAMPS : STATIONS).find((x) => x.id === id)!;
   s.x = st.x;
   s.z = st.z;
   s.yaw = st.yaw;
-  if (s.ride === "scooter") s.scooter = { x: st.x + 2, z: st.z };
+  const beside = nearestFree({ x: st.x + Math.cos(st.yaw) * 2.5, z: st.z - Math.sin(st.yaw) * 2.5 });
+  if (mode === "road") {
+    if (s.ride === "scooter") s.scooter = beside;
+    s.ride = "car";
+    s.car = { x: st.x, z: st.z };
+  } else {
+    if (s.ride === "scooter") s.scooter = beside;
+    s.ride = "none";
+    s.stats.trains += 1;
+  }
+  return st;
+}
+export function hop(s: SaveData, i: number) {
+  const st = HOPS[i];
+  Object.assign(s, { x: st.x, z: st.z, yaw: st.yaw });
+  if (s.ride === "scooter") s.scooter = nearestFree({ x: st.x + 2, z: st.z });
   s.ride = "none";
-  s.stats.trains += 1;
   return st;
 }
 
@@ -409,8 +427,8 @@ export function objective(s: SaveData): Objective {
   const o = (text: string, targets: Vec2[], steps: Objective["steps"] = []): Objective => ({ title, text, targets, steps });
   switch (s.stage) {
     case "outfit":
-      if (!s.briefed) return o("Say hi to Lila in Spark Square.", [LOC.lila]);
-      return o(`Build a concert outfit at Sparkle Galleria for $${p.outfit.budget} or less.`, [LOC.mall], [
+      if (!s.briefed) return o("Say hi to Lila in Spark Square, at Yonge and Dundas.", [LOC.lila]);
+      return o(`Cross Yonge Street to Sparkle Galleria and build a concert outfit for $${p.outfit.budget} or less.`, [LOC.mall], [
         { text: "One top, one pair of bottoms, one pair of shoes" }, { text: `At least ${p.outfit.stars} Starlight ★ piece${p.outfit.stars > 1 ? "s" : ""}` }, { text: `At least ${p.outfit.style} style points` },
       ]);
     case "viral":
@@ -429,21 +447,21 @@ export function objective(s: SaveData): Objective {
       return left.length ? o(`Find the clue posters (${s.clues.length}/3).`, left.map((c) => CLUES[c]), steps) : o("Crack the code at the Lakeside Arena door.", [LOC.arena], steps);
     }
     case "pattern":
-      return o("Travel north to Lantern Grove in Ridge Hill and master the lantern patterns.", [LOC.grove]);
+      return o("Travel north to Lantern Grove in Richmond Hill's Town Park and master the lantern patterns.", [LOC.grove]);
     case "rising":
       if (s.followers >= s.goal) return o("You did it! Tell Lila the news.", [LOC.lila]);
       return o(`Reach ${s.goal} followers (${s.followers}/${s.goal}) by doing gigs around town.`, [LOC.cam, LOC.courier, LOC.mall, LOC.producer, LOC.racer, LOC.grove], [
-        { text: "Cam: trend videos" }, { text: "Courier Max: express deliveries" }, { text: "Sparkle Galleria: flash sale math" }, { text: "Channel Maple Studios: TV trivia" }, { text: "Coach Rio by the 404: races" }, { text: "Lantern Grove: endless lanterns" }, { text: "Stylish outfits and the Ring Light boost followers" },
+        { text: "Cam: trend videos" }, { text: "Courier Max: express deliveries" }, { text: "Sparkle Galleria: flash sale math" }, { text: "Channel Maple Studios: TV trivia" }, { text: "Coach Rio in Roundhouse Park: races" }, { text: "Lantern Grove: endless lanterns" }, { text: "Stylish outfits and the Ring Light boost followers" },
       ]);
     case "finale":
       return o("Head to Lakeside Arena for the Starlight Social!", [LOC.arena]);
     default:
-      return o("Free roam! Try remix puzzles with Lila, the 401 Grand Tour, encores, and collect every badge.", []);
+      return o("Free roam! Try remix puzzles with Lila, the Grand City Tour, encores, and collect every badge.", []);
   }
 }
 
 /* ---------- interaction targets ---------- */
-export type TargetId = "lila" | "cam" | "mall" | "courier" | "garage" | "producer" | "arena" | "grove" | "racer" | "cafe" | "harbour" | `clue:${ClueId}` | `station:${StationId}` | `spot:${SpotId}` | "scooter" | "car";
+export type TargetId = "lila" | "cam" | "mall" | "courier" | "garage" | "producer" | "arena" | "grove" | "racer" | "cafe" | "harbour" | `clue:${ClueId}` | `station:${StationId}` | `ramp:${StationId}` | "hop" | `spot:${SpotId}` | "scooter" | "car";
 export type Target = { id: TargetId; x: number; z: number; r: number; label: string; kind: "use" | "film" | "ride" };
 
 const STOP_TARGET: Partial<Record<TargetId, StopId>> = { cafe: "ridge", harbour: "whitby", arena: "arena", producer: "studio" };
@@ -472,6 +490,8 @@ export function targets(s: SaveData): Target[] {
     t("cafe", STOPS.ridge, "Maple Bean Cafe", 4),
     t("harbour", STOPS.whitby, "Talk to Captain Rosa", 4),
     ...STATIONS.map((st) => t(`station:${st.id}`, st, "Ride the Lake Line", 4.5)),
+    ...RAMPS.map((st) => t(`ramp:${st.id}`, st, `Highway travel: ${st.place}`, 6)),
+    t("hop", HOPS[0], "Subway to Union Station", 4),
     ...SPOTS.map((sp): Target => ({ id: `spot:${sp.id}`, x: sp.x, z: sp.z, r: 3.6, kind: "film", label: `Film ${sp.title}` })),
   ];
   if (s.stage === "backstage") for (const c of CLUE_IDS) list.push(t(`clue:${c}`, CLUES[c], `Read ${CLUES[c].name}`));

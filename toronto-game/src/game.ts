@@ -1,7 +1,8 @@
 import * as THREE from "three";
 import { sound } from "./audio";
 import { HAIRS, itemById, PAINTS, SKINS, TOPS } from "./core/catalog";
-import { angleDiff, cameraClearance, dist, isFree, LOC, moveVector, moveWithCollision, nearestFree, RACES, REGION_NAMES, regionAt, SPARKS, spotById, STATIONS, STOPS, segDist, TREES, yawTo } from "./core/map";
+import { SHORT_CREDIT } from "./core/credits";
+import { angleDiff, AREAS, cameraClearance, dist, findPath, hoodAt, HOPS, isFree, LANDMARKS, LOC, RAMPS, SPAWN_YAW, steerToward, streetAt, trip, moveVector, moveWithCollision, nearestFree, RACES, REGION_NAMES, regionAt, SPARKS, spotById, STATIONS, STOPS, segDist, TREES, yawTo } from "./core/map";
 import { CHART_START, CONCERT_BPM, concertPass, LANTERNS, makeChart, type Note } from "./core/puzzles";
 import { makeRng } from "./core/rng";
 import * as R from "./core/rules";
@@ -17,7 +18,7 @@ import { label, solidMat } from "./render/kit";
 import { makeCar, makeDrone, makeScooter } from "./render/vehicles";
 import { createWorld, type World } from "./render/world";
 import { $, btn, h, icon } from "./ui/dom";
-import { drawMinimap, type MapView } from "./ui/mapdraw";
+import { drawMinimap, drawRegion, type MapView } from "./ui/mapdraw";
 import * as M from "./ui/menus";
 import { UI, type Panel } from "./ui/ui";
 import { lanternGame } from "./ui/widgets";
@@ -52,7 +53,7 @@ export class Game implements M.Host {
   private rideKey = "";
   private drone = makeDrone();
   private npcs: Npc[] = [];
-  private walkers: { m: THREE.Mesh; a: Vec2; b: Vec2; t: number; v: number }[] = [];
+  private walkers: { m: THREE.Mesh; a: Vec2; b: Vec2; t: number; v: number; on: boolean; region: Region }[] = [];
   private beacons: THREE.Group[] = [];
   private gigBeacon = makeBeacon("#2ee6a8");
   private gate = makeGate();
@@ -85,7 +86,7 @@ export class Game implements M.Host {
   private ratio = 1;
   private perf = { t: 0, n: 0, slow: 0, jitter: 0 };
   private rhythm: { update: (dt: number) => void } | null = null;
-  private hud!: Record<"root" | "money" | "fans" | "sparks" | "title" | "text" | "gig" | "gigText" | "timer" | "use" | "useL" | "ride" | "rideL" | "jump" | "dist", HTMLElement> & { map: HTMLCanvasElement };
+  private hud!: Record<"root" | "money" | "fans" | "sparks" | "title" | "text" | "gig" | "gigText" | "timer" | "use" | "useL" | "ride" | "rideL" | "jump" | "dist" | "where", HTMLElement> & { map: HTMLCanvasElement };
 
   constructor(private canvas: HTMLCanvasElement, root: HTMLElement) {
     const touch = this.touchSeen;
@@ -139,7 +140,7 @@ export class Game implements M.Host {
   /* ---------- setup ---------- */
   private spawnPeople() {
     const at: Record<string, Vec2> = { ...LOC, cafe: STOPS.ridge, harbour: STOPS.whitby };
-    const off: Record<string, Vec2> = { dee: { x: 4, z: -0.5 }, wren: { x: 4, z: -2 }, producer: { x: 0, z: -1.5 }, noor: { x: 3, z: -2 }, rosa: { x: 2.5, z: 1 } };
+    const off: Record<string, Vec2> = { dee: { x: 1.5, z: 3.5 }, wren: { x: 4, z: -2 }, producer: { x: 0, z: -1.5 }, noor: { x: 1, z: 2.5 }, rosa: { x: 2.5, z: 1 } };
     for (const [id, n] of Object.entries(NPCS)) {
       const rig = makeRig(n.look, { ...NONE, ...n.worn });
       const p = at[n.at], o = off[id] ?? { x: 0, z: 0 };
@@ -152,14 +153,16 @@ export class Game implements M.Host {
       this.npcs.push({ id, rig, tag, home: n.face });
     }
     const r = makeRng(77);
-    const paths: [number, number, number, number][] = [[-120, 58, 120, 58], [-120, 61, 120, 61], [-6, -28, 48, -28], [-6, -16, 46, -18], [-62, -8, -24, -12], [-8, -60, -8, 50], [-22, -60, -22, 0], [52, -60, 52, 50], [64, 1, 120, 1], [-120, 1, -80, 1], [-30, -206, 60, -206], [150, -46, 260, -46], [-110, -8, -84, -26]];
     const geos = Array.from({ length: 8 }, (_, i) => crowdGeo(TOPS[i % 7], SKINS[(i * 3) % 7], HAIRS[i % 8]));
-    for (let i = 0; i < 39; i++) {
-      const [x1, z1, x2, z2] = paths[i % paths.length];
-      const m = new THREE.Mesh(geos[i % 8], solidMat);
-      const j = r() * 2 - 1;
-      this.walkers.push({ m, a: { x: x1 + j, z: z1 + j }, b: { x: x2 + j, z: z2 + j }, t: r(), v: (1.4 + r()) / Math.hypot(x2 - x1, z2 - z1) });
-      this.world.scene.add(m);
+    for (const A of AREAS) {
+      const n = A.id === "downtown" ? 36 : 12;
+      for (let i = 0; i < n; i++) {
+        const [a, b] = A.walks[i % A.walks.length];
+        const m = new THREE.Mesh(geos[i % 8], solidMat);
+        const j = r() * 2 - 1;
+        this.walkers.push({ m, a: { x: a.x + j, z: a.z + j }, b: { x: b.x + j, z: b.z + j }, t: r(), v: (1.4 + r()) / Math.hypot(b.x - a.x, b.z - a.z), on: true, region: A.id });
+        this.world.scene.add(m);
+      }
     }
   }
 
@@ -211,16 +214,17 @@ export class Game implements M.Host {
     const size = q === 2 ? 2048 : 1024;
     if (this.world.sun.shadow.mapSize.x !== size) { this.world.sun.shadow.mapSize.set(size, size); this.world.sun.shadow.map?.dispose(); this.world.sun.shadow.map = null; }
     this.world.setDetail(q);
-    this.walkers.forEach((w, i) => { w.m.visible = i < [10, 24, 39][q]; });
-    (this.world.scene.fog as THREE.Fog).far = [380, 480, 560][q];
+    this.walkers.forEach((w, i) => { w.on = i % 4 < [1, 3, 4][q]; });
     this.resize();
   }
+  private baseFov() { return innerWidth < innerHeight ? 72 : 58; }
+  private setFov(f: number) { if (this.camera.fov !== f) { this.camera.fov = f; this.camera.updateProjectionMatrix(); } }
   private resize() {
     const w = window.innerWidth || 1, hh = window.innerHeight || 1;
     this.renderer.setPixelRatio(this.ratio);
     this.renderer.setSize(w, hh, false);
     this.camera.aspect = w / hh;
-    this.camera.fov = w < hh ? 72 : 58;
+    this.camera.fov = this.baseFov();
     this.camera.updateProjectionMatrix();
     this.concert?.resize(w / hh);
   }
@@ -274,7 +278,8 @@ export class Game implements M.Host {
           p.body.append(h("ol", "clues", h("li", null, "Tap the Share button in Safari's toolbar."), h("li", null, "Choose “Add to Home Screen”."), h("li", null, "Open Toronto Dreams from its new icon.")), h("p", "muted", "The Home Screen app keeps its own saves, separate from Safari."));
           p.foot.append(btn("Got it", p.close, "primary"));
         }, "linkish") : null,
-        h("p", "fine", canPersist() ? "No ads, no chat. Progress stays on this device." : "Saving is blocked in this browser, so progress will be lost when you close the page.")));
+        h("p", "fine", canPersist() ? "No ads, no chat. Progress stays on this device." : "Saving is blocked in this browser, so progress will be lost when you close the page."),
+        btn(`Map ${SHORT_CREDIT} (ODbL) · Credits`, () => M.creditsMenu(this.ui), "mapcredit", { id: "credits" })));
     this.ui.root.prepend(el);
   }
 
@@ -294,7 +299,7 @@ export class Game implements M.Host {
     let diff: Difficulty = "classic";
     $("#title").hidden = true;
     this.pos.set(LOC.spawn.x, 0, LOC.spawn.z);
-    this.face = 0.5;
+    this.face = SPAWN_YAW + Math.PI;
     this.rig.root.visible = true;
     const p = this.ui.panel("Create your star", { icon: "✨", cls: "side", wide: true, onClose: () => { this.view = "follow"; this.showTitle(); } });
     const step1 = () => {
@@ -325,6 +330,7 @@ export class Game implements M.Host {
     this.vy = this.speed = this.party = 0;
     this.emote = null;
     this.region = regionAt(s.x, s.z);
+    this.route = null;
     this.tod = this.targetTod();
     this.world.setTime(this.tod);
     this.hud.root.hidden = false;
@@ -404,25 +410,45 @@ export class Game implements M.Host {
     else { this.view = "follow"; this.setRig(this.s.look, this.s.worn); }
   }
   mapView(): MapView {
-    return { pos: this.pos, yaw: this.face, targets: this.obj.targets, gig: R.gigTarget(this.s), sparks: this.s.upgrades.includes("finder") ? this.s.sparks : null, clues: false, rides: [this.s.scooter, this.s.car] };
+    return { pos: this.pos, yaw: this.face, targets: this.obj.targets, gig: R.gigTarget(this.s), sparks: this.s.upgrades.includes("finder") ? this.s.sparks : null, clues: false, rides: [this.s.scooter, this.s.car], route: this.route?.pts };
   }
 
   private hold = false;
-  private fade(mid: () => void, text = "") {
+  private fade(mid: () => void, text: string | HTMLElement = "", ms = text ? 1100 : 350) {
     this.hold = true;
-    const f = h("div", "fade", text ? h("div", "fadetext", text) : null);
+    const f = h("div", "fade", typeof text !== "string" ? text : text ? h("div", "fadetext", text) : null);
     this.ui.root.append(f);
     this.input.setEnabled(false);
-    setTimeout(() => { this.hold = false; mid(); f.classList.add("out"); if (!this.ui.open && this.mode === "play") this.input.setEnabled(true); setTimeout(() => f.remove(), 500); }, text ? 1100 : 350);
+    setTimeout(() => { this.hold = false; mid(); f.classList.add("out"); if (!this.ui.open && this.mode === "play") this.input.setEnabled(true); setTimeout(() => f.remove(), 500); }, ms);
   }
   private place(p: Vec2, yaw: number) {
     this.pos.set(p.x, 0, p.z); this.yaw = this.face = yaw; this.vy = this.speed = 0;
     this.region = regionAt(p.x, p.z); this.music();
+    this.route = null;
   }
-  travel(id: StationId) {
+  travel(id: StationId, mode: R.TravelMode = "rail") {
+    const from = this.region, road = mode === "road";
+    if (road) sound.horn(); else sound.train();
+    const c = h("canvas", { width: 720, height: 480, "aria-hidden": "true" });
+    const ms = this.settings.calm ? 1200 : 2000, t0 = performance.now();
+    const draw = () => {
+      const k = this.settings.calm ? 1 : Math.min(1, (performance.now() - t0) / (ms - 300));
+      drawRegion(c, { here: from, trip: { to: id, mode, t: k * k * (3 - 2 * k) } });
+      if (k < 1) requestAnimationFrame(draw);
+    };
+    draw();
+    const via = trip(from, id)[mode];
+    this.fade(() => {
+      const st = R.travel(this.s, id, mode);
+      this.place(st, st.yaw);
+      this.car.rotation.y = road ? st.yaw : this.car.rotation.y;
+      this.refresh();
+      this.ui.banner(REGION_NAMES[id], road ? `Arriving by ${st.place}` : `Lake Line · ${st.place}`, "place");
+    }, h("div", "trip", c, h("div", "fadetext", `${road ? "🚗" : "🚆"} ${REGION_NAMES[id]} · ${via}`)), ms);
+  }
+  hop(i: number) {
     sound.train();
-    const name = STATIONS.find((s) => s.id === id)!.name;
-    this.fade(() => { const st = R.travel(this.s, id); this.place(st, st.yaw); this.refresh(); this.ui.banner(REGION_NAMES[id], "Lake Line · now arriving", "place"); }, `🚆 Next stop: ${name}`);
+    this.fade(() => { const st = R.hop(this.s, i); this.place(st, st.yaw); this.refresh(); this.ui.banner(st.name, "Subway · now arriving", "place"); }, `🚇 Subway to ${HOPS[i].name}`);
   }
   unstick() {
     const st = STATIONS.find((s) => s.id === regionAt(this.pos.x, this.pos.z))!;
@@ -490,6 +516,8 @@ export class Game implements M.Host {
     const [kind, arg] = t.id.split(":");
     if (kind === "spot") return this.openCam(arg as SpotId);
     if (kind === "station") return M.travelMenu(this, arg as StationId);
+    if (kind === "ramp") return M.travelMenu(this, arg as StationId, "road");
+    if (kind === "hop") return void M.choice(ui, "Subway", "🚇", `Hop on the subway to ${HOPS[1].name}?`, [["🚇 Ride to Union Station", () => this.hop(1)], ["Stay here", () => {}, "ghost"]]);
     if (kind === "clue") { const o = R.readClue(s, arg as ClueId); sound.spark(); this.refresh(); if (o.ok) this.say([["Clue poster", o.text!]], s.clues.length === 3 ? () => ui.toast("All three clues found! Head to Lakeside Arena.", "good") : undefined); return; }
     const stop = R.stopFor(t.id);
     if (R.canDeliver(s, stop)) { const o = R.deliver(s, stop); if (o.ok) this.fx.burst(t.x, 2, t.z, 40, 6, [STOPS[stop].color, "#ffffff"]); this.apply(o); return; }
@@ -579,7 +607,7 @@ export class Game implements M.Host {
     M.cameraMode(this, id);
   }
   camPose(e: Emote | null, f: Filter) { this.emote = e; this.emoteT = e ? 1e9 : 0; this.canvas.style.filter = FILTER_CSS[f]; }
-  endCam() { this.view = "follow"; this.photoSpot = null; this.emote = null; this.canvas.style.filter = ""; document.body.classList.remove("photo"); }
+  endCam() { this.setFov(this.baseFov()); this.view = "follow"; this.photoSpot = null; this.emote = null; this.canvas.style.filter = ""; document.body.classList.remove("photo"); }
   shoot(id: SpotId, e: Emote | null, f: Filter) {
     this.renderer.render(this.world.scene, this.camera);
     const c = document.createElement("canvas");
@@ -691,7 +719,8 @@ export class Game implements M.Host {
       h("div", "credcard", h("span", "kicker", "★ The end? Just the beginning! ★"), h("h1", null, "You're a City Legend!"),
         h("p", null, "The Starlings took their final bow with you right beside them. Toronto won't forget tonight."),
         h("div", "credstats", stat(`${Math.round(acc * 100)}%`, "notes hit"), stat(s.followers.toLocaleString("en-CA"), "followers"), stat(`${s.badges.length}/${R.BADGES.length}`, "badges"), stat(s.stats.perfect, "flawless"), stat(`${Math.max(1, Math.round(s.playTime / 60))} min`, "played")),
-        h("p", "unlock", "👑 Encore Crown unlocked · Remix puzzles, encores, and the 401 Grand Tour are open!"),
+        h("p", "unlock", "👑 Encore Crown unlocked · Remix puzzles, encores, and the Grand City Tour are open!"),
+        h("p", "mapline", `Map data ${SHORT_CREDIT} (ODbL). Contains information licensed under the Open Government Licence – Toronto.`),
         h("div", "titlerow", btn([icon("share"), "Share"], () => void M.share(this.ui), "ghost"), btn("Keep exploring ▶", () => this.leaveConcert(() => { this.party = 40; this.say(OUTROS.finale); }), "primary", { "data-focus": true, id: "keep" }))));
     setTimeout(() => { if (this.mode === "concert") this.ui.custom(el, { locked: true }); }, 2500);
   }
@@ -712,7 +741,7 @@ export class Game implements M.Host {
       b.addEventListener("click", () => { b.blur(); if (performance.now() - touched > 700) this.action(a); });
       return b;
     };
-    const useL = h("span"), rideL = h("span");
+    const useL = h("span"), rideL = h("span"), where = h("div", "where");
     const use = act("use", "act use", "", h("kbd", null, "E"), useL);
     const ride = act("ride", "act ride", "", h("kbd", null, "F"), rideL);
     const jump = act("jump", "act jump", "Jump", icon("jump"));
@@ -720,13 +749,13 @@ export class Game implements M.Host {
     const hud = h("div", { id: "hud", hidden: true },
       zone,
       h("div", "tl", h("div", "stats", m, f, sp), h("button", { type: "button", class: "objcard", on: () => this.action("phone") }, h("div", "ohead", title, distEl), text), gig),
-      h("div", "tr", h("button", { type: "button", class: "minimap", "aria-label": "Open map", on: () => this.action("map") }, map),
+      h("div", "tr", h("button", { type: "button", class: "minimap", "aria-label": "Open map", on: () => this.action("map") }, map), where,
         h("div", "hudbtns", btn(icon("phone"), () => this.action("phone"), "round", { "aria-label": "Open phone" }), btn(icon("smile"), () => this.action("emote"), "round", { "aria-label": "Emote" }), btn(icon("pause"), () => this.action("pause"), "round", { "aria-label": "Pause" }))),
       h("div", "actions", ride, use, jump),
       h("div", "keyhelp", "WASD move · Shift run · ←→ look · Space jump · E use · F ride · J phone · M map"));
     root.append(hud);
     this.input.bindStick(zone, base, knob);
-    this.hud = { root: hud, money, fans, sparks, title, text, gig, gigText, timer, use, useL, ride, rideL, jump, dist: distEl, map };
+    this.hud = { root: hud, money, fans, sparks, title, text, gig, gigText, timer, use, useL, ride, rideL, jump, dist: distEl, where, map };
   }
 
   private updateHud() {
@@ -746,23 +775,31 @@ export class Game implements M.Host {
     setT(H.timer, g && g.kind !== "trend" ? `⏱ ${Math.ceil(g.left)}s` : "🎯");
     if (g?.kind === "race") setT(H.gigText, R.gigText(s)!);
     const tgt = this.guideTarget();
-    setT(H.dist, tgt && !g ? `${Math.round(dist(this.pos, tgt.final))} m` : "");
+    setT(H.dist, tgt && !g ? (regionAt(tgt.final.x, tgt.final.z) === this.region ? `${Math.round(dist(this.pos, tgt.final))} m` : "🚆") : "");
+    this.route = tgt ? { to: tgt.at, pts: findPath(this.pos, tgt.at) } : null;
+    setT(H.where, streetAt(this.pos) || hoodAt(this.pos));
     drawMinimap(H.map, this.mapView(), s.ride === "car" ? 220 : 150);
   }
 
-  /** Next place to head for, routing long trips through the Lake Line. */
+  /** Next place to head for, routing long trips through the train, highway, or subway. */
   private guideTarget(): { at: Vec2; final: Vec2 } | null {
     const g = R.gigTarget(this.s);
     const list = g ? [g] : this.obj.targets;
     if (!list.length) return null;
-    const final = list.reduce((a, b) => (dist(this.pos, a) < dist(this.pos, b) ? a : b));
-    const here = regionAt(this.pos.x, this.pos.z);
-    if (this.s.gig?.kind !== "race" && this.s.ride !== "car" && regionAt(final.x, final.z) !== here && dist(this.pos, final) > 120 && !list.some((t) => regionAt(t.x, t.z) === here)) {
-      const st = STATIONS.find((x) => x.id === here)!;
-      if (dist(this.pos, st) < dist(this.pos, final) * 0.6) return { at: st, final };
+    const here = regionAt(this.pos.x, this.pos.z), car = this.s.ride === "car";
+    const local = list.filter((t) => regionAt(t.x, t.z) === here);
+    const final = (local.length ? local : list).reduce((a, b) => (dist(this.pos, a) < dist(this.pos, b) ? a : b));
+    if (!local.length) {
+      const st = STATIONS.find((x) => x.id === here)!, ramp = RAMPS.find((x) => x.id === here)!;
+      return { at: car || dist(this.pos, ramp) < dist(this.pos, st) - 40 ? ramp : st, final };
+    }
+    if (here === "downtown" && !car && this.s.gig?.kind !== "race") {
+      const walk = dist(this.pos, final);
+      for (const [a, b] of [[HOPS[0], HOPS[1]], [HOPS[1], HOPS[0]]]) if (walk > 200 && dist(this.pos, a) + dist(b, final) < walk - 100) return { at: a, final };
     }
     return { at: final, final };
   }
+  private route: { to: Vec2; pts: Vec2[] } | null = null;
 
   /* ---------- frame ---------- */
   private skip = 0;
@@ -776,12 +813,13 @@ export class Game implements M.Host {
       return;
     }
     if (this.mode === "play") this.updatePlay(dt);
-    else if (this.view === "mirror") { this.rig.root.position.copy(this.pos); this.rig.root.rotation.y = this.face + Math.sin(this.time) * 0.5; animate(this.rig, "idle", this.time, dt); this.mirrorCam(true); }
+    else if (this.view === "mirror") { this.rig.root.position.copy(this.pos); this.rig.root.rotation.y = this.face + Math.sin(this.time) * 0.5; animate(this.rig, "idle", this.time, dt); this.mirrorCam(); }
     else {
-      const a = Math.sin(this.time * 0.05) * 0.6 + 0.25;
+      const a = Math.sin(this.time * 0.05) * 0.3 + 0.35;
       if (this.camera.view?.enabled) this.camera.clearViewOffset();
-      this.camera.position.set(-10 + Math.sin(a) * 130, 34, 20 + Math.cos(a) * 130);
-      this.camera.lookAt(-15, 24, 0);
+      this.camera.position.set(-60 + Math.sin(a) * 250, 42, 90 + Math.cos(a) * 250);
+      // Keep the Sky Needle clear of the logo.
+      this.camera.lookAt(this.camera.aspect < 1 ? -100 : -20, this.camera.aspect < 1 ? 30 : 48, 80);
     }
     const focus = this.mode === "play" || this.view === "mirror" ? this.pos : this.camera.position;
     for (const n of this.npcs) {
@@ -793,7 +831,9 @@ export class Game implements M.Host {
       n.rig.root.rotation.y += angleDiff(n.rig.root.rotation.y, want) * Math.min(1, dt * 5);
       if (d < 50) animate(n.rig, d < 6 && d > 2.5 && this.mode === "play" ? "wave" : "idle", this.time, dt);
     }
+    const here = regionAt(focus.x, focus.z);
     for (const w of this.walkers) {
+      w.m.visible = w.on && w.region === here && Math.abs(w.a.x - focus.x) + Math.abs(w.a.z - focus.z) < 200;
       if (!w.m.visible) continue;
       w.t += w.v * dt;
       const k = w.t % 2, u = k < 1 ? k : 2 - k;
@@ -809,7 +849,7 @@ export class Game implements M.Host {
       B.add(this.car.position.x, this.car.position.z, 3.2, 5.6, this.car.rotation.y);
       B.flush();
     }
-    this.world.update(this.time, dt, focus);
+    this.world.update(this.time, dt, focus, focus !== this.pos);
     this.fx.update(dt); this.bigFx.update(dt);
     // A full menu hides most of the city, so draw it less often to save battery.
     this.skip = (this.skip + 1) % 4;
@@ -904,8 +944,6 @@ export class Game implements M.Host {
       }
       const o = R.tickGig(s, dt, this.pos);
       if (o) { if (o.ok && !o.reward) { sound.note(2); this.fx.burst(this.pos.x, 3, this.pos.z, 30, 8, ["#3cf0c8"]); } else this.apply(o); }
-      const reg = regionAt(this.pos.x, this.pos.z);
-      if (reg !== this.region) { this.region = reg; this.music(); this.ui.banner(REGION_NAMES[reg], reg === "downtown" ? "Welcome back" : "Now entering", "place"); }
       if ((this.saveT += dt) > 10) { this.saveT = 0; this.save(); }
     }
 
@@ -917,15 +955,20 @@ export class Game implements M.Host {
     this.party -= dt;
     if ((this.party > 0 || s.stage === "finale") && (this.fwT -= dt) < 0) {
       this.fwT = st.calm ? 3 : this.party > 0 ? 0.6 : 1.8;
-      const c = this.party > 0 ? { x: this.pos.x + Math.sin(this.yaw) * 60, z: this.pos.z + Math.cos(this.yaw) * 60 } : { x: -101, z: 34 };
-      this.bigFx.firework(c.x + (Math.random() - 0.5) * 50, 40 + Math.random() * 20, c.z + (Math.random() - 0.5) * 50, 18);
+      const c = this.party > 0 ? { x: this.pos.x + Math.sin(this.yaw) * 60, z: this.pos.z + Math.cos(this.yaw) * 60 } : LANDMARKS.arena;
+      this.bigFx.firework(c.x + (Math.random() - 0.5) * 50, (this.party > 0 ? 40 : 60) + Math.random() * 20, c.z + (Math.random() - 0.5) * 50, 18);
       if (this.party > 0 && live) sound.boom();
     }
 
     // guides
     const show = this.view === "follow";
+    const guide = this.guideTarget();
+    // When every goal is in another town, light up the way there.
+    const away = guide && regionAt(guide.final.x, guide.final.z) !== this.region ? guide.at : null;
     this.beacons.forEach((b, i) => {
-      b.visible = show && i < this.obj.targets.length;
+      const t = this.obj.targets[i];
+      if (t) { const p = away && !this.s.gig ? away : t; b.position.set(p.x, 0, p.z); }
+      b.visible = show && !!t && !(away && !this.s.gig && i > 0);
       b.children[1].rotation.y = this.time * 2; b.children[1].position.y = 3.7 + Math.sin(this.time * 3) * 0.2;
       b.children[0].visible = dist(b.position, this.pos) > 6;
     });
@@ -934,20 +977,19 @@ export class Game implements M.Host {
     this.gigBeacon.visible = !!gt && !race && show;
     this.gate.visible = race;
     if (gt) {
-      this.gigBeacon.position.set(gt.x, 0, gt.z); this.gigBeacon.children[1].rotation.y = this.time * 2;
+      const gp = away ?? gt; this.gigBeacon.position.set(gp.x, 0, gp.z); this.gigBeacon.children[1].rotation.y = this.time * 2;
       this.gate.position.set(gt.x, 0, gt.z); this.gate.rotation.y = yawTo(gt, this.pos);
     }
-    const guide = this.guideTarget();
     this.arrow.visible = !!guide && show && st.guide && dist(guide.at, this.pos) > 8 && !this.ui.open;
     if (guide && this.arrow.visible) {
-      const a = yawTo(this.pos, guide.at), d = s.ride === "car" ? 3.6 : 1.8;
+      const a = yawTo(this.pos, steerToward(this.pos, guide.at, s.ride === "car" ? 9 : 5)), d = s.ride === "car" ? 3.6 : 1.8;
       this.arrow.position.set(this.pos.x + Math.sin(a) * d, 0.35, this.pos.z + Math.cos(a) * d);
       this.arrow.rotation.y = a;
       this.arrow.scale.setScalar(s.ride === "car" ? 1.8 : 1);
       (this.arrow.material as THREE.MeshBasicMaterial).color.set(gt ? "#2ee6a8" : "#ff3d8b");
     }
 
-    if (this.view === "mirror") this.mirrorCam(false);
+    if (this.view === "mirror") this.mirrorCam();
     else if (this.view === "photo") this.photoCam();
     else this.followCam(dt);
 
@@ -969,7 +1011,7 @@ export class Game implements M.Host {
     this.camera.lookAt(this.pos.x, ty + 0.3, this.pos.z);
   }
 
-  private mirrorCam(snap: boolean) {
+  private mirrorCam() {
     const W = innerWidth, H = innerHeight, portrait = W / H < 1;
     // Find a clear direction to view the character from.
     if (!this.mirrorSet) {
@@ -977,12 +1019,12 @@ export class Game implements M.Host {
       const atMall = dist(this.pos, LOC.mall) < 8;
       let best = this.yaw + Math.PI, bestScore = -1;
       for (let i = 0; i < 16; i++) {
-        const a = (atMall ? 0.25 : this.face) + i * (Math.PI / 8), at = (d: number) => ({ x: this.pos.x + Math.sin(a) * d, z: this.pos.z + Math.cos(a) * d });
+        const a = (atMall ? LANDMARKS.mall.rot + 0.25 : this.face) + i * (Math.PI / 8), at = (d: number) => ({ x: this.pos.x + Math.sin(a) * d, z: this.pos.z + Math.cos(a) * d });
         const cam = at(6.5);
         const score = cameraClearance(this.pos, at(7), 1) * 2 + (atMall ? 0 : cameraClearance(this.pos, at(-14), 1)) + (TREES.some((t) => segDist(t, cam, at(-10)) < 3) ? 0 : 1);
         if (score > bestScore + 0.01) { bestScore = score; best = a; }
       }
-      this.face = snap ? 0.5 : best; this.mirrorSet = true;
+      this.face = best; this.mirrorSet = true;
     }
     const d = portrait ? 5.6 : 4.6;
     const el = this.ui.layer.firstElementChild?.firstElementChild as HTMLElement | undefined;
@@ -1005,9 +1047,11 @@ export class Game implements M.Host {
     const v = this.camera.view;
     if (!v?.enabled || v.offsetX !== offX || v.offsetY !== offY || v.fullWidth !== innerWidth) this.camera.setViewOffset(innerWidth, innerHeight, offX, offY, innerWidth, innerHeight);
     const back = portrait ? 6 : 4.5, side = portrait ? 0.5 : 1.3;
-    this.camera.position.set(sp.x - f.x * back + r.x * side, 1.5, sp.z - f.z * back + r.z * side);
+    this.camera.position.set(sp.x - f.x * back + r.x * side, sp.lookY > 40 ? 0.8 : 1.5, sp.z - f.z * back + r.z * side);
     const dd = Math.hypot(sp.lookX - sp.x, sp.lookZ - sp.z);
-    const lift = Math.min(sp.lookY / dd, 0.55) * 20;
-    this.camera.lookAt(sp.x + f.x * 20 + r.x * side * 0.5, 1.2 + lift * 0.55, sp.z + f.z * 20 + r.z * side * 0.5);
+    const tall = sp.lookY > 40;
+    if (tall) this.setFov(portrait ? 92 : 84);
+    const lift = tall ? 17 : Math.min(sp.lookY / dd, 0.55) * 11;
+    this.camera.lookAt(sp.x + f.x * 20 + r.x * side * 0.5, 1.2 + lift, sp.z + f.z * 20 + r.z * side * 0.5);
   }
 }

@@ -26,11 +26,14 @@ export const UNIT = {
 /** Collects coloured primitives and merges them into a single draw call. */
 export class Batch {
   private parts: THREE.BufferGeometry[] = [];
+  /** Optional frame that later parts are placed in. */
+  frame: THREE.Matrix4 | null = null;
   add(geo: THREE.BufferGeometry, color: THREE.ColorRepresentation, x: number, y: number, z: number, sx = 1, sy = 1, sz = 1, ry = 0, rx = 0, rz = 0) {
     const g = geo.index ? geo.toNonIndexed() : geo.clone();
     g.deleteAttribute("uv");
     m4.compose(v.set(x, y, z), q.setFromEuler(e.set(rx, ry, rz, "YXZ")), one.set(sx, sy, sz));
     g.applyMatrix4(m4);
+    if (this.frame) g.applyMatrix4(this.frame);
     tmpColor.set(color);
     const n = g.attributes.position.count;
     const arr = new Float32Array(n * 3);

@@ -1,5 +1,5 @@
 import { itemById, PAINTS, UPGRADES } from "./catalog";
-import { LOC, nearestFree, RACES, SPARKS, STATIONS } from "./map";
+import { LOC, nearestFree, RACES, SPARKS, SPAWN_YAW, STATIONS } from "./map";
 import { puzzlesFor } from "./puzzles";
 import { randomSeed } from "./rng";
 import {
@@ -21,7 +21,7 @@ const zeroStats = (): Stats => ({ gigs: 0, trends: 0, expresses: 0, quizzes: 0, 
 export function newGame(look: Look = DEFAULT_LOOK, difficulty: Difficulty = "classic", seed = randomSeed()): SaveData {
   return {
     version: 3, seed, difficulty, money: START_MONEY, followers: START_FOLLOWERS, stage: "outfit", completed: [], briefed: false,
-    look: { ...look }, x: LOC.spawn.x, z: LOC.spawn.z, yaw: Math.PI, ride: "none", scooter: { ...LOC.scooter }, car: { ...LOC.car },
+    look: { ...look }, x: LOC.spawn.x, z: LOC.spawn.z, yaw: SPAWN_YAW, ride: "none", scooter: { ...LOC.scooter }, car: { ...LOC.car },
     owned: [], worn: { top: null, bottom: null, shoes: null, extra: null }, upgrades: [], paint: "mint",
     filmed: [], delivered: [], tvStep: 0, clues: [], goal: 0, sparks: [], gig: null, gigCount: 0, hinted: [], missionMistakes: 0,
     photos: [], badges: [], races: {}, remix: 0, stats: zeroStats(), playTime: 0, savedAt: 0,
@@ -91,7 +91,7 @@ export function sanitize(raw: unknown): SaveData | null {
   return {
     ...d, stage, completed: MISSIONS.slice(0, idx), briefed: o.briefed === true,
     money: Math.max(Math.floor(num(o.money, START_MONEY)), stage === "outfit" ? p.outfit.budget : 0), followers,
-    x: pos.x, z: pos.z, yaw: num(o.yaw, Math.PI, -1e6), ride: oneOf(o.ride, ["none", "scooter", "car"] as const, "none"),
+    x: pos.x, z: pos.z, yaw: num(o.yaw, SPAWN_YAW, -1e6), ride: oneOf(o.ride, ["none", "scooter", "car"] as const, "none"),
     scooter: vec(o.scooter, LOC.scooter), car: vec(o.car, LOC.car), owned, worn,
     upgrades: strs(o.upgrades).filter((id) => UPGRADES.some((u) => u.id === id) || PAINTS.some((c) => `paint-${c.id}` === id)),
     paint: oneOf(o.paint, PAINTS.map((c) => c.id), "mint"),

@@ -1,6 +1,7 @@
 import { sound } from "../audio";
 import { BOTTOMS, HAIRS, ITEMS, itemById, PAINTS, SKINS, SLOT_NAMES, TOPS, UPGRADES, type Item } from "../core/catalog";
-import { RACES, SPARKS, spotById, STATIONS } from "../core/map";
+import { CREDITS } from "../core/credits";
+import { areaById, RACES, RAMPS, regionAt, SPARKS, spotById, STATIONS, trip } from "../core/map";
 import { flashSale, outfitStats, tvQuiz, type CodePuzzle, type EditPuzzle, type SchedulePuzzle } from "../core/puzzles";
 import * as R from "../core/rules";
 import type { Settings } from "../core/settings";
@@ -8,7 +9,7 @@ import { GAME_URL, shareGame } from "../core/share";
 import type { Line } from "../core/story";
 import { EMOTES, FILTERS, HAIR_STYLES, MISSIONS, type Emote, type Filter, type HairStyle, type Look, type SaveData, type Slot, type SpotId, type StationId, type Worn } from "../core/types";
 import { btn, h, icon } from "./dom";
-import { drawFullMap, type MapView } from "./mapdraw";
+import { drawFullMap, drawRegion, type MapView } from "./mapdraw";
 import type { Panel, UI } from "./ui";
 import { clueList, itemSwatch, numPad, quiz, sorter } from "./widgets";
 
@@ -22,7 +23,8 @@ export interface Host {
   preview: (w: Worn | null, look?: Look) => void;
   applySettings: () => void;
   mapView: () => MapView;
-  travel: (id: StationId) => void;
+  travel: (id: StationId, mode?: R.TravelMode) => void;
+  hop: (i: number) => void;
   startRace: (id: string) => void;
   summon: (k: "scooter" | "car") => void;
   unstick: () => void;
@@ -227,11 +229,18 @@ export function startQuiz(g: Host, kind: "quiz" | "flash") {
   quiz(g.ui, kind === "quiz" ? "TV Trivia" : "Flash Sale", kind === "quiz" ? "📺" : "🏷️", kind === "quiz" ? tvQuiz(seed) : flashSale(seed, g.s.difficulty), (n) => g.apply(R.finishQuiz(g.s, kind, n)));
 }
 
-export function travelMenu(g: Host, at: StationId) {
+export function travelMenu(g: Host, at: StationId, mode: R.TravelMode = "rail") {
   const icons = { downtown: "🏙️", ridge: "🌳", whitby: "⚓" };
-  const p = g.ui.panel("Lake Line", { icon: "🚆", cls: "choice" });
-  p.body.append(h("p", null, g.s.ride === "scooter" ? "Where to? Your scooter comes along." : "Where to? Rides are free."),
-    h("div", "stack", STATIONS.filter((s) => s.id !== at).map((s) => btn(`${icons[s.id]} ${s.name}`, () => { g.ui.closeAll(); g.travel(s.id); }, "primary"))));
+  const road = mode === "road";
+  const here = (road ? RAMPS : STATIONS).find((s) => s.id === at)!;
+  const p = g.ui.panel(here.place, { icon: road ? "🛣️" : "🚆", cls: "choice" });
+  const v = g.mapView();
+  const goals = [...v.targets, ...(v.gig ? [v.gig] : [])].map((t) => regionAt(t.x, t.z));
+  p.body.append(h("p", null, road ? "Where are we driving? A car is ready for you." : g.s.ride === "scooter" ? "Where to on the Lake Line? Your scooter comes along." : "Where to on the Lake Line? Rides are free."),
+    h("div", "stack", [
+      ...STATIONS.filter((s) => s.id !== at).map((s) => btn([`${icons[s.id]} ${s.name}${goals.includes(s.id) ? " ★" : ""}`, h("small", null, trip(at, s.id)[mode])], () => { g.ui.closeAll(); g.travel(s.id, mode); }, "primary trip-opt", { "data-to": s.id })),
+      ...(!road && at === "downtown" ? [btn(["🚇 Subway to Yonge & Dundas", h("small", null, "Quick hop uptown")], () => { g.ui.closeAll(); g.hop(1); }, "trip-opt", { "data-to": "hop" })] : []),
+    ]));
 }
 
 export function raceMenu(g: Host) {
@@ -270,9 +279,10 @@ type App = "journal" | "map" | "feed" | "badges" | "rides";
 export function phone(g: Host, app: App = "journal") {
   const p = g.ui.panel("My Phone", { icon: "📱", wide: true, cls: "phone" });
   const s = g.s;
-  let near = innerHeight <= 500;
+  let near = false, wide = false;
   const draw = () => {
     const content = h("div", "app");
+    let scrollTo = 0;
     p.foot.replaceChildren();
     if (app === "journal") {
       const o = R.objective(s);
@@ -286,11 +296,17 @@ export function phone(g: Host, app: App = "journal") {
       p.foot.append(btn("Let's go!", p.close, "primary"));
     } else if (app === "map") {
       const short = innerHeight <= 500;
-      const c = h("canvas", { class: "fullmap", width: short ? 1100 : 840, height: short ? 560 : 740, "aria-label": "City map" });
-      drawFullMap(c, g.mapView(), near);
+      const v = g.mapView(), A = areaById(regionAt(v.pos.x, v.pos.z));
+      // Phones held sideways get a larger map of the whole area that scrolls.
+      const tall = short && !wide;
+      const c = h("canvas", { class: tall ? "fullmap tall" : "fullmap", width: tall ? 1000 : short ? 1100 : 840, height: tall ? Math.max(510, Math.round((1000 * A.gh) / A.gw)) : short ? 560 : 740, "aria-label": "City map" });
+      if (tall) { content.classList.add("tallmap"); scrollTo = (v.pos.z - A.bounds.minZ) / A.gh; }
+      if (wide) drawRegion(c, { here: regionAt(v.pos.x, v.pos.z), goals: [...v.targets, ...(v.gig ? [v.gig] : [])].map((t) => regionAt(t.x, t.z)) });
+      else drawFullMap(c, v, near);
       content.classList.add("mapapp");
-      p.foot.append(btn(near ? "Whole city" : "Zoom in", () => { near = !near; draw(); }));
-      content.append(c, h("p", "muted legend", h("span", null, h("i", { style: "color:#ff2e88" }, "★"), " Mission"), h("span", null, h("i", { style: "color:#00b894" }, "★"), " Gig"), h("span", null, h("i", { style: "color:#f0a800" }, "●"), " Photo spot"), h("span", null, "🚆 Lake Line")));
+      p.foot.append(btn(wide ? "Local map" : "Whole region", () => { wide = !wide; draw(); }, "", { id: "region" }));
+      if (!wide && !short) p.foot.append(btn(near ? "Whole area" : "Zoom in", () => { near = !near; draw(); }));
+      content.append(c, h("p", "muted legend", h("span", null, h("i", { style: "color:#ff2e88" }, "★"), " Mission"), h("span", null, h("i", { style: "color:#00b894" }, "★"), " Gig"), h("span", null, h("i", { style: "color:#f0a800" }, "●"), " Photo spot"), h("span", null, "🚆 Lake Line"), h("span", null, "🛣️ Highway")));
     } else if (app === "feed") {
       content.append(h("div", "profile", h("div", null, h("b", null, s.followers.toLocaleString("en-CA")), "followers"), h("div", null, h("b", null, String(s.stats.photos)), "posts"), h("div", null, h("b", null, String(R.styleScore(s))), "style")));
       if (!s.photos.length) content.append(h("p", "muted", "No posts yet. Find a gold camera ring to film your first shot!"));
@@ -309,7 +325,7 @@ export function phone(g: Host, app: App = "journal") {
         btn("🧭 Take me to the nearest station", () => { g.ui.closeAll(); g.unstick(); }, "ghost")));
     }
     p.body.replaceChildren(tabs<App | "closet">([["journal", "📓 Journal"], ["map", "🗺️ Map"], ["feed", "📸 Feed"], ["closet", "👗 Closet"], ["badges", "🏅 Badges"], ["rides", "🛴 Rides"]], app, (t) => { if (t === "closet") boutique(g, "closet"); else { app = t; draw(); } }), content);
-    p.body.scrollTop = 0;
+    p.body.scrollTop = scrollTo ? scrollTo * p.body.scrollHeight - p.body.clientHeight / 2 : 0;
   };
   draw();
 }
@@ -336,15 +352,29 @@ export function pauseMenu(g: Host) {
     btn("⚙️ Settings", () => settingsMenu(g, () => pauseMenu(g))),
     btn("❔ How to play", () => helpMenu(g.ui, () => pauseMenu(g))),
     btn([icon("share"), "Share game"], () => void share(g.ui)),
+    btn("🗺️ Credits", () => creditsMenu(g.ui, () => pauseMenu(g))),
     btn("🏠 Save & quit", () => { g.ui.closeAll(); g.quit(); }, "ghost")));
+}
+
+export function creditsMenu(ui: UI, back?: () => void) {
+  const p = ui.panel("Credits", { icon: "🗺️", onClose: back, cls: "about" });
+  p.body.append(h("p", null, "Toronto Dreams is built on a real map of Toronto, Richmond Hill, and Whitby, made from free open data."),
+    ...CREDITS.map((c) => h("section", null, h("h3", null, c.title), ...c.lines.map((l) => h("p", null, l)))));
+  p.foot.append(btn("Read the ODbL", () => {
+    const q = ui.panel("Open Database License 1.0", { icon: "📄", wide: true, onClose: () => creditsMenu(ui, back) });
+    const pre = h("pre", "legal", "Loading…");
+    q.body.append(pre);
+    void import("../data/odbl.txt?raw").then((m) => { pre.textContent = m.default; }, () => { pre.textContent = "The license text could not be loaded. It is published at opendatacommons.org/licenses/odbl/1-0"; });
+    q.foot.append(btn("Back", q.close, "primary"));
+  }, "ghost"), btn("Done", p.close, "primary", { "data-focus": true }));
 }
 
 export function helpMenu(ui: UI, back?: () => void) {
   const p = ui.panel("How to play", { icon: "❔", onClose: back, wide: true });
   const rows = (r: [string, string][]) => h("dl", "help", r.flatMap(([a, b]) => [h("dt", null, a), h("dd", null, b)]));
-  p.body.append(h("p", null, "Follow the pink star to your next goal. Solve puzzles, earn followers, and join The Starlings on stage!"),
+  p.body.append(h("p", null, "Follow the pink star to your next goal. Solve puzzles, earn followers, and join The Starlings on stage! To reach Richmond Hill or Whitby, take the train or drive from a highway ramp."),
     h("div", "split even",
-      h("div", null, h("h3", null, "Touch"), rows([["Left thumb", "Move. Push all the way to run."], ["Right thumb", "Drag to look around. Pinch to zoom."], ["Big button", "Talk, shop, film, or deliver."], ["Tap the card", "Open your journal and hints."], ["Tap the map", "See the whole city."]])),
+      h("div", null, h("h3", null, "Touch"), rows([["Left thumb", "Move. Push all the way to run."], ["Right thumb", "Drag to look around. Pinch to zoom."], ["Big button", "Talk, shop, film, or deliver."], ["Tap the card", "Open your journal and hints."], ["Tap the map", "See the whole map."]])),
       h("div", null, h("h3", null, "Keyboard"), rows([["W A S D", "Move (Shift to run)"], ["← → or drag", "Turn the camera"], ["E", "Interact"], ["F", "Hop on or off a ride"], ["Space", "Jump"], ["J / M", "Journal / Map"], ["G", "Emote"], ["H", "Hint"], ["Esc", "Pause"]]))));
   p.foot.append(btn("Got it", p.close, "primary", { "data-focus": true }));
 }

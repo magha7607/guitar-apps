@@ -1,6 +1,9 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
-import { BUILDINGS, cameraClearance, CLUES, COLLIDERS, isFree, LOC, mapArrowRotation, moveVector, moveWithCollision, nearestFree, RACES, ROADS, roadRect, SPARKS, SPOTS, STATIONS, STOPS, toMap } from "../src/core/map";
+import { CREDITS, SHORT_CREDIT } from "../src/core/credits";
+import { AREAS, areaById, cameraClearance, cellAt, CLUES, dist, findPath, hoodAt, HOPS, isFree, LANDMARKS, LOC, MAP_LICENSE, mapArrowRotation, moveVector, moveWithCollision, nearestFree, pathLength, RACES, RAMPS, REGION_MAP, regionAt, SPARKS, SPOTS, STATIONS, steerToward, STOPS, streetAt, toMap, trip } from "../src/core/map";
+import * as R from "../src/core/rules";
+import { newGame } from "../src/core/save";
 
 const YAWS = [0, 0.7, Math.PI / 2, Math.PI, -2.1];
 
@@ -31,63 +34,111 @@ describe("orientation", () => {
       expect(Math.sin(a)).toBeCloseTo(pf.x);
       expect(-Math.cos(a)).toBeCloseTo(pf.y);
     }
-    expect(LOC.mall.x).toBeGreaterThan(LOC.spawn.x);
+    expect(LOC.mall.x).toBeLessThan(LOC.spawn.x);
+    expect(LANDMARKS.needle.z).toBeGreaterThan(LANDMARKS.hall.z);
     expect(STATIONS[2].x).toBeGreaterThan(STATIONS[0].x);
     expect(toMap(STATIONS[1].x, STATIONS[1].z).y).toBeLessThan(toMap(STATIONS[0].x, STATIONS[0].z).y);
   });
 });
 
+const POIS = [...Object.entries(LOC), ...Object.entries(STOPS), ...Object.entries(CLUES), ...[...SPOTS, ...STATIONS, ...RAMPS, ...SPARKS].map((p) => [p.id, p] as const), ...HOPS.map((p) => [p.name, p] as const)];
+const home = (p: { x: number; z: number }) => STATIONS.find((s) => s.id === regionAt(p.x, p.z))!;
+
 describe("layout", () => {
   it("keeps every point of interest on open ground", () => {
-    const pts = [...Object.entries(LOC), ...Object.entries(STOPS), ...Object.entries(CLUES), ...[...SPOTS, ...STATIONS, ...SPARKS].map((p) => [p.id, p] as const)];
-    const blocked = pts.filter(([, p]) => !isFree(p.x, p.z, 1)).map(([id]) => id);
-    expect(blocked).toEqual([]);
+    expect(POIS.filter(([, p]) => !isFree(p.x, p.z, 1)).map(([id]) => id)).toEqual([]);
     for (const r of RACES) for (const g of r.gates) expect(isFree(g.x, g.z, 1.2), `${r.id} ${g.x},${g.z}`).toBe(true);
   });
-  it("keeps buildings apart and off the roads", () => {
-    const hit = (a: (typeof COLLIDERS)[0] | ReturnType<typeof roadRect>, b: typeof a) => a.minX < b.maxX && a.maxX > b.minX && a.minZ < b.maxZ && a.maxZ > b.minZ;
-    const bad: string[] = [];
-    COLLIDERS.forEach((c, i) => {
-      const name = `${BUILDINGS[i]?.kind ?? "landmark"}@${(c.minX + c.maxX) / 2},${(c.minZ + c.maxZ) / 2}`;
-      COLLIDERS.slice(i + 1).forEach((o) => hit(c, o) && bad.push(`${name} overlaps`));
-      ROADS.forEach((r) => hit(c, roadRect(r)) && bad.push(`${name} on road ${r.x1},${r.z1}`));
-    });
-    expect(bad).toEqual([]);
-  });
   it("connects every point of interest on foot", () => {
-    const key = (x: number, z: number) => `${x},${z}`;
-    const seen = new Set([key(8, -4)]);
-    const queue = [[8, -4]];
-    while (queue.length) {
-      const [x, z] = queue.pop()!;
-      for (const [dx, dz] of [[2, 0], [-2, 0], [0, 2], [0, -2]]) {
-        const k = key(x + dx, z + dz);
-        if (!seen.has(k) && isFree(x + dx, z + dz)) {
-          seen.add(k);
-          queue.push([x + dx, z + dz]);
-        }
-      }
+    for (const [id, p] of POIS) {
+      const st = home(p);
+      if (dist(st, p) < 4) continue;
+      const path = findPath(st, p);
+      expect(path.length, id).toBeGreaterThan(0);
+      expect(dist(path[path.length - 1], p), id).toBeLessThan(0.01);
     }
-    const near = (p: { x: number; z: number }) => [-2, 0, 2].some((dx) => [-2, 0, 2].some((dz) => seen.has(key(Math.round(p.x / 2) * 2 + dx, Math.round(p.z / 2) * 2 + dz))));
-    for (const p of [...Object.values(LOC), ...Object.values(STOPS), ...Object.values(CLUES), ...SPOTS, ...STATIONS, ...SPARKS]) expect(near(p), `${p.x},${p.z}`).toBe(true);
+  });
+  it("keeps streets mostly clear of buildings", () => {
+    for (const A of AREAS) {
+      let road = 0, hit = 0;
+      for (let i = 0; i < A.grid.length; i++) if (A.road[i]) { road++; if (A.grid[i]) hit++; }
+      expect(hit / road, A.id).toBeLessThan(0.02);
+    }
+  });
+  it("has real streets, buildings, and neighbourhoods", () => {
+    const D = areaById("downtown");
+    expect(D.roads.map((r) => r.name)).toEqual(expect.arrayContaining(["Yonge Street", "Gardiner Expressway", "Queens Quay West"]));
+    expect(areaById("whitby").roads.map((r) => r.name)).toContain("Highway 401");
+    expect(Math.max(...D.blocks.map((b) => b.h))).toBeGreaterThan(60);
+    expect(hoodAt(LOC.spawn)).toBe("Yonge & Dundas");
+    expect(streetAt({ x: 71, z: -40 })).toBe("Yonge Street");
+    expect(Object.keys(REGION_MAP.highways).sort()).toEqual(["401", "404", "DVP", "Gardiner"]);
+    expect(Object.keys(REGION_MAP.rail)).toHaveLength(7);
+  });
+  it("gives races fair limits", () => {
+    for (const r of RACES) {
+      const len = r.gates.reduce((s, g, i) => s + pathLength(i ? r.gates[i - 1] : LOC.racer, g), 0);
+      expect(len / r.limit, r.id).toBeLessThan(r.id === "loop" ? 15 : 22);
+    }
+  });
+});
+
+describe("travel", () => {
+  it("links every pair of towns by road and rail", () => {
+    for (const a of STATIONS) for (const b of STATIONS) if (a !== b) {
+      const t = trip(a.id, b.id);
+      expect(t.paths.road.length).toBeGreaterThan(4);
+      expect(t.paths.rail.length).toBeGreaterThan(4);
+      expect(t.reversed).toBe(a.id !== "downtown" && (b.id === "downtown" || a.id === "whitby"));
+    }
+  });
+  it("brings the car on the highway and leaves it at the station", () => {
+    const s = newGame();
+    R.travel(s, "whitby", "road");
+    expect(s.ride).toBe("car");
+    expect(regionAt(s.car.x, s.car.z)).toBe("whitby");
+    R.travel(s, "ridge");
+    expect(s.ride).toBe("none");
+    expect(regionAt(s.x, s.z)).toBe("ridge");
+    expect(regionAt(s.car.x, s.car.z)).toBe("whitby");
+    R.hop(s, 1);
+    expect(dist(s, STATIONS[0])).toBe(0);
+  });
+  it("steers along the streets", () => {
+    const p = steerToward(LOC.spawn, LOC.arena);
+    expect(dist(p, LOC.spawn)).toBeLessThan(20);
+    expect(isFree(p.x, p.z, 0.1)).toBe(true);
+  });
+});
+
+describe("map data", () => {
+  it("carries its license and credits", () => {
+    expect(MAP_LICENSE.license).toContain("ODbL");
+    const text = CREDITS.flatMap((c) => c.lines).join(" ");
+    expect(SHORT_CREDIT).toContain("OpenStreetMap");
+    expect(text).toContain("Contains information licensed under the Open Government Licence – Toronto.");
+    expect(text).toContain("Overture Maps Foundation");
+  });
+  it("keeps real business names out", () => {
+    const names = AREAS.flatMap((A) => [...A.roads.map((r) => r.name), ...A.hoods.map((h) => h.name), ...A.labels.map((l) => l.text)]).join("|");
+    expect(names).not.toMatch(/Rogers|Scotia|Eaton|Blue Jays|Maple Leaf|\bTD\b|\bBMO\b|\bRBC\b|\bCIBC\b|\bCN\b|\bCBC\b|\bTTC\b|Tim Hortons|Starbucks|McDonald/i);
   });
 });
 
 describe("collision", () => {
   it("slides along shores and edges without jumping", () => {
-    for (const [x, z] of [[128, 0], [128, -38], [0, 62], [0, 80], [-128, 0]]) {
-      for (const [dx, dz] of [[3, 0], [-3, 0], [0, 3], [0, -3], [2, 2]]) {
-        if (!isFree(x, z)) continue;
-        const n = moveWithCollision({ x, z }, dx, dz);
-        expect(Math.hypot(n.x - x, n.z - z)).toBeLessThanOrEqual(3.01);
-      }
+    for (const [, { x, z }] of POIS) for (const [dx, dz] of [[3, 0], [-3, 0], [0, 3], [0, -3], [2, 2]]) {
+      const n = moveWithCollision({ x, z }, dx, dz);
+      expect(Math.hypot(n.x - x, n.z - z)).toBeLessThanOrEqual(3.01);
+      expect(cellAt(n.x, n.z)).toBe(0);
     }
   });
   it("recovers stuck positions and keeps the camera out of walls", () => {
-    const p = nearestFree({ x: 93, z: -34 });
+    const m = LANDMARKS.mall;
+    const p = nearestFree(m);
     expect(isFree(p.x, p.z)).toBe(true);
     expect(nearestFree({ x: NaN, z: 0 })).toEqual(LOC.spawn);
-    expect(cameraClearance({ x: 93, z: -14 }, { x: 93, z: -22 }, 3)).toBeLessThan(0.5);
-    expect(cameraClearance({ x: 20, z: -10 }, { x: 20, z: -4 }, 3)).toBe(1);
+    expect(cameraClearance(LOC.mall, m, 3)).toBeLessThan(0.5);
+    expect(cameraClearance(LOC.spawn, LOC.lila, 3)).toBe(1);
   });
 });

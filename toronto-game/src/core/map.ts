@@ -1,285 +1,47 @@
-import { makeRng } from "./rng";
+import raw from "../../public/map-data.json";
 import type { ClueId, Region, SpotId, StationId, StopId, Vec2 } from "./types";
 
 /** World axes: +x is east, -z is north. yaw 0 faces +z (south). */
 
 export type Rect = { minX: number; maxX: number; minZ: number; maxZ: number };
-export type Collider = Rect & { h: number };
-export type BuildingKind = "glass" | "brick" | "condo" | "shop" | "house" | "mall" | "arena" | "studio" | "hall" | "cafe" | "station" | "lighthouse";
-export type Building = { x: number; z: number; w: number; d: number; h: number; kind: BuildingKind; color: string; seed: number };
-export type Road = { x1: number; z1: number; x2: number; z2: number; w: number; highway?: boolean };
-
+export type Pt = [number, number];
 export const rect = (x: number, z: number, w: number, d: number): Rect => ({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2 });
 export const inRect = (r: Rect, x: number, z: number, pad = 0) => x >= r.minX - pad && x <= r.maxX + pad && z >= r.minZ - pad && z <= r.maxZ + pad;
 export const dist = (a: Vec2, b: Vec2) => Math.hypot(a.x - b.x, a.z - b.z);
 
-export const BOUNDS: Rect = { minX: -130, maxX: 290, minZ: -260, maxZ: 100 };
-export const SHORE_Z = 64;
-
-/** Water regions. Piers cut walkable strips back out of them. */
-export const WATER: Rect[] = [
-  { minX: -2000, maxX: 2000, minZ: SHORE_Z, maxZ: 2000 },
-  { minX: 130, maxX: 2000, minZ: -40, maxZ: 2000 },
-  { minX: 268, maxX: 2000, minZ: -2000, maxZ: 2000 },
-  { minX: -84, maxX: -44, minZ: -244, maxZ: -212 }, // Willow Pond, Ridge Hill
-];
-export const PIERS: Rect[] = [
-  { minX: -4, maxX: 4, minZ: 60, maxZ: 96 },
-  { minX: 222, maxX: 230, minZ: -44, maxZ: -10 },
-];
-
-export const ROADS: Road[] = [
-  { x1: -15, z1: -250, x2: -15, z2: 56, w: 10 },
-  { x1: -15, z1: -160, x2: -15, z2: -80, w: 14, highway: true },
-  { x1: -125, z1: -110, x2: 250, z2: -110, w: 16, highway: true },
-  { x1: -72, z1: -110, x2: -72, z2: 56, w: 9 },
-  { x1: 58, z1: -110, x2: 58, z2: 56, w: 9 },
-  { x1: -125, z1: -66, x2: 122, z2: -66, w: 9 },
-  { x1: -125, z1: 8, x2: 122, z2: 8, w: 9 },
-  { x1: -60, z1: -200, x2: 70, z2: -200, w: 8 },
-  { x1: 200, z1: -110, x2: 200, z2: -48, w: 8 },
-  { x1: 160, z1: -70, x2: 262, z2: -70, w: 8 },
-];
-
-export const PLAZAS: (Rect & { kind: "stone" | "wood" | "park" | "sand" })[] = [
-  { ...rect(21, -14, 58, 30), kind: "stone" },
-  { ...rect(-43, -12, 44, 26), kind: "stone" },
-  { ...rect(0, 59.5, 260, 9), kind: "wood" },
-  { ...rect(-100, -28, 44, 60), kind: "park" },
-  { ...rect(40, -228, 44, 40), kind: "park" },
-  { ...rect(200, -45, 136, 10), kind: "sand" },
-  { ...rect(18, -178, 44, 30), kind: "stone" },
-];
-
-export const LANDMARKS = {
-  needle: { x: -43, z: 34 },
-  arena: { x: -101, z: 34 },
-  square: { x: 22, z: -24 },
-  sign: { x: -43, z: -20 },
-  hall: { x: -43, z: -44 },
-  wheel: { x: 36, z: 38 },
-  mural: { x: -100, z: -34 },
-  mall: { x: 93, z: -34 },
-  studio: { x: 94, z: 30 },
-  grove: { x: 40, z: -236 },
-  cafe: { x: 22, z: -186 },
-  lighthouse: { x: 226, z: -6 },
-  harbour: { x: 240, z: -58 },
-  garage: { x: 112, z: -8 },
-} as const;
-
-export const LOC = {
-  spawn: { x: 8, z: -4 },
-  lila: { x: 12, z: -10 },
-  cam: { x: 34, z: -12 },
-  mall: { x: 93, z: -14 },
-  courier: { x: 76, z: -10 },
-  garage: { x: 112, z: -3 },
-  producer: { x: 94, z: 46 },
-  arena: { x: -101, z: 15.5 },
-  grove: { x: 40, z: -227 },
-  racer: { x: -30, z: -84 },
-  scooter: { x: 2, z: -2 },
-  car: { x: -3, z: -82 },
-} as const satisfies Record<string, Vec2>;
-
-export const STATIONS: { id: StationId; name: string; x: number; z: number; bx: number; bz: number; yaw: number }[] = [
-  { id: "downtown", name: "Downtown", x: 8, z: 40, bx: 8, bz: 28, yaw: Math.PI },
-  { id: "ridge", name: "Ridge Hill", x: -36, z: -188, bx: -36, bz: -178, yaw: Math.PI * 0.62 },
-  { id: "whitby", name: "Whitby", x: 180, z: -80, bx: 180, bz: -90, yaw: Math.PI * 0.4 },
-];
-
-export type Spot = { id: SpotId; x: number; z: number; lookX: number; lookZ: number; lookY: number; title: string; riddles: string[] };
-export const SPOT_RADIUS = 3.6;
-export const SPOTS: Spot[] = [
-  { id: "needle", x: -43, z: 58, lookX: -43, lookZ: 34, lookY: 40, title: "Sky Needle", riddles: ["the tallest thing in the city, with a round pod near its tip", "the concrete spire that seems to stitch the clouds together"] },
-  { id: "square", x: 22, z: -6, lookX: 22, lookZ: -30, lookY: 12, title: "Spark Square", riddles: ["the plaza where giant screens glow all day", "the crossroads of billboards in the middle of downtown"] },
-  { id: "pier", x: 0, z: 90, lookX: 0, lookZ: 140, lookY: 4, title: "Harbour Pier", riddles: ["the wooden walkway that reaches out over the lake", "the place where you stand above the water and watch the sailboats"] },
-  { id: "sign", x: -43, z: -2, lookX: -43, lookZ: -20, lookY: 4, title: "City Letters", riddles: ["seven giant glowing letters in front of the curved towers", "the city's name, spelled out big enough to stand beside"] },
-  { id: "wheel", x: 14, z: 56, lookX: 36, lookZ: 38, lookY: 14, title: "Lakeshore Wheel", riddles: ["the ride that turns in a huge circle without going anywhere", "the spinning ring of gondolas by the water"] },
-  { id: "mural", x: -100, z: -18, lookX: -100, lookZ: -34, lookY: 5, title: "Rainbow Mural", riddles: ["the painted wall hidden among the trees of the west park", "the outdoor artwork where every colour lives on one wall"] },
-];
-export const spotById = (id: SpotId) => SPOTS.find((s) => s.id === id)!;
-
-export const STOPS: Record<StopId, { x: number; z: number; name: string; bag: string; color: string; host: string }> = {
-  ridge: { x: 22, z: -176, name: "Maple Bean Cafe", bag: "Pink bag", color: "#ff6fae", host: "Barista Noor" },
-  whitby: { x: 226, z: -46, name: "Whitby Harbour", bag: "Gold bag", color: "#ffc93c", host: "Captain Rosa" },
-  arena: { x: -101, z: 15.5, name: "Lakeside Arena", bag: "Teal bag", color: "#2ec4b6", host: "Stage manager Dee" },
-  studio: { x: 94, z: 46, name: "Channel Maple Studios", bag: "Violet bag", color: "#8f6bff", host: "Producer Juno" },
+/* ---------- decoding the prebuilt map (see scripts/map) ---------- */
+type RawArea = {
+  id: Region; bounds: number[]; view: number[]; offset: number[]; scale: number; names: string[];
+  roads: number[][]; rail: number[][]; ground: number[][]; water: number[][]; islands: number[][]; docks: number[][]; piers: number[][];
+  blds: number[]; houses: number[]; trees: number[]; lamps: number[];
+  props: [string, number, number, number, number, number, number][];
+  at: Record<string, number[]>; spots: Record<string, number[]>; races: Record<string, number[][]>; raceLen: Record<string, number>; sparks: number[][];
+  traffic: number[][]; trams: number[][]; walks: number[][]; boats: number[][];
+  hoods: [string, number, number][]; labels: [string, number, number, number][];
 };
-
-export const CLUES: Record<ClueId, { x: number; z: number; name: string }> = {
-  square: { x: 44, z: -20, name: "Spark Square poster" },
-  mall: { x: 70, z: -40, name: "Galleria side poster" },
-  needle: { x: -58, z: 44, name: "Sky Needle plaque" },
+type RawMap = {
+  license: string; licenseUri: string; attribution: string[]; roadWidths: number[]; areas: RawArea[];
+  region: { size: number[]; water: number[][]; highways: Record<string, number[][]>; rail: Record<string, number[][]>; stops: Record<Region, number[]>; trips: Record<string, { road: number[]; rail: number[] }> };
 };
+const DATA = raw as unknown as RawMap;
+export const MAP_LICENSE = { license: DATA.license, uri: DATA.licenseUri, attribution: DATA.attribution };
+export const REGION_MAP = DATA.region;
 
-export const RACES: { id: string; name: string; limit: number; reward: number; post: boolean; gates: Vec2[] }[] = [
-  { id: "loop", name: "Downtown Loop", limit: 60, reward: 20, post: false, gates: [[-15, -66], [-72, -66], [-72, 8], [-15, 8], [58, 8], [58, -66], [-15, -66]].map(([x, z]) => ({ x, z })) },
-  { id: "north", name: "404 Dash", limit: 40, reward: 25, post: false, gates: [[-15, -110], [-15, -150], [-15, -200], [30, -200], [60, -200], [60, -170], [20, -160]].map(([x, z]) => ({ x, z })) },
-  { id: "east", name: "401 Grand Tour", limit: 75, reward: 40, post: true, gates: [[-15, -110], [60, -110], [130, -110], [200, -110], [200, -70], [250, -70], [226, -46], [170, -50], [120, -80], [58, -66], [-15, -66]].map(([x, z]) => ({ x, z })) },
-];
-
-export function regionAt(x: number, z: number): Region {
-  if (x > 130) return "whitby";
-  if (z < -150) return "ridge";
-  return "downtown";
-}
-export const REGION_NAMES: Record<Region, string> = { downtown: "Downtown Toronto", ridge: "Ridge Hill", whitby: "Whitby" };
-
-function buildCity(): Building[] {
-  const rng = makeRng(416);
-  const out: Building[] = [];
-  const add = (x: number, z: number, w: number, d: number, h: number, kind: BuildingKind, color: string) =>
-    out.push({ x, z, w, d, h, kind, color, seed: out.length });
-  const glass = ["#7fb3d5", "#8ecae6", "#a3b8e8", "#7cc6c0", "#b7c4e8"];
-  const brick = ["#d9826b", "#e0a370", "#c9707f", "#e8c07a", "#b98bb5", "#8fb996"];
-
-  add(LANDMARKS.arena.x, LANDMARKS.arena.z, 34, 30, 14, "arena", "#5b7fc7");
-  add(LANDMARKS.hall.x, LANDMARKS.hall.z, 34, 14, 30, "hall", "#e9e4da");
-  add(LANDMARKS.mall.x, LANDMARKS.mall.z, 36, 34, 13, "mall", "#f6c1dc");
-  add(LANDMARKS.studio.x, LANDMARKS.studio.z, 36, 24, 12, "studio", "#ff9f68");
-  add(LANDMARKS.cafe.x, LANDMARKS.cafe.z, 14, 10, 6, "cafe", "#c98b6b");
-  add(LANDMARKS.harbour.x + 6, LANDMARKS.harbour.z, 12, 8, 5, "cafe", "#7cc6e0");
-  for (const s of STATIONS) add(s.bx, s.bz, 14, 8, 6, "station", "#2f9c7a");
-
-  // Skyline behind Spark Square
-  add(0, -46, 14, 22, 62, "glass", glass[0]);
-  add(22, -46, 18, 22, 40, "glass", glass[2]);
-  add(43, -46, 14, 22, 74, "condo", glass[3]);
-  // North strip
-  for (const x of [-114, -92, -52, 12, 34, 80, 104]) {
-    add(x, -86, 13, 14, rng.int(18, 48), rng.pick(["glass", "condo", "brick"] as const), rng.pick([...glass, ...brick]));
-  }
-  add(-3, 26, 8, 14, 9, "shop", brick[1]);
-  add(46, 22, 10, 10, 12, "brick", brick[0]);
-  add(-60, 22, 9, 10, 10, "shop", brick[4]);
-  add(-26, 22, 9, 10, 8, "shop", brick[5]);
-  add(70, 24, 8, 12, 9, "shop", brick[2]);
-  add(119, 26, 8, 14, 10, "brick", brick[3]);
-  add(-116, -50, 10, 14, 16, "brick", brick[0]);
-  add(-86, -52, 10, 12, 12, "brick", brick[3]);
-  add(-100, -54, 10, 8, 22, "condo", glass[1]);
-
-  const homes = ["#f2d0a4", "#cfe1b9", "#f4c2c2", "#c9d8f0", "#e6d3f0", "#fff0b3"];
-  const house = (x: number, z: number) => add(x, z, 9, 8, 5, "house", rng.pick(homes));
-  for (const x of [-70, -56, 52, 80]) house(x, -186);
-  for (const x of [-30, 4, 76]) house(x, -214);
-  for (const x of [-30, 4, 76]) house(x, -234);
-  for (const x of [-70, -54, -38, 4, 40, 76]) house(x, -160);
-  for (const x of [158, 216, 234, 252]) house(x, -88);
-  for (const x of [160, 180, 212]) house(x, -58);
-  for (const x of [150, 168, 186, 204, 222, 240, 256]) house(x, -134);
-  return out;
-}
-
-export const BUILDINGS = buildCity();
-
-const solid = (x: number, z: number, w: number, d: number, h: number): Collider => ({ ...rect(x, z, w, d), h });
-export const COLLIDERS: Collider[] = [
-  ...BUILDINGS.map((b) => solid(b.x, b.z, b.w, b.d, b.h)),
-  solid(LANDMARKS.needle.x, LANDMARKS.needle.z, 9, 9, 90),
-  solid(LANDMARKS.sign.x, LANDMARKS.sign.z, 24, 2, 4),
-  solid(LANDMARKS.wheel.x, LANDMARKS.wheel.z, 10, 4, 26),
-  solid(LANDMARKS.mural.x, LANDMARKS.mural.z, 16, 1.5, 9),
-  solid(LANDMARKS.grove.x, LANDMARKS.grove.z, 16, 8, 6),
-  solid(LANDMARKS.garage.x, LANDMARKS.garage.z, 7, 4, 4),
-];
-
-export function roadRect(r: Road): Rect {
-  return { minX: Math.min(r.x1, r.x2) - r.w / 2, maxX: Math.max(r.x1, r.x2) + r.w / 2, minZ: Math.min(r.z1, r.z2) - r.w / 2, maxZ: Math.max(r.z1, r.z2) + r.w / 2 };
-}
-
-export function isLand(x: number, z: number): boolean {
-  if (!inRect(BOUNDS, x, z)) return false;
-  if (PIERS.some((p) => inRect(p, x, z))) return true;
-  return !WATER.some((w) => inRect(w, x, z));
-}
-
-export function isFree(x: number, z: number, r = 0.45): boolean {
-  if (!isLand(x - r, z) || !isLand(x + r, z) || !isLand(x, z - r) || !isLand(x, z + r)) return false;
-  return !COLLIDERS.some((c) => inRect(c, x, z, r - 0.001));
-}
-
-/** Move with sliding along walls and shorelines. Never teleports. */
-export function moveWithCollision(from: Vec2, dx: number, dz: number, r = 0.45): Vec2 {
-  let { x, z } = from;
-  const steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.4));
-  const sx = dx / steps;
-  const sz = dz / steps;
-  for (let i = 0; i < steps; i += 1) {
-    if (isFree(x + sx, z, r)) x += sx;
-    if (isFree(x, z + sz, r)) z += sz;
-  }
-  return { x, z };
-}
-
-/** Nearest walkable point, used when loading a save or stepping out of a car. */
-export function nearestFree(p: Vec2, r = 0.45): Vec2 {
-  if (Number.isFinite(p.x) && Number.isFinite(p.z)) {
-    if (isFree(p.x, p.z, r)) return { x: p.x, z: p.z };
-    for (let ring = 1; ring < 40; ring += 1) {
-      for (let i = 0; i < 16; i += 1) {
-        const a = (i / 16) * Math.PI * 2;
-        const x = p.x + Math.cos(a) * ring;
-        const z = p.z + Math.sin(a) * ring;
-        if (isFree(x, z, r)) return { x, z };
-      }
-    }
-  }
-  return { ...LOC.spawn };
-}
-
-/** Fraction (0..1) of the segment from target to camera that is clear of buildings. */
-export function cameraClearance(from: Vec2, to: Vec2, height: number): number {
-  const len = dist(from, to);
-  const steps = Math.ceil(len / 0.3);
-  for (let i = 1; i <= steps; i += 1) {
-    const t = i / steps;
-    const x = from.x + (to.x - from.x) * t;
-    const z = from.z + (to.z - from.z) * t;
-    if (COLLIDERS.some((c) => c.h > height * t + 1 && inRect(c, x, z, 0.35))) return Math.max(0.12, (i - 1) / steps);
-  }
-  return 1;
-}
-
-const sparkSpots: [number, number][] = [
-  [-6, -20], [48, -4], [-60, -6], [-26, -30], [-112, -12], [-86, -20], [-100, -42], [-122, 40], [-60, 52], [-26, 44],
-  [0, 76], [24, 48], [48, 50], [70, 50], [120, 50], [120, -40], [70, -56], [40, -96], [-60, -96], [-110, -110],
-  [-15, -135], [60, -110], [110, -130], [-100, -140], [-60, -206], [-64, -250], [-15, -245], [22, -244], [58, -244], [66, -170],
-  [20, -168], [150, -100], [226, -14], [260, -60], [200, -150], [140, -60],
-];
-export const SPARKS = sparkSpots.map(([x, z], i) => ({ id: `s${i + 1}`, x, z }));
-
+export const GROUND_KINDS = ["park", "wood", "pitch", "sand", "plaza"] as const;
+export type GroundKind = (typeof GROUND_KINDS)[number];
+export type Road = { cls: number; name: string; w: number; pts: Pt[] };
+export type Block = { x: number; z: number; w: number; d: number; a: number; h: number; style: number };
+export type Prop = { kind: string; x: number; z: number; rot: number; w: number; d: number; h: number; box: Rect };
 export type Tree = { x: number; z: number; s: number; kind: number };
-export const TREES: Tree[] = (() => {
-  const rng = makeRng(905);
-  const out: Tree[] = [];
-  const keepClear: Vec2[] = [...Object.values(LOC), ...SPOTS, ...Object.values(STOPS), ...Object.values(CLUES), ...STATIONS, ...SPARKS, ...RACES.flatMap((r) => r.gates)];
-  const ok = (x: number, z: number) =>
-    isLand(x, z) && isLand(x + 3, z + 3) && isLand(x - 3, z - 3) &&
-    !COLLIDERS.some((c) => inRect(c, x, z, 4)) &&
-    !ROADS.some((r) => inRect(roadRect(r), x, z, 3)) &&
-    !PLAZAS.some((p) => p.kind !== "park" && inRect(p, x, z, 1)) &&
-    !keepClear.some((k) => Math.hypot(k.x - x, k.z - z) < (k === LOC.mall ? 11 : 6)) &&
-    !SPOTS.some((s) => segDist({ x, z }, s, { x: s.lookX, z: s.lookZ }) < 9) &&
-    !out.some((t) => Math.hypot(t.x - x, t.z - z) < 5);
-  const scatter = (n: number, r: Rect, kinds: number[]) => {
-    for (let i = 0, tries = 0; i < n && tries < n * 20; tries += 1) {
-      const x = r.minX + rng.next() * (r.maxX - r.minX);
-      const z = r.minZ + rng.next() * (r.maxZ - r.minZ);
-      if (!ok(x, z)) continue;
-      out.push({ x, z, s: 0.8 + rng.next() * 0.6, kind: rng.pick(kinds) });
-      i += 1;
-    }
-  };
-  scatter(16, rect(-100, -26, 44, 56), [0, 1, 3]);
-  scatter(14, rect(40, -230, 50, 44), [0, 2, 3]);
-  scatter(150, { minX: -130, maxX: 268, minZ: -260, maxZ: -122 }, [0, 1, 2]);
-  scatter(30, { minX: 130, maxX: 268, minZ: -100, maxZ: -50 }, [0, 1]);
-  scatter(14, { minX: -125, maxX: 125, minZ: -60, maxZ: 54 }, [0, 3]);
-  return out;
-})();
+export type Area = {
+  id: Region; bounds: Rect; view: Rect; ox: number; oz: number;
+  roads: Road[]; rail: Pt[][]; ground: { kind: GroundKind; pts: Pt[] }[]; water: Pt[][]; islands: Pt[][]; docks: Pt[][]; piers: Rect[];
+  blocks: Block[]; houses: Block[]; trees: Tree[]; lamps: Pt[]; props: Prop[];
+  traffic: Pt[][]; trams: Pt[][]; walks: [Vec2, Vec2][]; boats: [number, number, number][];
+  hoods: { name: string; x: number; z: number }[]; labels: { text: string; x: number; z: number; vertical: boolean }[];
+  /** Collision grid, one cell per unit: 0 open, 255 water, otherwise obstacle height. */
+  gw: number; gh: number; grid: Uint8Array; road: Uint8Array;
+};
 
 export function segDist(p: Vec2, a: Vec2, b: Vec2): number {
   const dx = b.x - a.x;
@@ -287,6 +49,361 @@ export function segDist(p: Vec2, a: Vec2, b: Vec2): number {
   const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz || 1)));
   return Math.hypot(p.x - (a.x + dx * t), p.z - (a.z + dz * t));
 }
+
+function decode(r: RawArea): Area {
+  const [ox, oz] = r.offset;
+  const line = (f: number[], o = 0): Pt[] => { const out: Pt[] = []; for (let i = o; i < f.length; i += 2) out.push([f[i] / 2 + ox, f[i + 1] / 2 + oz]); return out; };
+  const box = (b: number[]): Rect => ({ minX: b[0] + ox, minZ: b[1] + oz, maxX: b[2] + ox, maxZ: b[3] + oz });
+  const blocks = (f: number[], n: number) => {
+    const out: Block[] = [];
+    for (let i = 0; i < f.length; i += n) out.push({ x: f[i] / 2 + ox, z: f[i + 1] / 2 + oz, w: f[i + 2] / 2, d: f[i + 3] / 2, a: f[i + 4] / 100, h: f[i + 5] / 2, style: n > 6 ? f[i + 6] : 0 });
+    return out;
+  };
+  const trees: Tree[] = [];
+  for (let i = 0; i < r.trees.length; i += 3) trees.push({ x: r.trees[i] + ox, z: r.trees[i + 1] + oz, kind: r.trees[i + 2], s: 0.75 + ((i * 7919) % 50) / 100 });
+  const lamps: Pt[] = [];
+  for (let i = 0; i < r.lamps.length; i += 2) lamps.push([r.lamps[i] + ox, r.lamps[i + 1] + oz]);
+  const bounds = box(r.bounds);
+  const gw = bounds.maxX - bounds.minX, gh = bounds.maxZ - bounds.minZ;
+  const area: Area = {
+    id: r.id, bounds, view: box(r.view), ox, oz,
+    roads: r.roads.map((f) => ({ cls: f[0], name: r.names[f[1]], w: DATA.roadWidths[f[0]], pts: line(f, 2) })),
+    rail: r.rail.map((f) => line(f)), ground: r.ground.map((f) => ({ kind: GROUND_KINDS[f[0]], pts: line(f, 1) })),
+    water: r.water.map((f) => line(f)), islands: r.islands.map((f) => line(f)), docks: r.docks.map((f) => line(f)), piers: r.piers.map(box),
+    blocks: blocks(r.blds, 7), houses: blocks(r.houses, 6), trees, lamps,
+    props: r.props.map(([kind, x, z, t, w, d, h]) => ({ kind, x: x + ox, z: z + oz, rot: (t * Math.PI) / 2, w, d, h, box: rect(x + ox, z + oz, t % 2 ? d : w, t % 2 ? w : d) })),
+    traffic: r.traffic.map((f) => line(f)), trams: r.trams.map((f) => line(f)),
+    walks: r.walks.map((w) => [{ x: w[0] + ox, z: w[1] + oz }, { x: w[2] + ox, z: w[3] + oz }]),
+    boats: r.boats.map((b) => [b[0] + ox, b[1] + oz, b[2]]),
+    hoods: r.hoods.map(([name, x, z]) => ({ name, x: x + ox, z: z + oz })),
+    labels: r.labels.map(([text, x, z, v]) => ({ text, x: x + ox, z: z + oz, vertical: !!v })),
+    gw, gh, grid: new Uint8Array(gw * gh), road: new Uint8Array(gw * gh),
+  };
+  rasterize(area);
+  return area;
+}
+
+function eachCell(A: Area, b: Rect, f: (x: number, z: number, i: number) => void) {
+  const u0 = Math.max(0, Math.floor(b.minX - A.bounds.minX)), u1 = Math.min(A.gw, Math.ceil(b.maxX - A.bounds.minX));
+  const v0 = Math.max(0, Math.floor(b.minZ - A.bounds.minZ)), v1 = Math.min(A.gh, Math.ceil(b.maxZ - A.bounds.minZ));
+  for (let v = v0; v < v1; v++) for (let u = u0; u < u1; u++) f(A.bounds.minX + u + 0.5, A.bounds.minZ + v + 0.5, v * A.gw + u);
+}
+function fillPoly(A: Area, pts: Pt[], val: number) {
+  for (let v = 0; v < A.gh; v++) {
+    const z = A.bounds.minZ + v + 0.5, xs: number[] = [];
+    for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+      const [ax, az] = pts[i], [bx, bz] = pts[j];
+      if (az > z !== bz > z) xs.push(ax + ((z - az) / (bz - az)) * (bx - ax));
+    }
+    xs.sort((p, q) => p - q);
+    for (let k = 0; k + 1 < xs.length; k += 2) {
+      const u0 = Math.max(0, Math.ceil(xs[k] - A.bounds.minX - 0.5)), u1 = Math.min(A.gw, Math.ceil(xs[k + 1] - A.bounds.minX - 0.5));
+      if (u1 > u0) A.grid.fill(val, v * A.gw + u0, v * A.gw + u1);
+    }
+  }
+}
+function rasterize(A: Area) {
+  for (const w of A.water) fillPoly(A, w, 255);
+  for (const r of A.roads) for (let k = 1; k < r.pts.length; k++) {
+    const a = { x: r.pts[k - 1][0], z: r.pts[k - 1][1] }, b = { x: r.pts[k][0], z: r.pts[k][1] }, hw = r.w / 2;
+    eachCell(A, { minX: Math.min(a.x, b.x) - hw, maxX: Math.max(a.x, b.x) + hw, minZ: Math.min(a.z, b.z) - hw, maxZ: Math.max(a.z, b.z) + hw }, (x, z, i) => {
+      if (segDist({ x, z }, a, b) < hw) { A.grid[i] = 0; A.road[i] = 1; }
+    });
+  }
+  for (const p of A.piers) eachCell(A, p, (x, z, i) => { if (inRect(p, x, z)) A.grid[i] = 0; });
+  for (const b of [...A.blocks, ...A.houses]) {
+    const c = Math.cos(b.a), s = Math.sin(b.a), R = Math.hypot(b.w, b.d) / 2, h = Math.min(250, Math.ceil(b.h));
+    eachCell(A, rect(b.x, b.z, R * 2, R * 2), (x, z, i) => {
+      const dx = x - b.x, dz = z - b.z;
+      if (Math.abs(dx * c + dz * s) < b.w / 2 && Math.abs(-dx * s + dz * c) < b.d / 2 && A.grid[i] < h) A.grid[i] = h;
+    });
+  }
+  for (const p of A.props) if (p.h > 0) eachCell(A, p.box, (x, z, i) => {
+    const hit = p.kind === "dome" ? Math.hypot(x - p.x, z - p.z) < p.w / 2 : inRect(p.box, x, z, 0.2);
+    if (hit) A.grid[i] = Math.min(250, Math.ceil(p.h));
+  });
+}
+
+export const AREAS: Area[] = DATA.areas.map(decode);
+export const areaById = (id: Region) => AREAS.find((a) => a.id === id)!;
+const RAW = Object.fromEntries(DATA.areas.map((r) => [r.id, r])) as Record<Region, RawArea>;
+
+export function regionAt(x: number, z: number): Region {
+  if (x > 1500) return "whitby";
+  if (z < -1500) return "ridge";
+  return "downtown";
+}
+export const REGION_NAMES: Record<Region, string> = { downtown: "Downtown Toronto", ridge: "Richmond Hill", whitby: "Whitby" };
+
+/* ---------- places ---------- */
+const at = (id: Region, k: string): Vec2 => { const r = RAW[id], p = r.at[k]; return { x: p[0] + r.offset[0], z: p[1] + r.offset[1] }; };
+const yawAt = (id: Region, k: string) => RAW[id].at[k][2] ?? 0;
+const prop = (id: Region, kind: string) => areaById(id).props.find((p) => p.kind === kind)!;
+const D = (k: string) => at("downtown", k);
+
+export const LANDMARKS = {
+  needle: prop("downtown", "needle"), arena: prop("downtown", "arena"), sign: prop("downtown", "sign"), hall: prop("downtown", "hall"),
+  wheel: prop("downtown", "wheel"), mural: prop("downtown", "mural"), mall: prop("downtown", "mall"), studio: prop("downtown", "studio"),
+  garage: prop("downtown", "garage"), dome: prop("downtown", "dome"), screens: prop("downtown", "screens"),
+  grove: prop("ridge", "grove"), cafe: prop("ridge", "cafe"), lighthouse: prop("whitby", "lighthouse"),
+};
+
+export const LOC = {
+  spawn: D("spawn"), lila: D("lila"), cam: D("cam"), mall: D("mall"), courier: D("courier"), garage: D("garage"),
+  producer: D("producer"), arena: D("arena"), grove: at("ridge", "grove"), racer: D("racer"), scooter: D("scooter"), car: D("car"),
+};
+export const SPAWN_YAW = yawAt("downtown", "spawn");
+
+export type Stop = { id: StationId; name: string; place: string; x: number; z: number; yaw: number };
+const stop = (id: StationId, k: string, place: string): Stop => ({ id, name: id === "downtown" ? "Downtown" : REGION_NAMES[id], place, ...at(id, k), yaw: yawAt(id, k) });
+export const STATIONS: Stop[] = [stop("downtown", "station", "Union Station"), stop("ridge", "station", "Richmond Hill Station"), stop("whitby", "station", "Whitby Station")];
+export const RAMPS: Stop[] = [stop("downtown", "ramp", "Gardiner Expressway"), stop("ridge", "ramp", "Highway 404"), stop("whitby", "ramp", "Highway 401")];
+/** Subway hop between the north and south ends of downtown. */
+export const HOPS = [{ name: "Yonge & Dundas", ...D("hop"), yaw: yawAt("downtown", "hop") }, { name: "Union Station", ...D("station"), yaw: yawAt("downtown", "station") }];
+const TRIP_VIA: Record<string, { road: string; rail: string }> = {
+  "downtown-ridge": { road: "Don Valley Parkway and 404", rail: "Richmond Hill line" },
+  "downtown-whitby": { road: "Don Valley Parkway and 401", rail: "Lakeshore East line" },
+  "ridge-whitby": { road: "404 and 401", rail: "via Union Station" },
+};
+export function trip(from: Region, to: Region) {
+  const k = TRIP_VIA[`${from}-${to}`] ? `${from}-${to}` : `${to}-${from}`;
+  return { ...TRIP_VIA[k], paths: REGION_MAP.trips[k], reversed: !k.startsWith(from) };
+}
+
+export type Spot = { id: SpotId; x: number; z: number; lookX: number; lookZ: number; lookY: number; title: string; riddles: string[] };
+export const SPOT_RADIUS = 3.6;
+const spot = (id: SpotId, title: string, riddles: string[]): Spot => { const s = RAW.downtown.spots[id]; return { id, x: s[0], z: s[1], lookX: s[2], lookZ: s[3], lookY: s[4], title, riddles }; };
+export const SPOTS: Spot[] = [
+  spot("needle", "Sky Needle", ["the tallest thing in the city, with a round pod near its tip", "the concrete spire that seems to stitch the clouds together"]),
+  spot("square", "Spark Square", ["the plaza where giant screens glow all day", "the crossroads of billboards at Yonge and Dundas"]),
+  spot("pier", "Harbourfront Pier", ["the wooden walkway that reaches out over the lake", "the place where you stand above the water and watch the sailboats"]),
+  spot("sign", "City Letters", ["seven giant glowing letters in front of the curved towers", "the city's name, spelled out big enough to stand beside"]),
+  spot("wheel", "Lakeshore Wheel", ["the ride that turns in a huge circle without going anywhere", "the spinning ring of gondolas by the water"]),
+  spot("mural", "Rainbow Mural", ["the painted wall hidden among the trees of Grange Park", "the outdoor artwork where every colour lives on one wall"]),
+];
+export const spotById = (id: SpotId) => SPOTS.find((s) => s.id === id)!;
+
+export const STOPS: Record<StopId, { x: number; z: number; name: string; bag: string; color: string; host: string }> = {
+  ridge: { ...at("ridge", "cafe"), name: "Maple Bean Cafe", bag: "Pink bag", color: "#ff6fae", host: "Barista Noor" },
+  whitby: { ...at("whitby", "harbour"), name: "Whitby Harbour", bag: "Gold bag", color: "#ffc93c", host: "Captain Rosa" },
+  arena: { ...LOC.arena, name: "Lakeside Arena", bag: "Teal bag", color: "#2ec4b6", host: "Stage manager Dee" },
+  studio: { ...LOC.producer, name: "Channel Maple Studios", bag: "Violet bag", color: "#8f6bff", host: "Producer Juno" },
+};
+
+export const CLUES: Record<ClueId, { x: number; z: number; name: string }> = {
+  square: { ...D("clueSquare"), name: "Spark Square poster" },
+  mall: { ...D("clueMall"), name: "Galleria side poster" },
+  needle: { ...D("clueNeedle"), name: "Sky Needle plaque" },
+};
+
+export const SPARKS = DATA.areas.flatMap((r) => r.sparks.map(([x, z]) => ({ x: x + r.offset[0], z: z + r.offset[1] }))).map((p, i) => ({ id: `s${i + 1}`, ...p }));
+export const TREES: Tree[] = AREAS.flatMap((a) => a.trees);
+
+/* ---------- collision ---------- */
+function cell(A: Area, x: number, z: number): number {
+  const u = Math.floor(x - A.bounds.minX), v = Math.floor(z - A.bounds.minZ);
+  return u >= 0 && v >= 0 && u < A.gw && v < A.gh ? A.grid[v * A.gw + u] : -1;
+}
+export const cellAt = (x: number, z: number) => cell(areaById(regionAt(x, z)), x, z);
+
+export function isFree(x: number, z: number, r = 0.45): boolean {
+  const A = areaById(regionAt(x, z));
+  if (cell(A, x, z) !== 0) return false;
+  const k = r * 0.7;
+  return cell(A, x - r, z) === 0 && cell(A, x + r, z) === 0 && cell(A, x, z - r) === 0 && cell(A, x, z + r) === 0 &&
+    cell(A, x - k, z - k) === 0 && cell(A, x + k, z - k) === 0 && cell(A, x - k, z + k) === 0 && cell(A, x + k, z + k) === 0;
+}
+
+/** Move with sliding along walls and shorelines. Never teleports. */
+export function moveWithCollision(from: Vec2, dx: number, dz: number, r = 0.45): Vec2 {
+  let { x, z } = from;
+  const steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.4));
+  const sx = dx / steps, sz = dz / steps;
+  for (let i = 0; i < steps; i += 1) {
+    if (isFree(x + sx, z + sz, r)) { x += sx; z += sz; continue; }
+    let moved = false;
+    if (sx && isFree(x + sx, z, r)) { x += sx; moved = true; }
+    if (sz && isFree(x, z + sz, r)) { z += sz; moved = true; }
+    if (moved) continue;
+    // Slip around small corners and along diagonal edges.
+    const len = Math.hypot(sx, sz) * 0.7, a = Math.atan2(sx, sz);
+    for (const o of [0.8, -0.8, 1.25, -1.25]) {
+      const nx = x + Math.sin(a + o) * len, nz = z + Math.cos(a + o) * len;
+      if (isFree(nx, nz, r)) { x = nx; z = nz; break; }
+    }
+  }
+  return { x, z };
+}
+
+/** Nearest walkable point, used when loading a save or stepping out of a car. */
+export function nearestFree(p: Vec2, r = 0.45): Vec2 {
+  if (Number.isFinite(p.x) && Number.isFinite(p.z)) {
+    if (isFree(p.x, p.z, r) && reachable(p)) return { x: p.x, z: p.z };
+    for (let ring = 1; ring < 60; ring += 1) {
+      for (let i = 0; i < 24; i += 1) {
+        const a = (i / 24) * Math.PI * 2;
+        const q = { x: p.x + Math.cos(a) * ring, z: p.z + Math.sin(a) * ring };
+        if (isFree(q.x, q.z, r) && reachable(q)) return q;
+      }
+    }
+    const id = regionAt(p.x, p.z);
+    if (inRect(areaById(id).bounds, p.x, p.z, 50)) { const s = STATIONS.find((t) => t.id === id)!; return { x: s.x, z: s.z }; }
+  }
+  return { ...LOC.spawn };
+}
+
+/** Fraction (0..1) of the segment from target to camera that is clear of buildings. */
+export function cameraClearance(from: Vec2, to: Vec2, height: number): number {
+  const A = areaById(regionAt(from.x, from.z));
+  const len = dist(from, to), steps = Math.ceil(len / 0.4);
+  // Awnings and eaves stick out from walls, so keep some distance from them.
+  const m = 1.1, ring = [[0, 0], [m, 0], [-m, 0], [0, m], [0, -m]];
+  for (let i = 1; i <= steps; i += 1) {
+    const t = i / steps, x = from.x + (to.x - from.x) * t, z = from.z + (to.z - from.z) * t;
+    for (let k = 0; k < (len * t > 2 ? 5 : 1); k++) {
+      const c = cell(A, x + ring[k][0], z + ring[k][1]);
+      if (c > 0 && c !== 255 && c + 1 > height * t + 2) return Math.max(0.12, (i - 1) / steps);
+    }
+  }
+  return 1;
+}
+
+/* ---------- navigation ---------- */
+const NAV = 2;
+type Nav = { w: number; h: number; cost: Uint8Array; home: Uint8Array };
+const navs = new Map<Region, Nav>();
+function nav(A: Area): Nav {
+  let n = navs.get(A.id);
+  if (n) return n;
+  const w = Math.floor(A.gw / NAV), h = Math.floor(A.gh / NAV);
+  const cost = new Uint8Array(w * h), home = new Uint8Array(w * h);
+  for (let v = 0; v < h; v++) for (let u = 0; u < w; u++) {
+    let blocked = 0, road = 0;
+    for (let j = 0; j < NAV; j++) for (let i = 0; i < NAV; i++) { const k = (v * NAV + j) * A.gw + u * NAV + i; if (A.grid[k]) blocked++; road += A.road[k]; }
+    cost[v * w + u] = blocked ? 0 : road > 1 ? 2 : 3;
+  }
+  n = { w, h, cost, home };
+  navs.set(A.id, n);
+  const s = STATIONS.find((t) => t.id === A.id)!;
+  const stack = [Math.floor((s.z - A.bounds.minZ) / NAV) * w + Math.floor((s.x - A.bounds.minX) / NAV)];
+  home[stack[0]] = 1;
+  while (stack.length) {
+    const i = stack.pop()!, u = i % w;
+    for (const j of [u > 0 ? i - 1 : -1, u < w - 1 ? i + 1 : -1, i - w, i + w]) if (j >= 0 && j < cost.length && cost[j] && !home[j]) { home[j] = 1; stack.push(j); }
+  }
+  return n;
+}
+function navCell(A: Area, n: Nav, p: Vec2, max = 6): number {
+  const u = Math.floor((p.x - A.bounds.minX) / NAV), v = Math.floor((p.z - A.bounds.minZ) / NAV);
+  for (let r = 0; r <= max; r++) for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) {
+    if (Math.max(Math.abs(i), Math.abs(j)) !== r) continue;
+    const a = u + i, b = v + j;
+    if (a >= 0 && b >= 0 && a < n.w && b < n.h && n.home[b * n.w + a]) return b * n.w + a;
+  }
+  return -1;
+}
+const navPos = (A: Area, n: Nav, i: number): Vec2 => ({ x: A.bounds.minX + ((i % n.w) + 0.5) * NAV, z: A.bounds.minZ + (Math.floor(i / n.w) + 0.5) * NAV });
+
+export function reachable(p: Vec2): boolean {
+  const A = areaById(regionAt(p.x, p.z));
+  return navCell(A, nav(A), p, 1) >= 0;
+}
+
+const DIRS = [[1, 0, 5], [-1, 0, 5], [0, 1, 5], [0, -1, 5], [1, 1, 7], [1, -1, 7], [-1, 1, 7], [-1, -1, 7]];
+const fields = new Map<string, Int32Array>();
+/** Distance field toward a goal, preferring streets. */
+function field(A: Area, n: Nav, goal: number): Int32Array {
+  const key = `${A.id}${goal}`;
+  const hit = fields.get(key);
+  if (hit) return hit;
+  const f = new Int32Array(n.w * n.h).fill(0x7fffffff);
+  const buckets: number[][] = [[goal]];
+  f[goal] = 0;
+  for (let d = 0; d < buckets.length; d++) {
+    const b = buckets[d];
+    if (!b) continue;
+    for (const i of b) {
+      if (f[i] !== d) continue;
+      const u = i % n.w, v = (i - u) / n.w;
+      for (const [du, dv, m] of DIRS) {
+        const a = u + du, c = v + dv;
+        if (a < 0 || c < 0 || a >= n.w || c >= n.h) continue;
+        const j = c * n.w + a, k = n.cost[j];
+        if (!k || (du && dv && (!n.cost[v * n.w + a] || !n.cost[c * n.w + u]))) continue;
+        const nd = d + k * m;
+        if (nd < f[j]) { f[j] = nd; (buckets[nd] ??= []).push(j); }
+      }
+    }
+  }
+  if (fields.size > 12) fields.delete(fields.keys().next().value!);
+  fields.set(key, f);
+  return f;
+}
+
+/** Waypoints along the streets from one point to another in the same area. */
+export function findPath(from: Vec2, to: Vec2, max = 2000): Vec2[] {
+  const id = regionAt(from.x, from.z);
+  if (regionAt(to.x, to.z) !== id) return [];
+  const A = areaById(id), n = nav(A);
+  const g = navCell(A, n, to);
+  let i = navCell(A, n, from);
+  if (g < 0 || i < 0) return [];
+  const f = field(A, n, g), out: Vec2[] = [];
+  while (i !== g && out.length < max) {
+    const u = i % n.w, v = (i - u) / n.w;
+    let best = i;
+    for (const [du, dv] of DIRS) {
+      const a = u + du, c = v + dv;
+      if (a < 0 || c < 0 || a >= n.w || c >= n.h) continue;
+      if (du && dv && (!n.cost[v * n.w + a] || !n.cost[c * n.w + u])) continue;
+      if (f[c * n.w + a] < f[best]) best = c * n.w + a;
+    }
+    if (best === i) break;
+    i = best;
+    out.push(navPos(A, n, i));
+  }
+  if (i === g) out.push({ x: to.x, z: to.z });
+  return out;
+}
+export function pathLength(from: Vec2, to: Vec2): number {
+  const p = findPath(from, to);
+  return p.reduce((s, q, i) => s + dist(i ? p[i - 1] : from, q), 0) || dist(from, to);
+}
+/** The point a little way along the route, for the guide arrow. */
+export function steerToward(from: Vec2, to: Vec2, ahead = 5): Vec2 {
+  if (dist(from, to) < 10) return to;
+  const p = findPath(from, to, ahead);
+  return p[p.length - 1] ?? to;
+}
+
+export function hoodAt(p: Vec2): string {
+  const A = areaById(regionAt(p.x, p.z));
+  return A.hoods.reduce((a, b) => (dist(a, p) < dist(b, p) ? a : b)).name;
+}
+export function streetAt(p: Vec2): string {
+  let best = "", bd = 6;
+  for (const r of areaById(regionAt(p.x, p.z)).roads) {
+    if (!r.name) continue;
+    for (let i = 1; i < r.pts.length; i++) {
+      const [ax, az] = r.pts[i - 1], [bx, bz] = r.pts[i];
+      if (Math.min(ax, bx) - 6 > p.x || Math.max(ax, bx) + 6 < p.x || Math.min(az, bz) - 6 > p.z || Math.max(az, bz) + 6 < p.z) continue;
+      const d = segDist(p, { x: ax, z: az }, { x: bx, z: bz });
+      if (d < bd) { bd = d; best = r.name; }
+    }
+  }
+  return best;
+}
+
+/* ---------- races ---------- */
+const race = (id: string, name: string, speed: number, reward: number, post: boolean) => {
+  const gates = RAW.downtown.races[id].map(([x, z]) => ({ x, z }));
+  return { id, name, limit: Math.ceil(RAW.downtown.raceLen[id] / speed + 8), reward, post, gates };
+};
+export const RACES = [
+  race("loop", "King West Loop", 12, 20, false),
+  race("north", "Lakeshore Dash", 15, 25, false),
+  race("east", "Grand City Tour", 16, 40, true),
+];
 
 /** Camera-relative movement. right>0 moves toward screen right. */
 export function moveVector(yaw: number, right: number, forward: number): Vec2 {
