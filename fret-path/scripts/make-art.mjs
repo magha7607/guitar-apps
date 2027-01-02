@@ -52,12 +52,13 @@ function card() {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" font-family="${FONT}">
 <defs>
 <linearGradient id="wood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8a4c2a"/><stop offset="1" stop-color="#5e3019"/></linearGradient>
-<radialGradient id="glow" cx="0.82" cy="0.45" r="0.6"><stop offset="0" stop-color="#24404a"/><stop offset="1" stop-color="#10181c"/></radialGradient>
-<filter id="shadow" x="-20%" y="-30%" width="140%" height="160%"><feDropShadow dx="0" dy="18" stdDeviation="20" flood-color="#000" flood-opacity="0.55"/></filter>
 </defs>
-<rect width="1200" height="630" fill="url(#glow)"/>
+<rect width="1200" height="630" fill="#10181c"/>
+<circle cx="1060" cy="315" r="400" fill="#16242a"/>
+<circle cx="1060" cy="315" r="290" fill="#1c2e36"/>
 <g transform="rotate(-8 960 315)">
-<rect x="${x0 - 20}" y="${y0}" width="900" height="${h}" rx="16" fill="url(#wood)" filter="url(#shadow)"/>
+<rect x="${x0 - 14}" y="${y0 + 16}" width="900" height="${h}" rx="16" fill="#000" opacity="0.4"/>
+<rect x="${x0 - 20}" y="${y0}" width="900" height="${h}" rx="16" fill="url(#wood)"/>
 ${[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((i) => `<rect x="${x0 + i * fw - 3}" y="${y0}" width="6" height="${h}" fill="#cfd6de"/>`).join("")}
 ${[5, 7, 9].map((f) => `<circle cx="${fx(f)}" cy="${sy(2.5)}" r="10" fill="#e9dcc4" opacity="0.3"/>`).join("")}
 ${open.map((_, s) => `<line x1="${x0 - 20}" x2="1600" y1="${sy(s)}" y2="${sy(s)}" stroke="#f6efe2" stroke-width="${6 - s * 0.7}" opacity="0.9"/>`).join("")}
