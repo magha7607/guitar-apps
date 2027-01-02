@@ -1,0 +1,16 @@
+{
+  "id": "/",
+  "name": "Cook by Eight",
+  "short_name": "Cook",
+  "description": "Plan weeknight dinners around a long workday. Local only, no account.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#1B2420",
+  "theme_color": "#1B2420",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/apple-touch-icon.png", "sizes": "180x180", "type": "image/png" }
+  ]
+}
