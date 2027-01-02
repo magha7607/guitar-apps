@@ -9,6 +9,7 @@ export type ScaleNote = {
   pc: number;
   root: boolean;
   finger: number;
+  blue?: boolean;
 };
 
 export type ScalePosition = {
@@ -30,13 +31,16 @@ const MINOR_INTERVALS = [0, 3, 5, 7, 10];
 const MAJOR_INTERVALS = [0, 2, 4, 7, 9];
 const BLUES_INTERVALS = [0, 3, 5, 6, 7, 10];
 
-/** Fret windows relative to the minor-pentatonic root on the low E string. */
-const BOX_WINDOWS: [number, number][] = [
-  [0, 3],
-  [2, 5],
-  [4, 8],
-  [7, 10],
-  [-3, 0],
+/**
+ * The five standard minor pentatonic boxes, two notes per string from low E to high E,
+ * as fret offsets from the root on the low E string.
+ */
+const BOXES: [number, number][][] = [
+  [[0, 3], [0, 2], [0, 2], [0, 2], [0, 3], [0, 3]],
+  [[3, 5], [2, 5], [2, 5], [2, 4], [3, 5], [3, 5]],
+  [[5, 7], [5, 7], [5, 7], [4, 7], [5, 8], [5, 7]],
+  [[7, 10], [7, 10], [7, 9], [7, 9], [8, 10], [7, 10]],
+  [[-2, 0], [-2, 0], [-3, 0], [-3, 0], [-2, 0], [-2, 0]],
 ];
 
 export const MINOR_KEYS: ScaleKey[] = [
@@ -105,55 +109,92 @@ function minorRootFret(rootPc: number): number {
   return (rootPc - OPEN_MIDI[0] + 12) % 12;
 }
 
-function shiftWindow(lo: number, hi: number): [number, number] {
-  let start = lo;
-  let end = hi;
-  while (start < 0) {
-    start += 12;
-    end += 12;
-  }
-  while (end > 15) {
-    start -= 12;
-    end -= 12;
-  }
-  if (start < 0) {
-    start += 12;
-    end += 12;
-  }
-  return [start, end];
+function placeOnNeck(lo: number, hi: number): number {
+  let shift = 0;
+  while (lo + shift < 0) shift += 12;
+  while (hi + shift > 15 && lo + shift - 12 >= 0) shift -= 12;
+  return shift;
+}
+
+function scaleNote(s: number, f: number, rootPc: number, finger: number): ScaleNote {
+  const midi = OPEN_MIDI[s] + f;
+  const pc = midi % 12;
+  return { s, f, midi, pc, root: pc === rootPc, finger };
 }
 
 export function positionsFor(key: ScaleKey, kind: ScaleKind): ScalePosition[] {
   const minorRoot = kind === "major" ? relativeMinor(key).rootPc : key.rootPc;
   const rootFret = minorRootFret(minorRoot);
-  const allowed = new Set(scalePcs(key.rootPc, kind));
-  const displayRoot = key.rootPc;
+  const blue = (key.rootPc + 6) % 12;
 
-  return BOX_WINDOWS.map((window, index) => {
-    const [startFret, endFret] = shiftWindow(rootFret + window[0], rootFret + window[1]);
+  return BOXES.map((box, index) => {
+    const offsets = box.flat();
+    const lo = rootFret + Math.min(...offsets);
+    const hi = rootFret + Math.max(...offsets);
+    const base = rootFret + placeOnNeck(lo, hi);
+    const startFret = base + Math.min(...offsets);
+    const endFret = base + Math.max(...offsets);
+    // In open position the index finger covers fret 1.
+    const anchor = Math.max(1, startFret);
+    const fingerFor = (f: number) => (f === 0 ? 0 : Math.max(1, Math.min(4, f - anchor + 1)));
     const notes: ScaleNote[] = [];
-    for (let s = 0; s < 6; s++) {
-      for (let f = startFret; f <= endFret; f++) {
-        const midi = OPEN_MIDI[s] + f;
-        const pc = midi % 12;
-        if (!allowed.has(pc)) continue;
-        notes.push({
-          s,
-          f,
-          midi,
-          pc,
-          root: pc === displayRoot,
-          finger: Math.max(1, Math.min(4, f - startFret + 1)),
-        });
+    box.forEach((pair, s) => {
+      const frets = pair.map((o) => base + o);
+      if (kind === "blues") {
+        for (let f = frets[0] + 1; f < frets[1]; f++) {
+          if ((OPEN_MIDI[s] + f) % 12 === blue) frets.splice(1, 0, f);
+        }
       }
+      frets.forEach((f) => notes.push(scaleNote(s, f, key.rootPc, fingerFor(f))));
+    });
+    if (kind === "blues") {
+      // Blue notes that fall between two strings go on whichever string keeps them in the box.
+      const core = notes.slice();
+      core.forEach((note, i) => {
+        const next = core[i + 1];
+        if (!next || next.s === note.s || (note.midi + 1) % 12 !== blue) return;
+        const up = note.f + 1;
+        const down = next.f - 1;
+        if (up <= endFret + 1 && up <= 15 && (up <= endFret || down < startFret)) notes.push(scaleNote(note.s, up, key.rootPc, fingerFor(up)));
+        else if (down >= 0) notes.push(scaleNote(next.s, down, key.rootPc, fingerFor(down)));
+      });
+      notes.sort((a, b) => a.s - b.s || a.f - b.f);
     }
+    if (kind === "blues") notes.forEach((n) => { if (n.pc === blue) n.blue = true; });
     return {
       id: index + 1,
       name: `Position ${index + 1}`,
-      startFret,
+      startFret: Math.min(...notes.map((n) => n.f)),
       notes,
     };
   });
+}
+
+/** Every scale tone from the open strings to fret 15. */
+export function fullNeck(key: ScaleKey, kind: ScaleKind): ScalePosition {
+  const allowed = new Set(scalePcs(key.rootPc, kind));
+  const notes: ScaleNote[] = [];
+  for (let s = 0; s < 6; s++) {
+    for (let f = 0; f <= 15; f++) {
+      const note = scaleNote(s, f, key.rootPc, 0);
+      if (!allowed.has(note.pc)) continue;
+      if (kind === "blues" && note.pc === (key.rootPc + 6) % 12) note.blue = true;
+      notes.push(note);
+    }
+  }
+  return { id: 0, name: "Whole neck", startFret: 0, notes };
+}
+
+const DEGREES = ["1", "b2", "2", "b3", "3", "4", "b5", "5", "b6", "6", "b7", "7"];
+
+export function degreeOf(pc: number, rootPc: number): string {
+  return DEGREES[(pc - rootPc + 12) % 12];
+}
+
+/** Up the box and back down, without repeating the top note. */
+export function upAndDown(position: ScalePosition): ScaleNote[] {
+  const up = ascendingNotes(position);
+  return [...up, ...up.slice(0, -1).reverse()];
 }
 
 export function ascendingNotes(position: ScalePosition): ScaleNote[] {
@@ -173,12 +214,6 @@ export type ScaleLick = {
   events: TabEvent[];
 };
 
-function noteAt(position: ScalePosition, stringFromHigh: number, which: 0 | 1): ScaleNote {
-  const s = 5 - stringFromHigh;
-  const onString = position.notes.filter((note) => note.s === s).sort((a, b) => a.f - b.f);
-  return onString[Math.min(which, onString.length - 1)] ?? position.notes[0];
-}
-
 export function licksFor(position: ScalePosition): ScaleLick[] {
   const line = ascendingNotes(position);
   const thirds: TabEvent[] = [];
@@ -194,19 +229,48 @@ export function licksFor(position: ScalePosition): ScaleLick[] {
       { s: line[i + 3].s, f: line[i + 3].f },
     );
   }
-  const low = noteAt(position, 5, 0);
-  const lowHigh = noteAt(position, 5, 1);
-  const aLow = noteAt(position, 4, 0);
-  const aHigh = noteAt(position, 4, 1);
-  const gHigh = noteAt(position, 3, 1);
+  const onString = (s: number) => position.notes.filter((note) => note.s === s && !note.blue).sort((a, b) => a.f - b.f);
+  const lowOf = (s: number) => onString(s)[0];
+  const highOf = (s: number) => onString(s)[onString(s).length - 1];
+  const ev = (note: ScaleNote, tech?: TabEvent["tech"]): TabEvent => (tech ? { s: note.s, f: note.f, tech } : { s: note.s, f: note.f });
+  // Bends need a fretted note; open strings fall back to a plain note.
+  const bend = (note: ScaleNote) => ev(note, note.f > 0 ? "bend" : undefined);
+  const slide = (note: ScaleNote) => ev(note, note.f > 0 ? "slide" : undefined);
+  const top = position.notes.filter((n) => n.s >= 3);
+  const home = top.find((n) => n.root) ?? position.notes.find((n) => n.root) ?? lowOf(3);
   const bendSlide: TabEvent[] = [
-    { s: low.s, f: low.f },
-    { s: lowHigh.s, f: lowHigh.f, tech: "slide" },
-    { s: aLow.s, f: aLow.f },
-    { s: aHigh.s, f: aHigh.f, tech: "bend" },
-    { s: gHigh.s, f: gHigh.f },
-    { s: aHigh.s, f: aHigh.f },
-    { s: lowHigh.s, f: lowHigh.f, tech: "slide" },
+    ev(lowOf(2)),
+    slide(highOf(2)),
+    ev(lowOf(3)),
+    bend(highOf(3)),
+    ev(lowOf(4)),
+    ev(highOf(3)),
+    ev(home),
+  ];
+  const cascade: TabEvent[] = [
+    bend(highOf(4)),
+    ev(highOf(5)),
+    ev(lowOf(5)),
+    ev(highOf(4)),
+    ev(lowOf(4)),
+    ev(highOf(3)),
+    ev(lowOf(4)),
+    ev(highOf(3)),
+    ev(lowOf(3)),
+    ev(home),
+  ];
+  const call: TabEvent[] = [
+    ev(lowOf(3)),
+    ev(highOf(3)),
+    bend(highOf(4)),
+    ev(highOf(4)),
+    ev(lowOf(4)),
+    ev(highOf(3)),
+    ev(lowOf(4)),
+    ev(highOf(3)),
+    ev(lowOf(3)),
+    ev(highOf(2)),
+    ev(home),
   ];
   return [
     {
@@ -224,8 +288,20 @@ export function licksFor(position: ScalePosition): ScaleLick[] {
     {
       id: "bend-slide",
       title: "Slide and bend",
-      blurb: "Slide into the higher note, then bend the next note up a whole step and bring it back.",
+      blurb: "Slide into the higher note on the D string, bend the G string up a whole step, then settle on a root.",
       events: bendSlide,
+    },
+    {
+      id: "cascade",
+      title: "Falling cascade",
+      blurb: "An original descending run in the arena-rock style. Open with a bend, then tumble down in even eighths or triplets.",
+      events: cascade,
+    },
+    {
+      id: "call",
+      title: "Call and answer",
+      blurb: "An original two-part phrase in the grunge-ballad style. Leave a breath after the bend, then answer it and land home with vibrato.",
+      events: call,
     },
   ];
 }

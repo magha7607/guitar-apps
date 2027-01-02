@@ -1,7 +1,7 @@
 import { OPEN_MIDI } from "./theory";
 
 export type Finger = 1 | 2 | 3 | 4 | "T";
-export type ChordType = "major" | "minor" | "seventh" | "sus" | "power" | "barre";
+export type ChordType = "major" | "minor" | "seventh" | "sus" | "color" | "power" | "barre";
 
 export type ChordString = {
   fret: number | null;
@@ -34,6 +34,7 @@ export const CHORD_TYPES: { id: ChordType | "all"; label: string }[] = [
   { id: "minor", label: "Minor" },
   { id: "seventh", label: "7ths" },
   { id: "sus", label: "Sus" },
+  { id: "color", label: "Rock colors" },
   { id: "power", label: "Power" },
   { id: "barre", label: "Barre" },
 ];
@@ -58,7 +59,7 @@ export const CHORDS: Chord[] = [
     tones: [0, 4, 7],
     fingering: "Ring finger on the A string, middle finger on the D string, index on the B string. Keep the wrist relaxed so the open G and high E ring.",
     mistakes: "Letting the index finger lean into the high E, or muting the G string with the middle finger.",
-    easier: "If the full shape buzzes, play Cadd9 or hold only the top four strings: x-x-2-0-1-0.",
+    easier: "Hold only the top four strings, x-x-2-0-1-0, or try Cadd9.",
   }),
   chord({
     id: "a",
@@ -79,7 +80,7 @@ export const CHORDS: Chord[] = [
     tones: [7, 11, 2],
     fingering: "Middle finger on the low E, index on the A string, ring finger on the high E. All three middle strings stay open.",
     mistakes: "The ring finger collapsing onto the B string, which kills the open B.",
-    easier: "A smaller G is 3-2-0-0-3-3, using the pinky on the B string if the stretch to the high E is awkward.",
+    easier: "A smaller G is x-x-0-0-3-3. The four-finger rock G, 3-2-0-0-3-3, also moves easily to Cadd9.",
   }),
   chord({
     id: "e",
@@ -291,7 +292,7 @@ export const CHORDS: Chord[] = [
     strings: [open(), fretted(2, 1), fretted(2, 2), mute(), mute(), mute()],
     tones: [4, 11],
     fingering: "Open low E, then fingers 1 and 2 on fret 2 of the A and D strings. Mute the top three strings with the fretting hand.",
-    mistakes: "Letting the open G string ring, which adds a major color the power chord does not want.",
+    mistakes: "Letting the open G string ring, which adds a minor third and muddies the power chord.",
     easier: "One finger can barre the A and D strings at fret 2 if the two-finger shape feels stiff.",
   }),
   chord({
@@ -311,7 +312,7 @@ export const CHORDS: Chord[] = [
     startFret: 1,
     strings: [mute(), mute(), open(), fretted(2, 1), fretted(3, 3), mute()],
     tones: [2, 9],
-    fingering: "Open D, index on the G string, ring finger on the B string. Mute both E strings and the high E if it rings.",
+    fingering: "Open D, index on the G string, ring finger on the B string. Mute both E strings and the A string.",
     mistakes: "Using the full D-major shape and adding the high E.",
   }),
   chord({
@@ -428,7 +429,7 @@ export const CHORDS: Chord[] = [
     ],
     tones: [11, 3, 6],
     fingering: "A-shape barre at fret 2. Mute the low E with the underside of the index finger.",
-    mistakes: "Letting the low E ring, which adds an F# under the B chord.",
+    mistakes: "Letting the low E ring, which adds an E under the B chord.",
     easier: "B7, x-2-1-2-0-2, is the usual open substitute when the song allows a 7th.",
   }),
   chord({
@@ -446,85 +447,173 @@ export const CHORDS: Chord[] = [
     mistakes: "The ring-finger barre not covering all three middle strings evenly.",
     easier: "Open C, x-3-2-0-1-0, is the usual first-position substitute.",
   }),
+  chord({
+    id: "f5",
+    name: "F5",
+    type: "power",
+    startFret: 1,
+    strings: [fretted(1, 1), fretted(3, 3), fretted(3, 4), mute(), mute(), mute()],
+    tones: [5, 0],
+    fingering: "Index on fret 1 of the low E, ring and pinky on fret 3. Let the index lightly touch the unused strings to mute them.",
+    mistakes: "Pressing too hard near the nut. Stay close to the fret wire.",
+  }),
+  chord({
+    id: "b5",
+    name: "B5",
+    type: "power",
+    startFret: 2,
+    strings: [mute(), fretted(2, 1), fretted(4, 3), fretted(4, 4), mute(), mute()],
+    tones: [11, 6],
+    fingering: "Index on fret 2 of the A string, ring and pinky on fret 4. Touch the low E with the tip of the index to mute it.",
+    mistakes: "Letting the open B and high E ring under distortion.",
+  }),
+  chord({
+    id: "cadd9",
+    name: "Cadd9",
+    type: "color",
+    startFret: 1,
+    strings: [mute(), fretted(3, 2), fretted(2, 1), open(), fretted(3, 3), fretted(3, 4)],
+    tones: [0, 4, 7, 2],
+    fingering: "Keep the ring and pinky planted on fret 3 of the top two strings. Index and middle move between this, G, and Em7.",
+    mistakes: "Lifting the anchored fingers during the change.",
+  }),
+  chord({
+    id: "em7-rock",
+    name: "Em7 rock",
+    type: "color",
+    startFret: 1,
+    strings: [open(), fretted(2, 1), fretted(2, 2), open(), fretted(3, 3), fretted(3, 4)],
+    tones: [4, 7, 11, 2],
+    fingering: "The same anchored top two strings as Cadd9, with index and middle on fret 2 of the A and D strings.",
+    mistakes: "Muting the open G string with the middle finger.",
+  }),
+  chord({
+    id: "d-fsharp",
+    name: "D/F#",
+    type: "color",
+    startFret: 1,
+    strings: [fretted(2, "T"), mute(), open(), fretted(2, 1), fretted(3, 3), fretted(2, 2)],
+    tones: [2, 6, 9],
+    fingering: "Hold a D shape and hook the thumb over the neck for F# on the low E. The thumb also mutes the A string.",
+    mistakes: "Letting the open A string ring under the bass note.",
+    easier: "Use the index on the low E and play 2-x-0-2-3-x.",
+  }),
+  chord({
+    id: "g-b",
+    name: "G/B",
+    type: "color",
+    startFret: 1,
+    strings: [mute(), fretted(2, 1), open(), open(), fretted(3, 3), fretted(3, 4)],
+    tones: [7, 11, 2],
+    fingering: "A passing chord between C and Am. Index on the A string, ring and pinky on fret 3 of the top strings.",
+    mistakes: "Strumming the low E, which hides the walking bass line.",
+  }),
+  chord({
+    id: "fmaj7",
+    name: "Fmaj7",
+    type: "color",
+    startFret: 1,
+    strings: [mute(), mute(), fretted(3, 3), fretted(2, 2), fretted(1, 1), open()],
+    tones: [5, 9, 0, 4],
+    fingering: "A staircase across frets 3, 2, and 1 with the high E open. A softer stand-in for F in ballads.",
+    mistakes: "The index finger muting the open high E.",
+  }),
+  chord({
+    id: "cmaj7",
+    name: "Cmaj7",
+    type: "color",
+    startFret: 1,
+    strings: [mute(), fretted(3, 3), fretted(2, 2), open(), open(), open()],
+    tones: [0, 4, 7, 11],
+    fingering: "Lift the index finger off a C chord and let the open B ring.",
+    mistakes: "The middle finger touching the open G string.",
+  }),
+  chord({
+    id: "a7sus4",
+    name: "A7sus4",
+    type: "color",
+    startFret: 1,
+    strings: [mute(), open(), fretted(2, 1), open(), fretted(3, 3), open()],
+    tones: [9, 2, 4, 7],
+    fingering: "Two fingers and three open strings. A wide, ringing sound for mid-tempo rock.",
+    mistakes: "Crowding the open strings between the fretted notes.",
+  }),
 ];
 
 const NOTE_PC: Record<string, number> = {
   C: 0, "C#": 1, Db: 1, D: 2, "D#": 3, Eb: 3, E: 4, F: 5, "F#": 6, Gb: 6, G: 7, "G#": 8, Ab: 8, A: 9, "A#": 10, Bb: 10, B: 11,
 };
 
-function parseChordName(name: string): { root: string; pc: number; tones: number[]; type: ChordType } | null {
-  const match = name.match(/^([A-G](?:#|b)?)(m|dim|7)?$/);
+type Quality = "" | "m" | "dim" | "7" | "5";
+type Parsed = { root: string; pc: number; tones: number[]; type: ChordType; quality: Quality };
+
+const QUALITIES: Record<Quality, { intervals: number[]; type: ChordType }> = {
+  "": { intervals: [0, 4, 7], type: "major" },
+  m: { intervals: [0, 3, 7], type: "minor" },
+  dim: { intervals: [0, 3, 6], type: "minor" },
+  "7": { intervals: [0, 4, 7, 10], type: "seventh" },
+  "5": { intervals: [0, 7], type: "power" },
+};
+
+function parseChordName(name: string): Parsed | null {
+  const match = name.match(/^([A-G](?:##|#|bb|b)?)(m|dim|7|5)?$/);
   if (!match) return null;
   const letterPc: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
   const root = match[1];
-  const pc = NOTE_PC[root] ?? (letterPc[root[0]] + (root.endsWith("#") ? 1 : root.endsWith("b") ? -1 : 0) + 12) % 12;
-  if (pc == null || Number.isNaN(pc)) return null;
-  if (match[2] === "m") return { root: match[1], pc, tones: [pc, (pc + 3) % 12, (pc + 7) % 12], type: "minor" };
-  if (match[2] === "dim") return { root: match[1], pc, tones: [pc, (pc + 3) % 12, (pc + 6) % 12], type: "minor" };
-  if (match[2] === "7") return { root: match[1], pc, tones: [pc, (pc + 4) % 12, (pc + 7) % 12, (pc + 10) % 12], type: "seventh" };
-  return { root: match[1], pc, tones: [pc, (pc + 4) % 12, (pc + 7) % 12], type: "major" };
+  const shift = [...root.slice(1)].reduce((sum, c) => sum + (c === "#" ? 1 : -1), 0);
+  const pc = NOTE_PC[root] ?? (letterPc[root[0]] + shift + 12) % 12;
+  const quality = (match[2] ?? "") as Quality;
+  const { intervals, type } = QUALITIES[quality];
+  return { root, pc, quality, type, tones: intervals.map((i) => (pc + i) % 12) };
 }
 
-function fingerFor(fret: number, base: number): Finger | null {
-  if (fret === 0) return null;
-  const offset = fret - base;
-  if (offset <= 0) return 1;
-  if (offset === 1) return 2;
-  if (offset === 2) return 3;
-  return 4;
-}
+/** Movable voicings as [fret offset, finger] per string, rooted on the low E or A string. */
+type Grip = { rootString: 0 | 1; label: string; cells: ([number, Finger] | null)[] };
+const X = null;
+const GRIPS: Record<Quality, Grip[]> = {
+  "": [
+    { rootString: 0, label: "E-shape barre", cells: [[0, 1], [2, 3], [2, 4], [1, 2], [0, 1], [0, 1]] },
+    { rootString: 1, label: "A-shape barre", cells: [X, [0, 1], [2, 3], [2, 3], [2, 3], [0, 1]] },
+  ],
+  m: [
+    { rootString: 0, label: "Em-shape barre", cells: [[0, 1], [2, 3], [2, 4], [0, 1], [0, 1], [0, 1]] },
+    { rootString: 1, label: "Am-shape barre", cells: [X, [0, 1], [2, 3], [2, 4], [1, 2], [0, 1]] },
+  ],
+  "7": [
+    { rootString: 0, label: "E7-shape barre", cells: [[0, 1], [2, 3], [0, 1], [1, 2], [0, 1], [0, 1]] },
+    { rootString: 1, label: "A7-shape barre", cells: [X, [0, 1], [2, 3], [0, 1], [2, 4], [0, 1]] },
+  ],
+  dim: [
+    { rootString: 0, label: "diminished grip", cells: [[0, 1], [1, 2], [2, 4], [0, 1], X, X] },
+    { rootString: 1, label: "diminished grip", cells: [X, [0, 1], [1, 2], [2, 4], [1, 3], X] },
+  ],
+  "5": [
+    { rootString: 0, label: "power chord", cells: [[0, 1], [2, 3], [2, 4], X, X, X] },
+    { rootString: 1, label: "power chord", cells: [X, [0, 1], [2, 3], [2, 4], X, X] },
+  ],
+};
 
-function shapeFrom(name: string, parsed: { pc: number; tones: number[]; type: ChordType }, frets: Array<number | null>): Chord {
-  const sounded = frets.filter((fret): fret is number => fret != null && fret > 0);
-  const startFret = sounded.length ? Math.max(1, Math.min(...sounded)) : 1;
-  const strings = frets.map((fret) => ({
-    fret,
-    finger: fret == null ? null : fingerFor(fret, startFret),
-  })) as Chord["strings"];
-  const barreIndexes = strings.flatMap((string, index) => (string.fret === startFret && string.finger === 1 ? [index] : []));
-  const from = barreIndexes[0];
-  const to = barreIndexes[barreIndexes.length - 1];
-  const barreFits = barreIndexes.length >= 2 && strings.slice(from, to + 1).every((string) => (
-    (string.fret === startFret && string.finger === 1) || (string.fret != null && string.fret > startFret)
-  ));
-  const barres = barreFits ? [{ fret: startFret, from, to, finger: 1 as Finger }] : [];
+function buildGrip(name: string, parsed: Parsed): Chord {
+  const options = GRIPS[parsed.quality].map((grip) => ({ grip, fret: (parsed.pc - OPEN_MIDI[grip.rootString] + 120) % 12 || 12 }));
+  const { grip, fret } = options.sort((a, b) => a.fret - b.fret)[0];
+  const strings = grip.cells.map((cell) => (cell ? fretted(fret + cell[0], cell[1]) : mute())) as Chord["strings"];
+  const barres: Barre[] = [];
+  for (const finger of [1, 2, 3, 4] as Finger[]) {
+    const held = strings.flatMap((string, i) => (string.finger === finger ? [i] : []));
+    if (held.length > 1) barres.push({ fret: strings[held[0]].fret!, from: held[0], to: held[held.length - 1], finger });
+  }
+  const where = grip.rootString === 0 ? "low E" : "A";
   return {
     id: name,
     name,
     type: parsed.type,
-    startFret,
+    startFret: fret,
     strings,
     barres,
     tones: parsed.tones,
-    fingering: `Play ${name} with the marked frets. Keep unused strings muted and let every chord tone ring.`,
-    mistakes: "A muted string or a finger lying flat will drop one of the chord tones.",
+    fingering: `${grip.label[0].toUpperCase()}${grip.label.slice(1)} with the root ${parsed.root} on fret ${fret} of the ${where} string. The same grip slides to any other root.`,
+    mistakes: barres.length ? "Pressing with the flat of the index finger. Roll it slightly onto its bony edge and stay close to the fret wire." : "Letting the unused strings ring. Rest the fretting fingers lightly against them.",
   };
-}
-
-function candidateFrets(parsed: { pc: number; tones: number[] }): Array<number | null>[] {
-  const shapes: Array<number | null>[] = [];
-  for (let rootString = 0; rootString <= 2; rootString++) {
-    const rootFret = (parsed.pc - OPEN_MIDI[rootString] + 120) % 12;
-    if (rootFret > 8) continue;
-    const frets: Array<number | null> = Array.from({ length: 6 }, () => null);
-    frets[rootString] = rootFret;
-    let ok = true;
-    for (let string = rootString + 1; string < 6; string++) {
-      let chosen: number | null = null;
-      for (let fret = Math.max(0, rootFret - 1); fret <= rootFret + 3; fret++) {
-        const pc = (OPEN_MIDI[string] + fret) % 12;
-        if (!parsed.tones.includes(pc)) continue;
-        if (chosen == null || Math.abs(fret - rootFret) < Math.abs(chosen - rootFret)) chosen = fret;
-      }
-      if (chosen == null) {
-        ok = false;
-        break;
-      }
-      frets[string] = chosen;
-    }
-    if (ok) shapes.push(frets);
-  }
-  return shapes;
 }
 
 export function chordForName(name: string): Chord | null {
@@ -532,17 +621,20 @@ export function chordForName(name: string): Chord | null {
   if (known) return known;
   const parsed = parseChordName(name);
   if (!parsed) return null;
-  const shapes = candidateFrets(parsed);
-  const best = shapes.sort((a, b) => {
-    const span = (frets: Array<number | null>) => {
-      const used = frets.filter((fret): fret is number => fret != null);
-      return Math.max(...used) - Math.min(...used.filter((fret) => fret > 0), 0);
-    };
-    return span(a) - span(b);
-  })[0];
-  if (!best) return null;
-  const chord = shapeFrom(name, parsed, best);
+  // Reuse a library voicing for the same sound, such as Db for C# or B for "B barre".
+  const same = CHORDS.find((chord) => {
+    const other = parseChordName(chord.name.replace(/ barre$/, ""));
+    return other && other.pc === parsed.pc && other.quality === parsed.quality;
+  });
+  if (same) return same.name.replace(/ barre$/, "") === name ? same : { ...same, id: name, name };
+  const chord = buildGrip(name, parsed);
   return chordProblems(chord).length ? null : chord;
+}
+
+/** Chord names mentioned in a study note, such as "G, D, Am, C shapes". */
+export function chordsInText(text: string): string[] {
+  const found = [...text.matchAll(/(?:^|[^A-Za-z])([A-G](?:#|b)?(?:m|dim|7|5)?)(?![A-Za-z0-9#])/g)].map((m) => m[1]);
+  return [...new Set(found)].filter((name) => chordForName(name));
 }
 
 export function soundingMidis(chord: Chord): number[] {

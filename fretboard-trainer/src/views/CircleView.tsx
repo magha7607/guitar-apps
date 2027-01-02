@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { Fretboard } from "../components/Fretboard";
-import { MetronomeMark } from "../components/MetronomeMark";
-import { pluck } from "../audio/engine";
+import { Chip, ChipGroup, MetroButton, TabBlock, TempoStepper } from "../components/ui";
+import { pluck, strum } from "../audio/engine";
+import { useBeat, usePrefs } from "../hooks";
 import { metronome } from "../audio/metronome";
 import { chordForName } from "../music/chords";
 import {
   CIRCLE,
   PROGRESSIONS,
   chordIndexAtBeat,
+  isChordStart,
   diatonicChords,
   keysFor,
   neighbors,
@@ -30,42 +32,39 @@ function playChord(name: string, sound: boolean) {
   if (!sound) return;
   const shape = chordForName(name);
   if (!shape) return;
-  shape.strings.forEach((string, index) => {
-    if (string.fret == null) return;
-    window.setTimeout(() => pluck(index, string.fret ?? 0), index * 36);
-  });
+  strum(shape.strings.map((string) => string.fret));
 }
 
 export function CircleView({
   store,
   setStore,
   orientation,
-  beat,
   running,
-  onToggleMetro,
   onOpenChord,
 }: {
   store: Store;
   setStore: Dispatch<SetStateAction<Store>>;
   orientation: "horizontal" | "vertical";
-  beat: number;
   running: boolean;
-  onToggleMetro: () => void;
   onOpenChord: (id: string) => void;
 }) {
   const [panel, setPanel] = useState<Panel>("circle");
   const [keyId, setKeyId] = useState("G");
   const [progressionId, setProgressionId] = useState(PROGRESSIONS[0].id);
   const [chordIndex, setChordIndex] = useState(0);
+  const setPrefs = usePrefs(setStore);
+  const [playing, setPlaying] = useState(false);
   const timers = useRef<number[]>([]);
   const beatCount = useRef(0);
 
   const progression = PROGRESSIONS.find((item) => item.id === progressionId) ?? PROGRESSIONS[0];
   const keys = keysFor(progression.mode);
-  const activeKey = keys.includes(keyId) ? keyId : progression.defaultKey;
+  // Carry the chosen key across, switching to its relative when the mode differs.
+  const entry = CIRCLE.find((key) => key.major === keyId || key.minor === keyId);
+  const activeKey = keys.includes(keyId) ? keyId : entry ? entry[progression.mode] : progression.defaultKey;
   const chords = useMemo(() => realize(progression, activeKey), [progression, activeKey]);
   const solo = soloFor(progression.id);
-  const soloNotes = transposeSolo(solo, progression.defaultKey, activeKey, progression.mode);
+  const soloNotes = useMemo(() => transposeSolo(solo, progression.defaultKey, activeKey, progression.mode), [solo, progression, activeKey]);
   const boxFrets = useMemo(() => scaleBoxFrets(soloNotes), [soloNotes]);
   const majorKey = CIRCLE.find((key) => key.major === keyId || key.minor === keyId)?.major ?? "G";
   const selected = CIRCLE.find((key) => key.major === majorKey) ?? CIRCLE[1];
@@ -76,18 +75,25 @@ export function CircleView({
   const clearTimers = () => {
     timers.current.forEach((id) => window.clearTimeout(id));
     timers.current = [];
+    setPlaying(false);
+  };
+  const finishAt = (ms: number) => {
+    setPlaying(true);
+    timers.current.push(window.setTimeout(() => setPlaying(false), ms));
   };
 
   useEffect(() => () => clearTimers(), []);
 
   useEffect(() => {
     if (!running || panel !== "progressions") return;
-    const off = metronome.onBeat(() => {
+    const off = metronome.onBeat((b) => {
+      // Wait for a downbeat so chords line up with the accent.
+      if (beatCount.current === 0 && b !== 1) return;
       const next = beatCount.current;
       beatCount.current += 1;
       const index = chordIndexAtBeat(chords, next);
       setChordIndex(index);
-      if (next % 4 === 0 && store.prefs.sound) playChord(chords[index].name, true);
+      if (isChordStart(chords, next) && store.prefs.sound) playChord(chords[index].name, true);
     });
     return () => {
       off();
@@ -109,19 +115,25 @@ export function CircleView({
   }, [activeKey, solo.scale, boxFrets]);
 
   const playKeyChords = () => {
-    if (!store.prefs.sound) return;
+    const was = playing;
+    clearTimers();
+    if (was || !store.prefs.sound) return;
+    finishAt(diatonic.length * 700);
     diatonic.forEach((chord, index) => {
       timers.current.push(window.setTimeout(() => playChord(chord.name, true), index * 700));
     });
   };
 
   const playSolo = () => {
+    const was = playing;
     clearTimers();
-    if (!store.prefs.sound) return;
+    if (was || !store.prefs.sound) return;
     const beatMs = (60 / store.prefs.metroBpm) * 1000;
     const soloBeats = Math.max(...soloNotes.map((note) => note.beat)) + 1;
     const bars = Math.ceil(soloBeats / 4);
+    finishAt(bars * 4 * beatMs);
     for (let bar = 0; bar < bars; bar++) {
+      if (!isChordStart(chords, bar * 4)) continue;
       const chord = chords[chordIndexAtBeat(chords, bar * 4)];
       timers.current.push(window.setTimeout(() => playChord(chord.name, true), bar * 4 * beatMs));
     }
@@ -130,7 +142,15 @@ export function CircleView({
     });
   };
 
+  const pickKey = (id: string) => {
+    clearTimers();
+    setKeyId(id);
+    setChordIndex(0);
+    beatCount.current = 0;
+  };
+
   const chooseProgression = (id: string) => {
+    clearTimers();
     const next = PROGRESSIONS.find((item) => item.id === id) ?? PROGRESSIONS[0];
     setProgressionId(next.id);
     setKeyId(next.defaultKey);
@@ -146,14 +166,14 @@ export function CircleView({
           <h1>Keys, progressions, and short solos</h1>
         </div>
       </div>
-      <div className="chips" role="tablist" aria-label="Circle sections">
-        <button type="button" className="chip" role="tab" aria-selected={panel === "circle"} aria-pressed={panel === "circle"} onClick={() => setPanel("circle")}>Circle</button>
-        <button type="button" className="chip" role="tab" aria-selected={panel === "progressions"} aria-pressed={panel === "progressions"} onClick={() => setPanel("progressions")}>Progressions</button>
-      </div>
+      <ChipGroup label="Circle sections">
+        <Chip on={panel === "circle"} onClick={() => { clearTimers(); setPanel("circle"); }}>Circle</Chip>
+        <Chip on={panel === "progressions"} onClick={() => { clearTimers(); beatCount.current = 0; setPanel("progressions"); }}>Progressions</Chip>
+      </ChipGroup>
 
       {panel === "circle" ? (
         <section className="circle-layout">
-          <CircleWheel selected={selected.major} iv={near.iv.major} v={near.v.major} onPick={(major) => setKeyId(major)} />
+          <CircleWheel selected={selected.major} iv={near.iv.major} v={near.v.major} onPick={pickKey} />
           <article className="panel">
             <h2>{selected.major} major</h2>
             <p className="stats">{selected.signature}. Relative minor {selected.minor}.</p>
@@ -161,60 +181,62 @@ export function CircleView({
             <div className="diatonic">
               {diatonic.map((chord) => (
                   <span key={chord.roman} className="diatonic-item">
-                    <button type="button" className="chip" onClick={() => playChord(chord.name, store.prefs.sound)}>
+                    <button type="button" className="chip" aria-label={`Play ${chord.roman} ${chord.name}`} onClick={() => playChord(chord.name, store.prefs.sound)}>
                       <b>{chord.roman}</b> {chord.name}
                     </button>
-                    <button type="button" className="quiet" onClick={() => onOpenChord(chord.name)}>Diagram</button>
+                    <button type="button" className="quiet" aria-label={`${chord.name} diagram`} onClick={() => onOpenChord(chord.name)}>Diagram</button>
                   </span>
               ))}
             </div>
             <p>Start on the key you chose. The chords that sound settled together are I, IV, and V, plus the relative minor vi. Move one step around the circle to change key without a jump.</p>
-            <button type="button" className="primary" onClick={playKeyChords}>Play the chords of {selected.major}</button>
+            <button type="button" className="primary" disabled={!store.prefs.sound} onClick={playKeyChords}>{playing ? "Stop" : `Play the chords of ${selected.major}`}</button>
           </article>
         </section>
       ) : (
         <section className="panel">
-          <div className="chips">
+          <ChipGroup label="Progressions" scroll>
             {PROGRESSIONS.map((item) => (
               <button key={item.id} type="button" className="chip" aria-pressed={item.id === progression.id} onClick={() => chooseProgression(item.id)}>{item.name}</button>
             ))}
-          </div>
-          <h2>{progression.name}</h2>
+          </ChipGroup>
+          <h2 className="spaced">{progression.name}</h2>
           <p className="stats">{progression.numerals} · {progression.style}</p>
           <label className="stats">
             Key
-            <select value={activeKey} onChange={(event) => { setKeyId(event.target.value); setChordIndex(0); beatCount.current = 0; }}>
+            <select value={activeKey} onChange={(event) => pickKey(event.target.value)}>
               {keys.map((key) => <option key={key} value={key}>{key}</option>)}
             </select>
           </label>
-          <div className="chips" aria-label="Keys on the circle">
+          <div className="chips desktop-only spaced" role="group" aria-label="Keys on the circle">
             {CIRCLE.map((key) => {
               const value = progression.mode === "major" ? key.major : key.minor;
-              return <button key={key.id} type="button" className="chip" aria-pressed={activeKey === value} onClick={() => { setKeyId(value); setChordIndex(0); }}>{value}</button>;
+              return <button key={key.id} type="button" className="chip" aria-pressed={activeKey === value} onClick={() => pickKey(value)}>{value}</button>;
             })}
           </div>
           <div className="progression-chords">
             {chords.map((chord, index) => (
-              <div key={`${chord.roman}-${index}`} className={index === chordIndex ? "prog-chord on" : "prog-chord"}>
+              <button key={`${chord.roman}-${index}`} type="button" className={index === chordIndex ? "prog-chord on" : "prog-chord"} aria-current={index === chordIndex ? "step" : undefined} onClick={() => { setChordIndex(index); playChord(chord.name, store.prefs.sound); }}>
                 <b>{chord.name}</b>
-                <span>{chord.roman}</span>
-              </div>
+                <span>{chord.roman}{chord.bars > 1 ? ` · ${chord.bars} bars` : ""}</span>
+              </button>
             ))}
           </div>
-          <p>Strumming: {pattern?.name}. {pattern?.note} Current metronome beat {running ? beat : "stopped"}.</p>
-          <button type="button" className="primary" onClick={() => {
-            metronome.meter = 4;
-            setStore((prev) => ({ ...prev, prefs: { ...prev.prefs, metroMeter: 4 } }));
-            beatCount.current = 0;
-            setChordIndex(0);
-            onToggleMetro();
-          }} aria-label={running ? "Stop metronome" : "Play with metronome"}><MetronomeMark label={running ? "Stop metronome" : "Play with metronome"} /></button>
+          <p>Strumming: {pattern?.name}. {pattern?.note} <BeatNote running={running} /></p>
+          <div className="chips">
+            <MetroButton primary start="Play with metronome" stop="Stop metronome" before={() => {
+              metronome.meter = 4;
+              setPrefs({ metroMeter: 4 });
+              beatCount.current = 0;
+              setChordIndex(0);
+            }} />
+            <TempoStepper bpm={store.prefs.metroBpm} setStore={setStore} />
+          </div>
 
-          <h3>Simple solo</h3>
-          <p className="stats">{solo.scale} in {activeKey}. Original beginner line, not a song transcription.</p>
+          <h3>Solo over the changes</h3>
+          <p className="stats">{solo.scale} in {activeKey}. An original line written for this app.</p>
           <p>{solo.tip}</p>
-          <pre className="tab-block">{soloTab({ ...solo, notes: soloNotes }).join("\n")}</pre>
-          <p className="stats">{soloNotes.map((note) => noteName(note, activeKey, solo.scale)).join(" · ")}</p>
+          <TabBlock text={soloTab({ ...solo, notes: soloNotes }).join("\n")} label="Solo tab" />
+          <p className="stats spaced">{soloNotes.map((note) => noteName(note, activeKey, solo.scale)).join(" · ")}</p>
           <div className="neck-shell chord-neck">
             <Fretboard
               orientation={orientation}
@@ -225,11 +247,16 @@ export function CircleView({
               onTap={(s, f) => { if (store.prefs.sound) pluck(s, f); }}
             />
           </div>
-          <button type="button" className="primary" onClick={playSolo}>Play solo</button>
+          <button type="button" className="primary spaced" disabled={!store.prefs.sound} onClick={playSolo}>{playing ? "Stop" : "Play solo"}</button>
         </section>
       )}
     </div>
   );
+}
+
+function BeatNote({ running }: { running: boolean }) {
+  const beat = useBeat();
+  return running && beat ? <span aria-hidden="true">Beat {beat}.</span> : null;
 }
 
 function CircleWheel({ selected, iv, v, onPick }: { selected: string; iv: string; v: string; onPick: (major: string) => void }) {
@@ -237,6 +264,8 @@ function CircleWheel({ selected, iv, v, onPick }: { selected: string; iv: string
   const cy = 180;
   return (
     <svg className="circle-wheel" viewBox="0 0 360 360" role="group" aria-label="Circle of fifths">
+      <text x={cx} y={cy + 4} textAnchor="middle" className="wheel-center" aria-hidden="true">{selected}</text>
+      <text x={cx} y={cy + 24} textAnchor="middle" className="wheel-sub" aria-hidden="true">major</text>
       {CIRCLE.map((key, index) => {
         const angle = ((index * 30 - 90) * Math.PI) / 180;
         const majorX = cx + Math.cos(angle) * 142;
@@ -248,14 +277,14 @@ function CircleWheel({ selected, iv, v, onPick }: { selected: string; iv: string
         return (
           <g key={key.id}>
             <circle cx={majorX} cy={majorY} r="22" className={active ? "wheel-key on" : neighbor ? "wheel-key near" : "wheel-key"} />
-            <text x={majorX} y={majorY + 4} textAnchor="middle" className="wheel-label">{key.major}</text>
-            <circle cx={minorX} cy={minorY} r="15" className={active ? "wheel-minor on" : "wheel-minor"} />
-            <text x={minorX} y={minorY + 4} textAnchor="middle" className="wheel-minor-label">{key.minor}</text>
+            <text aria-hidden="true" x={majorX} y={majorY + 4} textAnchor="middle" className="wheel-label">{key.major}</text>
+            <circle cx={minorX} cy={minorY} r="17" className={active ? "wheel-minor on" : "wheel-minor"} />
+            <text aria-hidden="true" x={minorX} y={minorY + 4} textAnchor="middle" className="wheel-minor-label">{key.minor}</text>
             <rect
-              x={majorX - 22}
-              y={majorY - 22}
-              width="44"
-              height="44"
+              x={majorX - 24}
+              y={majorY - 24}
+              width="48"
+              height="48"
               fill="transparent"
               role="button"
               tabIndex={0}
@@ -269,24 +298,8 @@ function CircleWheel({ selected, iv, v, onPick }: { selected: string; iv: string
                 }
               }}
             />
-            <rect
-              x={minorX - 16}
-              y={minorY - 16}
-              width="32"
-              height="32"
-              fill="transparent"
-              role="button"
-              tabIndex={0}
-              aria-label={`${key.minor}, relative minor of ${key.major}`}
-              aria-pressed={active}
-              onClick={() => onPick(key.major)}
-              onKeyDown={(event) => {
-                if (event.key === "Enter" || event.key === " ") {
-                  event.preventDefault();
-                  onPick(key.major);
-                }
-              }}
-            />
+            {/* Pointer shortcut only; the outer key selects the same pair. */}
+            <circle cx={minorX} cy={minorY} r="22" fill="transparent" aria-hidden="true" onClick={() => onPick(key.major)} />
           </g>
         );
       })}

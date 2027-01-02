@@ -21,7 +21,7 @@ Local check:
 npm run preview
 ```
 
-The production build uses base path `/`, so it is meant to be served at the root of the site, including `https://trainer.murtazaagha.com/`. Hash routes (`#/train`, `#/practice`, `#/tuner`, `#/scales`, `#/chords`, `#/circle`, `#/tabs`, `#/progress`) mean the host does not need SPA rewrite rules. The build includes a Cloudflare Pages `_headers` file. It does not include `_redirects`.
+The production build uses base path `/`, so it is meant to be served at the root of the site, including `https://trainer.murtazaagha.com/`. Hash routes (`#/train`, `#/practice`, `#/tuner`, `#/scales`, `#/chords`, `#/circle`, `#/tabs`, `#/progress`, `#/metronome`) mean the host does not need SPA rewrite rules. The build includes a Cloudflare Pages `_headers` file. It does not include `_redirects`.
 
 ## Cloudflare Pages
 
@@ -51,9 +51,17 @@ Use **Cloudflare Pages**.
 
 The finished app is a static bundle of HTML, CSS, JavaScript, fonts, and icons. It does not use server rendering, API routes, or a database. Cloudflare Pages matches that shape: static hosting, low cost, and a global CDN. Vercel can host the same `dist` folder if you already use Vercel, but it does not add anything this app needs.
 
+## Updates and offline use
+
+Each build stamps `dist/sw.js` with a hash of the built files and the list of files to cache, so there is no cache version to bump by hand. Players who have the app open see an "A new version is ready" prompt. Copies older than this flow switch over on their own at the next visit.
+
+## Share image and icons
+
+`npm run brand` redraws the icons and `public/og-image.png` from `build/brand-assets.mjs`. Set `CHROME_PATH` if Chrome is not on the path as `google-chrome`. Commit the generated files. The tags in `index.html` use absolute `https://trainer.murtazaagha.com` URLs, so link previews show the new image only after a deploy to that domain.
+
 ## After deploy
 
 - Confirm `https://trainer.murtazaagha.com/` loads Explore.
 - Confirm `/manifest.webmanifest`, `/sw.js`, the icons, and `https://trainer.murtazaagha.com/og-image.png` load from that origin.
 - Install the PWA from the browser menu if you want offline practice after the first visit.
-- Progress remains on that device and browser. Clearing site data clears it.
+- Progress remains on that device and browser. Clearing site data clears it. Players can download a backup from Progress.

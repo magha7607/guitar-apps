@@ -27,7 +27,7 @@ describe("pentatonic scale math", () => {
         for (const note of position.notes) {
           expect(allowed.has(note.pc), `${key.id} ${note.s}:${note.f}`).toBe(true);
           expect(note.root).toBe(note.pc === key.rootPc);
-          expect(note.finger).toBeGreaterThanOrEqual(1);
+          expect(note.finger).toBeGreaterThanOrEqual(note.f === 0 ? 0 : 1);
           expect(note.finger).toBeLessThanOrEqual(4);
           expect(note.f).toBeGreaterThanOrEqual(0);
           expect(note.f).toBeLessThanOrEqual(15);

@@ -1,5 +1,24 @@
 # QA — Fretboard Trainer
 
+## Tuner, updates, practice tools, sharing, and mobile layout
+
+Tested against the production build on a local server that mimics Cloudflare Pages. Nothing was deployed.
+
+### Verified
+- `npm test` passed, 129 tests in 15 files. `npm run build` succeeded.
+- Synthesized guitar plucks with harmonics, noise, hum, string stiffness, and decay track every string in standard and half-step-down tuning. High B and E hold steady with bright, weak-fundamental, and quiet signals.
+- A fake microphone in Chrome read E4 in tune, B3 at −15 cents, and Eb4 and Eb2 in half-step-down tuning.
+- Service worker in Chrome: the new worker replaced the live `fretboard-studio-v12` worker and kept progress. The app reloaded offline and opened a lazy-loaded screen. Two later updates waited for the prompt and applied on request. A fresh install showed no prompt.
+- An end-to-end pass at 390×844 covered every screen in Chromium and WebKit, including sharing, cancelling the share sheet, copying the link, backup and restore, and settings that survive a reload.
+- axe-core found no WCAG 2.2 A or AA violations across 30 screen states at 390×844 in both themes and at 1366×800 in light.
+- No horizontal overflow at 390×844 (default and extra-large text), 320×640, 844×390, or 1366×800. Controls at 390×844 are at least 44px, apart from individual fret cells.
+- Safe-area insets were simulated with the `--safe-*` variables.
+
+### Not verified
+- A real iPhone, a real guitar, or an installed home-screen app.
+- Firefox, screen readers, and vibration.
+- Link previews on the live domain.
+
 ## Tuner hold and high strings, plus Pentatonic Scales
 
 Tested against the production build at `http://127.0.0.1:4173/`. Nothing was deployed.

@@ -1,95 +1,141 @@
 import { getAudioContext } from "./engine";
-import { detectPitch, PITCH_MAX_HZ, PITCH_MIN_HZ, rms, type PitchReading } from "./pitch";
-import { PitchSmoother } from "./tunerTrack";
+import { rms } from "./pitch";
+import { ANALYSIS_INTERVAL_MS, TunerPipeline, windowSizeFor } from "./tunerPipeline";
+import type { TrackedPitch } from "./tunerTrack";
 
-export type MicStatus = "idle" | "listening" | "denied" | "unavailable";
+export type MicStatus = "idle" | "starting" | "listening" | "denied" | "unavailable";
 
-type Listener = (reading: PitchReading | null, level: number) => void;
+type Listener = (reading: TrackedPitch | null, level: number) => void;
+
+const CONSTRAINTS: MediaStreamConstraints = {
+  audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 },
+  video: false,
+};
+
+function errorName(error: unknown): string {
+  return error && typeof error === "object" && "name" in error ? String((error as { name: unknown }).name) : "";
+}
+
+export function statusForError(error: unknown): MicStatus {
+  const name = errorName(error);
+  return name === "NotAllowedError" || name === "PermissionDeniedError" || name === "SecurityError" ? "denied" : "unavailable";
+}
 
 export class MicTuner {
   status: MicStatus = "idle";
   private stream: MediaStream | null = null;
-  private source: MediaStreamAudioSourceNode | null = null;
+  private nodes: AudioNode[] = [];
   private analyser: AnalyserNode | null = null;
-  private frame = 0;
-  private smoother = new PitchSmoother();
+  private buffer: Float32Array<ArrayBuffer> | null = null;
+  private timer: ReturnType<typeof setInterval> | null = null;
+  private pipeline = new TunerPipeline();
   private listener: Listener | null = null;
+  private onEnded: (() => void) | null = null;
   private ignoreUntil = 0;
+  private session = 0;
 
-  onReading(listener: Listener) {
+  onReading(listener: Listener | null, onEnded: (() => void) | null = null) {
     this.listener = listener;
+    this.onEnded = onEnded;
   }
 
   ignoreFor(ms: number) {
     this.ignoreUntil = performance.now() + ms;
+    this.pipeline.reset();
   }
 
   async start(): Promise<MicStatus> {
     this.stop();
+    const session = this.session;
     if (!navigator.mediaDevices?.getUserMedia) {
       this.status = "unavailable";
       return this.status;
     }
-    try {
-      this.stream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          echoCancellation: false,
-          noiseSuppression: false,
-          autoGainControl: false,
-          channelCount: 1,
-        },
-        video: false,
-      });
-    } catch (error) {
-      const name = error instanceof DOMException ? error.name : "";
-      this.status = name === "NotAllowedError" || name === "PermissionDeniedError" ? "denied" : "unavailable";
-      return this.status;
-    }
+    // Create the context inside the tap so iOS lets it run.
     const audio = getAudioContext();
     if (!audio) {
+      this.status = "unavailable";
+      return this.status;
+    }
+    this.status = "starting";
+    let stream: MediaStream;
+    try {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia(CONSTRAINTS);
+      } catch (error) {
+        if (errorName(error) !== "OverconstrainedError") throw error;
+        stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+      }
+    } catch (error) {
+      if (session !== this.session) return "idle";
+      this.status = statusForError(error);
+      return this.status;
+    }
+    // The player left or cancelled while the permission prompt was open.
+    if (session !== this.session) {
+      stream.getTracks().forEach((track) => track.stop());
+      return "idle";
+    }
+    this.stream = stream;
+    try {
+      if (audio.state !== "running") await Promise.race([audio.resume(), new Promise((r) => setTimeout(r, 1000))]);
+      if (session !== this.session) return "idle";
+      const source = audio.createMediaStreamSource(stream);
+      const analyser = audio.createAnalyser();
+      analyser.fftSize = windowSizeFor(audio.sampleRate);
+      analyser.smoothingTimeConstant = 0;
+      // A silent path to the output keeps Safari pulling samples through the analyser.
+      const sink = audio.createGain();
+      sink.gain.value = 0;
+      source.connect(analyser);
+      analyser.connect(sink);
+      sink.connect(audio.destination);
+      this.nodes = [source, analyser, sink];
+      this.analyser = analyser;
+      this.buffer = new Float32Array(analyser.fftSize);
+    } catch {
       this.stop();
       this.status = "unavailable";
       return this.status;
     }
-    this.source = audio.createMediaStreamSource(this.stream);
-    this.analyser = audio.createAnalyser();
-    this.analyser.fftSize = 8192;
-    this.analyser.smoothingTimeConstant = 0;
-    this.source.connect(this.analyser);
+    stream.getAudioTracks().forEach((track) =>
+      track.addEventListener("ended", () => {
+        if (session !== this.session) return;
+        this.stop();
+        this.onEnded?.();
+      }),
+    );
     this.status = "listening";
-    this.smoother.reset();
-    this.tick();
+    this.pipeline.reset();
+    this.timer = setInterval(this.tick, ANALYSIS_INTERVAL_MS);
     return this.status;
   }
 
   stop() {
-    if (this.frame) cancelAnimationFrame(this.frame);
-    this.frame = 0;
-    this.source?.disconnect();
-    this.analyser?.disconnect();
+    this.session += 1;
+    if (this.timer != null) clearInterval(this.timer);
+    this.timer = null;
+    this.nodes.forEach((node) => node.disconnect());
+    this.nodes = [];
     this.stream?.getTracks().forEach((track) => track.stop());
-    this.source = null;
     this.analyser = null;
+    this.buffer = null;
     this.stream = null;
-    this.smoother.reset();
-    if (this.status === "listening") this.status = "idle";
+    this.ignoreUntil = 0;
+    this.pipeline.reset();
+    this.status = "idle";
   }
 
   private tick = () => {
-    if (!this.analyser || this.status !== "listening") return;
-    const buffer = new Float32Array(this.analyser.fftSize);
-    this.analyser.getFloatTimeDomainData(buffer);
-    const level = rms(buffer);
+    if (!this.analyser || !this.buffer || this.status !== "listening") return;
+    this.analyser.getFloatTimeDomainData(this.buffer);
     const now = performance.now();
     if (now < this.ignoreUntil) {
-      this.listener?.(null, level);
-    } else {
-      const sampleRate = this.analyser.context.sampleRate;
-      const reading = detectPitch(buffer, sampleRate, PITCH_MIN_HZ, PITCH_MAX_HZ);
-      const tracked = this.smoother.push(reading?.frequency ?? null, reading?.confidence ?? 0, now);
-      this.listener?.(tracked ? { frequency: tracked.frequency, confidence: tracked.confidence } : null, level);
+      this.listener?.(null, rms(this.buffer));
+      return;
     }
-    this.frame = requestAnimationFrame(this.tick);
+    const { pitch, level } = this.pipeline.process(this.buffer, this.analyser.context.sampleRate, now);
+    this.listener?.(pitch, level);
   };
 }
 

@@ -1,9 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">
-  <rect width="40" height="40" rx="9" fill="#0D1014"/>
-  <rect x="6" y="10" width="28" height="20" rx="3" fill="#2a1c14" stroke="#d8ab63" stroke-width="1.2"/>
-  <line x1="12" y1="13" x2="12" y2="27" stroke="#e2c79a" stroke-width="1.6"/>
-  <line x1="17.5" y1="13" x2="17.5" y2="27" stroke="#e2c79a" stroke-width="1.3"/>
-  <line x1="23" y1="13" x2="23" y2="27" stroke="#eceeef" stroke-width="1"/>
-  <line x1="28" y1="13" x2="28" y2="27" stroke="#eceeef" stroke-width="0.8"/>
-  <circle cx="20" cy="20" r="2.3" fill="#f3ead6"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs>
+<linearGradient id="wood" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#3A2114"/><stop offset=".5" stop-color="#6E3F25"/><stop offset="1" stop-color="#341D12"/></linearGradient>
+<linearGradient id="woodv" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3A2114"/><stop offset=".15" stop-color="#5A3320"/><stop offset=".5" stop-color="#7A4528"/><stop offset=".85" stop-color="#5C3420"/><stop offset="1" stop-color="#2E1A10"/></linearGradient>
+<linearGradient id="metal" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#6D7276"/><stop offset=".35" stop-color="#F4F1EA"/><stop offset=".65" stop-color="#C5C8CA"/><stop offset="1" stop-color="#5C6164"/></linearGradient>
+<radialGradient id="pearl" cx=".38" cy=".32" r=".7"><stop offset="0" stop-color="#FFFDF6"/><stop offset=".6" stop-color="#F0E4C8"/><stop offset="1" stop-color="#CBB892"/></radialGradient>
+<radialGradient id="tile" cx=".5" cy=".1" r="1"><stop offset="0" stop-color="#2A2F38"/><stop offset=".6" stop-color="#14181E"/><stop offset="1" stop-color="#0D1014"/></radialGradient></defs><rect width="64" height="64" rx="14" fill="url(#tile)"/><g transform="translate(-2.5600000000000023 -2.5600000000000023) scale(1.08)">
+<rect x="11" y="6" width="42" height="52" rx="6" fill="url(#wood)" stroke="#D8AB63" stroke-width="2"/>
+<path d="M12 23h40M12 41h40" stroke="#D9D6CF" stroke-width="2.2"/>
+<path d="M22 7v50" stroke="#E2C79A" stroke-width="3"/>
+<path d="M32 7v50" stroke="#E2C79A" stroke-width="2.2"/>
+<path d="M42 7v50" stroke="#ECEEEF" stroke-width="1.6"/>
+<circle cx="22" cy="32" r="8" fill="#D8AB63" stroke="#1A140C" stroke-width="1.8"/>
+<circle cx="42" cy="14.8" r="6.8" fill="#38D9B4" stroke="#1A140C" stroke-width="1.8"/>
+<circle cx="22" cy="32" r="2.6" fill="#1A140C"/></g></svg>

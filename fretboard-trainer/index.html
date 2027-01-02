@@ -4,26 +4,58 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Fretboard Trainer</title>
-    <meta name="description" content="Learn every note on the guitar neck. Explore, train, practice, and keep time with a studio-grade fretboard trainer." />
+    <meta name="description" content="Learn every note on the guitar neck. Drill notes and intervals, tune up, and practice pentatonic scales, chords, and rock licks. Free, no account." />
     <meta name="theme-color" content="#0D1014" />
     <meta name="color-scheme" content="dark light" />
-    <meta property="og:type" content="website" />
-    <meta property="og:title" content="Fretboard Trainer" />
-    <meta property="og:description" content="A premium guitar fretboard trainer with Explore, Train, Practice, and Progress." />
     <link rel="canonical" href="https://trainer.murtazaagha.com/" />
-    <meta property="og:url" content="https://trainer.murtazaagha.com/" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Fretboard Trainer" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:title" content="Fretboard Trainer: learn every note on the neck" />
+    <meta property="og:description" content="Drill notes and intervals, tune up, and practice pentatonic scales, chords, and rock licks. Free, no account." />
+    <meta property="og:url" content="https://trainer.murtazaagha.com" />
     <meta property="og:image" content="https://trainer.murtazaagha.com/og-image.png" />
+    <meta property="og:image:type" content="image/png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Fretboard Trainer beside a guitar neck showing the A minor pentatonic box." />
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Fretboard Trainer: learn every note on the neck" />
+    <meta name="twitter:description" content="Drill notes and intervals, tune up, and practice pentatonic scales, chords, and rock licks. Free, no account." />
     <meta name="twitter:image" content="https://trainer.murtazaagha.com/og-image.png" />
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="twitter:image:alt" content="Fretboard Trainer beside a guitar neck showing the A minor pentatonic box." />
+
+    <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180" />
     <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Fretboard" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="format-detection" content="telephone=no" />
+
+    <style>html{background:#0d1014}html[data-theme="light"]{background:#f3efe6}</style>
+    <script>
+      // Apply the saved theme before first paint so the app doesn't flash.
+      try {
+        var q = new URLSearchParams(location.search).get("theme");
+        var p = (JSON.parse(localStorage.getItem("fretboard-trainer.studio.v1") || "{}") || {}).prefs || {};
+        var t = q === "light" || q === "dark" ? q : p.theme;
+        if (t !== "light" && t !== "dark") t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        document.documentElement.dataset.theme = t;
+        if (p.textSize) document.documentElement.dataset.textSize = p.textSize;
+        document.querySelector('meta[name="theme-color"]').content = t === "dark" ? "#0D1014" : "#F3EFE6";
+      } catch (e) {}
+    </script>
+    <link rel="preload" href="/fonts/DMSans-normal-400.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/DMSans-normal-600.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="/fonts/fonts.css" />
   </head>
   <body>
     <div id="root"></div>
+    <noscript>Fretboard Trainer needs JavaScript turned on.</noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
