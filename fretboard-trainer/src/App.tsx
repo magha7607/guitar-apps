@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 
 import { FilterSheet } from "./components/FilterSheet";
 import { Fretboard, type CellMark } from "./components/Fretboard";
 import { Logo } from "./components/Logo";
+import { MetronomeMark } from "./components/MetronomeMark";
 import { playFeedback, pluck, setClickVolume, setNoteVolume } from "./audio/engine";
 import { METERS, metronome } from "./audio/metronome";
 import {
@@ -33,7 +34,9 @@ import {
   saveStore,
   todayKey,
   weakestCells,
+  TEXT_SIZES,
   type Store,
+  type TextSizePref,
   type ThemePref,
 } from "./storage/progress";
 
@@ -95,6 +98,10 @@ export default function App() {
     document.documentElement.dataset.theme = theme;
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "dark" ? "#0D1014" : "#F3EFE6");
   }, [theme]);
+
+  useEffect(() => {
+    document.documentElement.dataset.textSize = store.prefs.textSize;
+  }, [store.prefs.textSize]);
 
   useEffect(() => {
     const onHash = () => {
@@ -194,15 +201,19 @@ export default function App() {
             <span className="sound-label">{store.prefs.sound ? "Sound on" : "Sound off"}</span>
           </button>
           <div className="metro-chip">
-            <button type="button" className="quiet metro-bpm" onClick={() => setMetroOpen(true)} aria-label={`Metronome ${store.prefs.metroBpm} BPM`}><b>{store.prefs.metroBpm}</b></button>
+            <button type="button" className="quiet metro-bpm" onClick={() => setMetroOpen(true)} aria-label={`Metronome, ${store.prefs.metroBpm} BPM`}>
+              <MetronomeMark />
+              <b>{store.prefs.metroBpm}</b>
+            </button>
             <span className="beats" aria-hidden="true">
               {Array.from({ length: store.prefs.metroMeter }, (_, i) => (
                 <i key={i} className={beat === i + 1 ? "on" : ""} />
               ))}
             </span>
-            <button type="button" className="quiet" onClick={toggleMetro}>{running ? "Pause" : "Play"}</button>
-            <button type="button" className="quiet metro-open" onClick={() => setMetroOpen(true)}>Open</button>
+            <button type="button" className="quiet" onClick={toggleMetro} aria-label={running ? "Pause metronome" : "Play metronome"}>{running ? "Pause" : "Play"}</button>
+            <button type="button" className="quiet metro-open" onClick={() => setMetroOpen(true)} aria-label="Open metronome">Open</button>
           </div>
+          <TextSizeSwitch value={store.prefs.textSize} onChange={(textSize) => setStore((s) => ({ ...s, prefs: { ...s.prefs, textSize } }))} />
           <ThemeSwitch value={store.prefs.theme} onChange={(themePref) => setStore((s) => ({ ...s, prefs: { ...s.prefs, theme: themePref } }))} />
         </div>
       </header>
@@ -237,6 +248,19 @@ export default function App() {
         ))}
       </nav>
     </div>
+  );
+}
+
+function TextSizeSwitch({ value, onChange }: { value: TextSizePref; onChange: (v: TextSizePref) => void }) {
+  return (
+    <label className="text-size">
+      <span>Text size</span>
+      <select value={value} aria-label="Text size" onChange={(event) => onChange(event.target.value as TextSizePref)}>
+        {TEXT_SIZES.map((item) => (
+          <option key={item.id} value={item.id}>{item.label}</option>
+        ))}
+      </select>
+    </label>
   );
 }
 
@@ -830,9 +854,9 @@ function PickingDiagram({ play }: { play: (s: number, f: number) => void }) {
               strokeLinejoin="round"
             />
             <circle cx={x} cy="82" r="15" fill={down ? "#38d9b4" : "#f3ead6"} stroke="#3c261a" strokeWidth="1.5" />
-            <text x={x} y="82" textAnchor="middle" dominantBaseline="central" fill={down ? "#06241c" : "#2a1c12"} fontFamily="DM Sans, sans-serif" fontSize="13" fontWeight="700">0</text>
-            <text className="picking-label" x={x} y="124" textAnchor="middle" fontFamily="DM Sans, sans-serif" fontSize="12">{down ? "Down" : "Up"}</text>
-            <text className="picking-count" x={x} y="148" textAnchor="middle" fontFamily="DM Sans, sans-serif" fontSize="12">{down ? String(i / 2 + 1) : "and"}</text>
+            <text className="picking-fret" x={x} y="82" textAnchor="middle" dominantBaseline="central" fill={down ? "#06241c" : "#2a1c12"} fontFamily="DM Sans, sans-serif" fontWeight="700">0</text>
+            <text className="picking-label" x={x} y="124" textAnchor="middle" fontFamily="DM Sans, sans-serif">{down ? "Down" : "Up"}</text>
+            <text className="picking-count" x={x} y="148" textAnchor="middle" fontFamily="DM Sans, sans-serif">{down ? String(i / 2 + 1) : "and"}</text>
           </g>
         );
       })}
@@ -858,7 +882,7 @@ function MetronomeView(props: {
     <section className="panel">
       <div className="row">
         <div>
-          <p className="kicker">Metronome</p>
+          <p className="kicker metro-kicker"><MetronomeMark /></p>
           <h1>Keep the time honest</h1>
         </div>
         <button type="button" className="quiet" onClick={props.onClose}>Back</button>
@@ -883,7 +907,9 @@ function MetronomeView(props: {
               const bpm = metronome.tap();
               setStore((s) => ({ ...s, prefs: { ...s.prefs, metroBpm: bpm } }));
             }}>Tap tempo</button>
-            <button type="button" className="primary" onClick={props.onToggle}>{props.running ? "Pause" : "Play"}</button>
+            <button type="button" className="primary" onClick={props.onToggle} aria-label={props.running ? "Pause metronome" : "Play metronome"}>
+              <MetronomeMark label={props.running ? "Pause" : "Play"} />
+            </button>
           </div>
           <label className="stats" style={{ display: "block", marginTop: 12 }}>
             Tempo

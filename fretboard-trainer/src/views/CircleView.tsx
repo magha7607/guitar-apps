@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { Fretboard } from "../components/Fretboard";
+import { MetronomeMark } from "../components/MetronomeMark";
 import { pluck } from "../audio/engine";
 import { metronome } from "../audio/metronome";
 import { chordForName } from "../music/chords";
@@ -207,7 +208,7 @@ export function CircleView({
             beatCount.current = 0;
             setChordIndex(0);
             onToggleMetro();
-          }}>{running ? "Stop metronome" : "Play with metronome"}</button>
+          }} aria-label={running ? "Stop metronome" : "Play with metronome"}><MetronomeMark label={running ? "Stop metronome" : "Play with metronome"} /></button>
 
           <h3>Simple solo</h3>
           <p className="stats">{solo.scale} in {activeKey}. Original beginner line, not a song transcription.</p>

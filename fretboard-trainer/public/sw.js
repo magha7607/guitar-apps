@@ -1,4 +1,4 @@
-const CACHE = "fretboard-studio-v11";
+const CACHE = "fretboard-studio-v12";
 const PRECACHE = [
   "/",
   "/index.html",

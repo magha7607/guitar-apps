@@ -3,7 +3,15 @@ import type { RangeId, Spelling } from "../music/theory";
 const KEY = "fretboard-trainer.studio.v1";
 
 export type ThemePref = "system" | "dark" | "light";
+export type TextSizePref = "small" | "default" | "large" | "xlarge";
 export type OrientationPref = "auto" | "horizontal" | "vertical";
+
+export const TEXT_SIZES: { id: TextSizePref; label: string }[] = [
+  { id: "small", label: "Small" },
+  { id: "default", label: "Default" },
+  { id: "large", label: "Large" },
+  { id: "xlarge", label: "Extra large" },
+];
 
 export type SessionRecord = {
   id: string;
@@ -17,6 +25,7 @@ export type SessionRecord = {
 
 export type Prefs = {
   theme: ThemePref;
+  textSize: TextSizePref;
   spelling: Spelling;
   sound: boolean;
   haptics: boolean;
@@ -48,6 +57,7 @@ export type Store = {
 
 export const defaultPrefs: Prefs = {
   theme: "system",
+  textSize: "default",
   spelling: "sharps",
   sound: true,
   haptics: true,
@@ -79,6 +89,10 @@ function emptyStore(): Store {
   };
 }
 
+export function normalizeTextSize(value: unknown): TextSizePref {
+  return TEXT_SIZES.some((item) => item.id === value) ? (value as TextSizePref) : "default";
+}
+
 export function loadStore(): Store {
   try {
     const raw = localStorage.getItem(KEY);
@@ -88,7 +102,12 @@ export function loadStore(): Store {
     return {
       ...base,
       ...parsed,
-      prefs: { ...base.prefs, ...(parsed.prefs || {}), strings: parsed.prefs?.strings?.slice() || base.prefs.strings },
+      prefs: {
+        ...base.prefs,
+        ...(parsed.prefs || {}),
+        strings: parsed.prefs?.strings?.slice() || base.prefs.strings,
+        textSize: normalizeTextSize(parsed.prefs?.textSize),
+      },
       asked: parsed.asked?.length === 96 ? parsed.asked : base.asked,
       right: parsed.right?.length === 96 ? parsed.right : base.right,
       misses: parsed.misses?.length === 96 ? parsed.misses : base.misses,
