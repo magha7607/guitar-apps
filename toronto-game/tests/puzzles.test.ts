@@ -1,77 +1,78 @@
 import { describe, expect, it } from "vitest";
 import {
-  BACKSTAGE_ANSWER,
-  cartTotal,
-  checkBackstage,
-  checkOutfit,
-  checkPattern,
-  salePrice,
-  SHOP_ITEMS,
-  tryDeliver,
-  tryFilmShot,
-} from "../src/game/puzzles";
-import { defaultSave, loadSave, writeSave } from "../src/game/save";
+  checkCode, checkDelivery, checkOrder, checkOutfit, checkShot, clock, expectedLanterns, flashSale, makeChart,
+  outfitSolutions, outfitStats, puzzlesFor, tvQuiz,
+} from "../src/core/puzzles";
+import { START_MONEY } from "../src/core/save";
+import { CLUE_IDS, DIFFICULTIES } from "../src/core/types";
 
-describe("shop math", () => {
-  it("applies marked discounts", () => {
-    const tee = SHOP_ITEMS.find((item) => item.id === "star-tee");
-    const boots = SHOP_ITEMS.find((item) => item.id === "star-boots");
-    expect(tee && salePrice(tee)).toBe(24);
-    expect(boots && salePrice(boots)).toBe(40);
+const seeds = Array.from({ length: 60 }, (_, i) => i * 104729 + 7);
+
+describe.each(DIFFICULTIES)("puzzles on %s", (d) => {
+  it("always has an affordable outfit, and harder levels have fewer", () => {
+    for (const seed of seeds) {
+      const p = puzzlesFor(seed, d).outfit;
+      for (const s of p.shelf) expect(Number.isInteger(s.sale)).toBe(true);
+      expect(p.budget).toBeLessThanOrEqual(START_MONEY);
+      const sols = outfitSolutions(p).filter((c) => checkOutfit(p, c.ids, START_MONEY, c.total).ok);
+      expect(sols.length).toBeGreaterThan(0);
+      if (d === "expert") expect(sols.length).toBeLessThan(12);
+    }
   });
 
-  it("accepts a sparkle outfit inside the budget", () => {
-    const cart = ["star-tee", "weekend-shorts", "ribbon-flats"];
-    expect(cartTotal(cart)).toBe(62);
-    expect(checkOutfit(cart, 80).ok).toBe(true);
+  it("generates consistent orderings", () => {
+    for (const seed of seeds) {
+      const p = puzzlesFor(seed, d);
+      expect(new Set(p.viral.order).size).toBe(p.viral.order.length);
+      expect(p.viral.rules.length).toBeGreaterThan(0);
+      expect(p.schedule.rules.length).toBeGreaterThan(0);
+      expect(p.route.notes).toHaveLength(p.route.order.length);
+      for (let i = 1; i < p.route.order.length; i += 1) expect(p.route.times[p.route.order[i]]).toBeGreaterThan(p.route.times[p.route.order[i - 1]]);
+      expect(checkOrder(p.edit.answer, p.edit.scenes).ok).toBe(false);
+      expect(checkOrder(p.schedule.answer, p.schedule.answer).ok).toBe(true);
+      expect(Number.isInteger(p.code.answer)).toBe(true);
+    }
   });
 
-  it("rejects a plain outfit and an over-budget bag", () => {
-    expect(checkOutfit(["cloud-tee", "city-jeans", "ribbon-flats"], 80).ok).toBe(false);
-    expect(checkOutfit(["star-tee", "city-jeans", "street-sneakers"], 80).ok).toBe(false);
-  });
-});
-
-describe("mission rules", () => {
-  it("requires viral shots in clue order and facing the landmark", () => {
-    expect(tryFilmShot([], "square", true).ok).toBe(false);
-    expect(tryFilmShot([], "needle", false).ok).toBe(false);
-    const first = tryFilmShot([], "needle", true);
-    expect(first.ok).toBe(true);
-  });
-
-  it("requires deliveries in showtime order", () => {
-    expect(tryDeliver([], "whitby").ok).toBe(false);
-    const first = tryDeliver([], "ridge");
-    expect(first.ok).toBe(true);
-    if (first.ok) expect(tryDeliver(first.delivered, "whitby").ok).toBe(true);
-  });
-
-  it("checks the backstage formula and lantern patterns", () => {
-    expect(BACKSTAGE_ANSWER).toBe(11);
-    expect(checkBackstage(11, 2).ok).toBe(false);
-    expect(checkBackstage(11, 3).ok).toBe(true);
-    expect(checkPattern(0, [0, 2, 1])).toBe(true);
-    expect(checkPattern(0, [0, 1, 2])).toBe(false);
+  it("makes valid quizzes and charts", () => {
+    for (const seed of seeds.slice(0, 20)) {
+      for (const q of [...flashSale(seed, d), ...tvQuiz(seed)]) {
+        expect(q.answer).toBeGreaterThanOrEqual(0);
+        expect(new Set(q.options).size).toBe(q.options.length);
+        expect(q.options.length).toBeGreaterThanOrEqual(3);
+      }
+      expect(makeChart(seed, d).length).toBeGreaterThan(20);
+    }
   });
 });
 
-describe("save data", () => {
-  it("round-trips through localStorage", () => {
-    const store = new Map<string, string>();
-    const fake = {
-      getItem: (key: string) => store.get(key) ?? null,
-      setItem: (key: string, value: string) => {
-        store.set(key, value);
-      },
-      removeItem: (key: string) => {
-        store.delete(key);
-      },
-    };
-    Object.defineProperty(globalThis, "localStorage", { value: fake, configurable: true });
-    const data = defaultSave();
-    data.followers = 44;
-    writeSave(data);
-    expect(loadSave()?.followers).toBe(44);
+describe("rules", () => {
+  const p = puzzlesFor(42, "classic");
+  it("varies between seeds and repeats for the same seed", () => {
+    const sigs = new Set(seeds.map((s) => JSON.stringify(puzzlesFor(s, "classic").route.order)));
+    expect(sigs.size).toBeGreaterThan(8);
+    expect(puzzlesFor(42, "classic")).toEqual(p);
+  });
+  it("requires the player to compute the total", () => {
+    const total = outfitStats(p.outfit, p.outfit.example).total;
+    expect(checkOutfit(p.outfit, p.outfit.example, 100).ok).toBe(false);
+    expect(checkOutfit(p.outfit, p.outfit.example, 100, total + 1).ok).toBe(false);
+    expect(checkOutfit(p.outfit, p.outfit.example, 100, total).ok).toBe(true);
+    expect(checkOutfit(p.outfit, [], 100, 0).ok).toBe(false);
+  });
+  it("enforces shot and delivery order", () => {
+    const [a, b] = p.viral.order;
+    expect(checkShot(p.viral, [], b, true).ok).toBe(false);
+    expect(checkShot(p.viral, [], a, false).ok).toBe(false);
+    expect(checkShot(p.viral, [], a, true).ok).toBe(true);
+    expect(checkDelivery(p.route, [], p.route.order[1]).ok).toBe(false);
+    expect(checkDelivery(p.route, [], p.route.order[0]).ok).toBe(true);
+  });
+  it("checks codes and reversed lanterns", () => {
+    expect(checkCode(p.code, ["square"], p.code.answer).ok).toBe(false);
+    expect(checkCode(p.code, [...CLUE_IDS], p.code.answer + 1).ok).toBe(false);
+    expect(checkCode(p.code, [...CLUE_IDS], p.code.answer).ok).toBe(true);
+    expect(expectedLanterns({ seq: [0, 1, 2], reverse: true })).toEqual([2, 1, 0]);
+    expect(clock(13 * 60 + 5)).toBe("1:05 p.m.");
   });
 });
