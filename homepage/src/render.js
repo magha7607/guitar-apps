@@ -108,11 +108,12 @@ export function renderBody() {
 
 <div class="intro" id="intro" role="dialog" aria-modal="true" aria-labelledby="intro-title">
   <div class="intro-inner">
+    <svg class="intro-chute" viewBox="0 0 80 80" aria-hidden="true" focusable="false"><path d="M6 34C6-4 74-4 74 34Q65 28 57 34Q48 28 40 34Q32 28 23 34Q15 28 6 34Z" fill="#ffb547"/><path d="M40 6C30 10 24 20 23 34Q32 28 40 34ZM40 6C50 10 56 20 57 34Q48 28 40 34Z" fill="#fff1d6"/><path d="M8 34 40 64 72 34M24 34l16 30 16-30" stroke="#f4ecff" stroke-width="1.5" fill="none"/><circle cx="40" cy="64" r="5" fill="#f4ecff"/><rect x="35" y="69" width="10" height="10" rx="4" fill="#f4ecff"/></svg>
     <p class="intro-kicker">Now entering</p>
     <h2 class="intro-title" id="intro-title">The Greater Toronto Area</h2>
     <div class="intro-alt" aria-hidden="true"><span id="intro-alt">1,500</span><small>m</small></div>
     <div class="intro-bar" aria-hidden="true"><span></span></div>
-    <p class="intro-tip">Tip: the safe zone is wherever dinner is ready by 8.</p>
+    <p class="intro-tip">Tip: the safe zone is wherever dinner is ready by&nbsp;8.</p>
     <button type="button" class="btn btn-ghost intro-skip" id="intro-skip">Skip intro</button>
   </div>
 </div>

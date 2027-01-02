@@ -49,7 +49,7 @@ function endIntro() {
 }
 
 function startIntro() {
-  const ms = window.matchMedia('(max-width: 700px)').matches ? 1400 : 2200;
+  const ms = window.matchMedia('(max-width: 700px)').matches ? 1300 : 2000;
   root.style.setProperty('--intro-ms', `${ms}ms`);
   root.classList.add('intro-on');
   page.inert = true;
