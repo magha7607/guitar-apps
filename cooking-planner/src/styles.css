@@ -317,7 +317,7 @@ details.panel[open] { padding-bottom: 16px; }
   position: fixed; left: 50%; transform: translateX(-50%); bottom: 0; width: min(var(--app), 100%); z-index: 10;
   height: var(--tabbar); display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
   padding: 4px max(4px, var(--safe-r)) max(6px, var(--safe-b)) max(4px, var(--safe-l));
-  background: var(--bg); background: color-mix(in srgb, var(--bg) 90%, transparent);
+  background: var(--bg); background: color-mix(in srgb, var(--bg) 96%, transparent);
   -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); border-top: 1px solid var(--line);
 }
 .tab { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: var(--mute); font-size: clamp(11px, 0.75rem, 13px); border-radius: 12px; min-width: 0; }
@@ -327,10 +327,11 @@ details.panel[open] { padding-bottom: 16px; }
 .tab:focus-visible { outline-offset: -2px; }
 
 .toast-region { position: fixed; z-index: 45; left: 50%; transform: translateX(-50%); bottom: calc(var(--tabbar) + 10px); width: min(calc(var(--app) - 32px), calc(100% - 32px)); pointer-events: none; }
+.app.docked .toast-region { bottom: calc(var(--tabbar) + 74px); }
 .cooking .toast-region { bottom: calc(96px + var(--safe-b)); }
-.toast { pointer-events: auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; background: var(--ink); color: var(--bg); padding: 4px 8px 4px 16px; border-radius: 14px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3); animation: fade 0.15s ease; font-weight: 550; }
+.toast { pointer-events: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; background: var(--ink); color: var(--bg); padding: 4px 8px 4px 16px; border-radius: 14px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3); animation: fade 0.15s ease; font-weight: 550; }
 .toast span { padding: 8px 8px 8px 0; }
-.toast button { flex: none; min-height: 44px; min-width: 56px; padding: 0 12px; border: 0; border-radius: 10px; background: var(--bg); color: var(--ink); font-weight: 700; }
+.toast button { pointer-events: auto; flex: none; min-height: 44px; min-width: 56px; padding: 0 12px; border: 0; border-radius: 10px; background: var(--bg); color: var(--ink); font-weight: 700; }
 
 .onboard { padding: 22px 18px; }
 .welcome-art { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 8px 0 12px; }

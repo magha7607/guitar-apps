@@ -138,12 +138,12 @@ export function WeekStats({ plan }: { plan: DayPlan[] }) {
   if (s.meals === 0) return null;
   return (
     <section aria-label="Week at a glance">
-    <dl className="stats">
-      <div><dt>Avg protein</dt><dd>{s.avgProtein} g</dd></div>
-      <div><dt>Vegetables</dt><dd>{s.vegetables}</dd></div>
-      <div><dt>Meatless</dt><dd>{s.meatless}/{s.meals}</dd></div>
-      <div><dt>Avg cook</dt><dd>{s.avgMinutes} min</dd></div>
-    </dl>
+      <dl className="stats">
+        <div><dt>Avg protein</dt><dd>{s.avgProtein} g</dd></div>
+        <div><dt>Vegetables</dt><dd>{s.vegetables}</dd></div>
+        <div><dt>Meatless</dt><dd>{s.meatless}/{s.meals}</dd></div>
+        <div><dt>Avg cook</dt><dd>{s.avgMinutes} min</dd></div>
+      </dl>
     </section>
   );
 }

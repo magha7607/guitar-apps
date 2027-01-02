@@ -20,7 +20,6 @@ const ICONS = {
   back: "M19 12H7m4-6-6 6 6 6",
   search: "M17.5 11a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0zM16 16l4 4",
   check: "M5 12.5l4.5 4.5L19 7.5",
-  lock: "M8 11V8a4 4 0 0 1 8 0v3M6 11h12v9H6z",
   swap: "M7 7h12l-3-3M17 17H5l3 3",
   bolt: "M13 3L5 14h6l-1 7 8-11h-6z",
   play: "M8 5l11 7-11 7z",

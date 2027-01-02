@@ -169,7 +169,7 @@ export default function App() {
 
   return (
     <NotifyContext.Provider value={notify}>
-      <div className={cooking ? "app cooking" : "app"}>
+      <div className={cooking ? "app cooking" : dest === "recipes" && selected ? "app docked" : "app"}>
         <a className="skip" href="#main" onClick={(e) => { e.preventDefault(); document.getElementById("main")?.focus(); }}>Skip to content</a>
         <div className="status-scrim" aria-hidden="true" />
         {!cooking && (
