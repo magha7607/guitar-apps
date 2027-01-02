@@ -1,670 +1,225 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { Fretboard, type Mark } from "@/components/Fretboard";
-import {
-  clickFeedback,
-  playChord,
-  playMidi,
-  playMidis,
-  setSoundOn,
-  startMetronome,
-  stopMetronome,
-  unlockAudio,
-} from "@/lib/audio";
-import {
-  UNITS,
-  expectedFindAll,
-  lessonUnlocked,
-  type Exercise,
-  type Lesson,
-} from "@/lib/curriculum";
-import {
-  BADGES,
-  emptyProgress,
-  levelForXp,
-  reviewNote,
-  todayStamp,
-  weakNotes,
-  xpIntoLevel,
-  type Progress,
-} from "@/lib/progress";
-import { riffById, soundingName, stepMidis, tabLines } from "@/lib/riffs";
-import { STRING_LABELS, midiAt, noteKey, noteName, pitchClass } from "@/lib/theory";
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
+import { PathView, type Track } from "@/components/PathView";
+import { plural } from "@/components/basics";
+import { setSoundOn, unlockAudio } from "@/lib/audio";
+import type { Lesson } from "@/lib/exercises";
+import { activeStreak, emptyExtras, emptyProgress, levelForXp, rollDay, todayStamp, type Progress } from "@/lib/progress";
+import { createSync, type SyncStatus } from "@/lib/sync";
+
+const Loading = () => <p className="muted center pad" role="status">Loading…</p>;
+const loadPlayer = () => import("@/components/LessonPlayer");
+const loadPractice = () => import("@/components/PracticeView");
+const loadYou = () => import("@/components/YouView");
+const LessonPlayer = lazy(loadPlayer);
+const PracticeView = lazy(loadPractice);
+const YouView = lazy(loadYou);
+const loadIntermediate = () => import("@/lib/intermediate");
 
 type Tab = "path" | "practice" | "you";
+const TABS: { id: Tab; label: string; icon: string }[] = [
+  { id: "path", label: "Path", icon: "M6 21a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM18 7a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM8 19h8a3.5 3.5 0 0 0 0-7H8a3.5 3.5 0 0 1 0-7h8" },
+  { id: "practice", label: "Practice", icon: "M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm11-2a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" },
+  { id: "you", label: "You", icon: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-8 9a8 8 0 0 1 16 0" },
+];
+
+const normalize = (p: Progress): Progress => ({ ...p, extras: { ...emptyExtras(), ...p.extras } });
+
+async function request(init?: RequestInit): Promise<Progress> {
+  const res = await fetch("/api/progress", { cache: "no-store", ...init });
+  if (!res.ok) throw Object.assign(new Error("request failed"), { status: res.status });
+  return normalize((await res.json()) as Progress);
+}
 
 export function GuitarApp() {
-  const [progress, setProgress] = useState<Progress>(emptyProgress());
-  const [ready, setReady] = useState(false);
-  const [error, setError] = useState("");
+  const [progress, setProgress] = useState<Progress>(emptyProgress);
+  const [load, setLoad] = useState<"loading" | "ready" | "error" | "signed-out">("loading");
+  const [guest, setGuest] = useState(false);
+  const guestRef = useRef(false);
+  const [openFailed, setOpenFailed] = useState(false);
+  const opening = useRef(0);
+  const [sync, setSyncStatus] = useState<SyncStatus>("idle");
   const [tab, setTab] = useState<Tab>("path");
-  const [lesson, setLesson] = useState<Lesson | null>(null);
+  const [track, setTrack] = useState<Track>("main");
+  const [open, setOpen] = useState<{ lesson: Lesson; key: number } | null>(null);
+  const [today, setToday] = useState("");
+  const latest = useRef(progress);
+  const opener = useRef<HTMLElement | null>(null);
 
-  useEffect(() => {
-    const unlock = () => {
-      void unlockAudio();
-    };
-    window.addEventListener("pointerdown", unlock, { once: true });
-    if ("serviceWorker" in navigator) {
-      void navigator.serviceWorker.register("/sw.js");
-    }
-    void fetch("/api/progress")
-      .then(async (response) => {
-        if (!response.ok) throw new Error("Could not load progress");
-        return (await response.json()) as Progress;
-      })
-      .then((data) => {
-        setProgress(data);
-        setSoundOn(data.soundOn);
-        setReady(true);
-      })
-      .catch(() => {
-        setError("Progress could not be loaded. Check the connection and reload.");
-        setReady(true);
-      });
-    return () => window.removeEventListener("pointerdown", unlock);
+  const apply = useCallback((p: Progress) => {
+    latest.current = p;
+    setSoundOn(p.soundOn);
+    setProgress(p);
   }, []);
 
-  async function save(next: Progress) {
-    setProgress(next);
-    setSoundOn(next.soundOn);
-    const response = await fetch("/api/progress", {
-      method: "PUT",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ ...next, dailyDate: todayStamp() }),
-    });
-    if (!response.ok) {
-      setError("Progress did not save. It will retry on the next answer.");
-      return;
-    }
-    const saved = (await response.json()) as Progress;
-    setProgress(saved);
-    setError("");
-  }
+  const queue = useRef<ReturnType<typeof createSync> | null>(null);
+  queue.current ??= createSync(
+    async (p) => {
+      if (!guestRef.current) return request({ method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(p) });
+      // Guests have no account to save to, so progress lasts only for this visit.
+      const { badgesFor } = await import("@/lib/merge");
+      return { ...p, badges: badgesFor(p) };
+    },
+    apply,
+    setSyncStatus,
+  );
 
-  if (!ready) {
+  const update = useCallback((change: (p: Progress) => Progress) => {
+    const next = change(rollDay(latest.current, todayStamp()));
+    apply(next);
+    return queue.current!.save(next);
+  }, [apply]);
+  const retrySave = useCallback(() => void queue.current!.retry(), []);
+
+  const fetchProgress = useCallback(async () => {
+    setLoad("loading");
+    try {
+      apply(await request());
+      setLoad("ready");
+    } catch (e) {
+      setLoad((e as { status?: number }).status === 401 ? "signed-out" : "error");
+    }
+  }, [apply]);
+
+  useEffect(() => {
+    const unlock = () => void unlockAudio();
+    window.addEventListener("click", unlock, { once: true });
+    if ("serviceWorker" in navigator && process.env.NODE_ENV === "production") {
+      navigator.serviceWorker.register("/sw.js").catch(() => undefined);
+    }
+    try {
+      if (localStorage.getItem("fret-path-track") === "advanced") setTrack("advanced");
+    } catch { /* storage unavailable */ }
+    setToday(todayStamp());
+    void fetchProgress();
+    const refresh = () => {
+      setToday(todayStamp());
+      if (document.visibilityState === "visible") void queue.current!.retry();
+    };
+    const online = () => void queue.current!.retry();
+    const warn = (e: BeforeUnloadEvent) => { if (queue.current!.hasPending()) e.preventDefault(); };
+    const clock = setInterval(() => setToday(todayStamp()), 60_000);
+    document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("online", online);
+    window.addEventListener("beforeunload", warn);
+    return () => {
+      clearInterval(clock);
+      window.removeEventListener("click", unlock);
+      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("online", online);
+      window.removeEventListener("beforeunload", warn);
+    };
+  }, [fetchProgress]);
+
+  useEffect(() => {
+    if (load !== "ready") return;
+    // Fetch the other screens early so switching tabs is instant.
+    const t = setTimeout(() => void Promise.all([loadPlayer(), loadPractice(), loadYou(), loadIntermediate()]).catch(() => undefined), 800);
+    return () => clearTimeout(t);
+  }, [load]);
+
+  const chooseTrack = (t: Track) => {
+    setTrack(t);
+    try { localStorage.setItem("fret-path-track", t); } catch { /* storage unavailable */ }
+  };
+
+  const openLesson = useCallback(async (lesson: Lesson) => {
+    if (!document.querySelector(".lesson")) opener.current = document.activeElement as HTMLElement | null;
+    void unlockAudio();
+    const ticket = ++opening.current;
+    setOpenFailed(false);
+    let full: Lesson | undefined = lesson;
+    if (lesson.exercises.length === 0 && !lesson.mode) {
+      full = await loadIntermediate().then((m) => m.intermediateLesson(lesson.id), () => undefined);
+      if (ticket !== opening.current) return;
+      if (!full) {
+        setOpen(null);
+        setOpenFailed(true);
+        return;
+      }
+    }
+    const ready = full;
+    setOpen((cur) => ({ lesson: ready, key: (cur?.key ?? 0) + 1 }));
+  }, []);
+
+  const closeLesson = useCallback(() => {
+    opening.current++;
+    setOpen(null);
+    setToday(todayStamp());
+    requestAnimationFrame(() => (opener.current?.isConnected ? opener.current : document.getElementById("main"))?.focus({ preventScroll: true }));
+  }, []);
+
+  if (load !== "ready") {
     return (
-      <main className="app">
-        <p className="brand">Fret Path</p>
-        <p className="muted">Loading your path…</p>
+      <main className="app center-screen">
+        <h1 className="brand">Fret Path</h1>
+        {load === "loading" && <p className="muted" role="status">Loading your path…</p>}
+        {load === "error" && (
+          <div className="card stack" role="alert">
+            <h2>We couldn't load your progress</h2>
+            <p className="muted">Your saved progress is safe. Check your connection and try again.</p>
+            <button className="primary" onClick={() => void fetchProgress()}>Try again</button>
+          </div>
+        )}
+        {load === "signed-out" && (
+          <div className="card stack" role="alert">
+            <h2>You're signed out</h2>
+            <p className="muted">Saving progress needs a signed-in account. You can still practice as a guest for this visit.</p>
+            <button className="primary" onClick={() => { guestRef.current = true; setGuest(true); setLoad("ready"); }}>Practice as a guest</button>
+            <button className="ghost wide" onClick={() => window.location.reload()}>Reload</button>
+          </div>
+        )}
       </main>
     );
   }
 
+  const streak = activeStreak(progress, today);
   return (
     <>
-      <main className="app">
+      <div className="frame" inert={Boolean(open)}>
         <header className="topbar">
-          <div>
+          <div className="grow">
             <div className="brand">Fret Path</div>
-            <div className="muted">{progress.name ? `Hi, ${progress.name}` : "Guitar practice"}</div>
+            <div className="muted small ellipsis">Level {levelForXp(progress.xp)}{progress.name ? ` · ${progress.name}` : ""}</div>
           </div>
           <div className="statrow">
-            <span className="pill gold">{progress.streak} day</span>
+            <span className={`pill ${streak > 0 ? "gold" : "muted"}`} title="Current streak"><span aria-hidden="true" className={streak > 0 ? "" : "dim"}>🔥 </span>{plural(streak, "day")}<span className="sr-only"> streak</span></span>
             <span className="pill blue">{progress.xp} XP</span>
           </div>
         </header>
-        {progress.simulated && <p className="muted">Local preview uses a simulated sign-in.</p>}
-        {error && <p className="feedback bad">{error}</p>}
-        {tab === "path" && <PathView progress={progress} onOpen={setLesson} />}
-        {tab === "practice" && (
-          <PracticeView
-            progress={progress}
-            onStart={() =>
-              setLesson({
-                id: "review-session",
-                title: "Weak notes",
-                exercises: reviewExercises(progress),
-              })
-            }
-          />
-        )}
-        {tab === "you" && <YouView progress={progress} onToggle={() => void save({ ...progress, soundOn: !progress.soundOn })} />}
-      </main>
-      <nav className="nav">
-        <button className={tab === "path" ? "active" : ""} onClick={() => setTab("path")}>
-          Path
-        </button>
-        <button className={tab === "practice" ? "active" : ""} onClick={() => setTab("practice")}>
-          Practice
-        </button>
-        <button className={tab === "you" ? "active" : ""} onClick={() => setTab("you")}>
-          You
-        </button>
-      </nav>
-      {lesson && (
-        <LessonPlayer
-          lesson={lesson}
-          progress={progress}
-          onClose={() => setLesson(null)}
-          onSave={save}
-        />
-      )}
-    </>
-  );
-}
-
-function PathView({ progress, onOpen }: { progress: Progress; onOpen: (lesson: Lesson) => void }) {
-  return (
-    <section className="path">
-      <div className="card">
-        <strong>Level {levelForXp(progress.xp)}</strong>
-        <div className="bar" style={{ marginTop: 8 }}>
-          <span style={{ width: `${xpIntoLevel(progress.xp)}%` }} />
-        </div>
-        <p className="muted">
-          Today {progress.dailyDate === todayStamp() ? progress.dailyXp : 0} / {progress.dailyGoal} XP
-        </p>
-      </div>
-      {UNITS.map((unit) => {
-        const unlocked = progress.unlockedUnits.includes(unit.id) || unit.id === "low-e";
-        return (
-          <section className="unit" key={unit.id}>
-            <h2>{unit.title}</h2>
-            <p>{unit.subtitle}</p>
-            <div className="nodes">
-              {unit.lessons.map((lesson, index) => {
-                const done = progress.completedLessons.includes(lesson.id);
-                const open = unlocked && lessonUnlocked(lesson.id, progress.completedLessons);
-                return (
-                  <div className="node-wrap" key={lesson.id}>
-                    <button
-                      className={`node ${open ? "" : "locked"} ${done ? "done" : ""}`}
-                      style={{ background: open ? unit.accent : undefined }}
-                      disabled={!open}
-                      onClick={() => onOpen(lesson)}
-                      aria-label={`${lesson.title}${open ? "" : ", locked"}`}
-                    >
-                      {done ? "✓" : index + 1}
-                    </button>
-                    <div className="node-label">{lesson.title}</div>
-                  </div>
-                );
-              })}
+        <main className="app" id="main" tabIndex={-1}>
+          {tab === "path" && <h1 className="sr-only">Your learning path</h1>}
+          {guest && <p className="note small">Guest mode. Progress lasts until you leave or reload this page.</p>}
+          {openFailed && <p className="feedback bad" role="alert">That lesson couldn't load. Check your connection and try again.</p>}
+          {sync === "error" && !open && (
+            <div className="feedback bad split" role="alert">
+              <span>Your latest progress hasn't saved yet.</span>
+              <button className="ghost" onClick={retrySave}>Retry</button>
             </div>
-          </section>
-        );
-      })}
-    </section>
-  );
-}
-
-function PracticeView({ progress, onStart }: { progress: Progress; onStart: () => void }) {
-  const weak = weakNotes(progress.noteStats, todayStamp());
-  return (
-    <section>
-      <div className="card">
-        <h2>Review weak notes</h2>
-        <p className="muted">
-          Notes you miss come back here. A correct answer pushes the next review further out.
-        </p>
-        <p>{weak.length ? `${weak.length} notes are due.` : "No weak notes yet. Miss a few on the path and they will show up here."}</p>
-        <button className="primary" onClick={onStart} disabled={weak.length === 0}>
-          Start review
-        </button>
-      </div>
-    </section>
-  );
-}
-
-function YouView({ progress, onToggle }: { progress: Progress; onToggle: () => void }) {
-  return (
-    <section>
-      <div className="card">
-        <h2>{progress.name || "Learner"}</h2>
-        <p className="muted">
-          Level {levelForXp(progress.xp)} · {progress.xp} XP · {progress.streak}-day streak
-        </p>
-        <button className="ghost" onClick={onToggle}>
-          Sound {progress.soundOn ? "on" : "off"}
-        </button>
-      </div>
-      <div className="badge-grid">
-        {BADGES.map((badge) => (
-          <div className={`badge ${progress.badges.includes(badge.id) ? "" : "off"}`} key={badge.id}>
-            <strong>{badge.title}</strong>
-            <div className="muted">{badge.detail}</div>
-          </div>
-        ))}
-      </div>
-    </section>
-  );
-}
-
-function reviewExercises(progress: Progress): Exercise[] {
-  const keys = weakNotes(progress.noteStats, todayStamp()).slice(0, 12);
-  const exercises: Exercise[] = keys.map((key) => {
-    const [string, fret] = key.split(":").map(Number);
-    const midi = midiAt(string, fret);
-    const answer = noteName(midi, "sharp");
-    return {
-      kind: "name-note",
-      prompt: `Review: name this note on the ${STRING_LABELS[string]} string.`,
-      string,
-      fret,
-      choices: [answer, "C", "E", "G", "A"].filter((item, index, all) => all.indexOf(item) === index).slice(0, 4),
-      answer,
-      style: "sharp",
-    };
-  });
-  while (exercises.length < 8 && exercises.length > 0) exercises.push(exercises[exercises.length % keys.length]);
-  return exercises;
-}
-
-function LessonPlayer({
-  lesson,
-  progress,
-  onClose,
-  onSave,
-}: {
-  lesson: Lesson;
-  progress: Progress;
-  onClose: () => void;
-  onSave: (progress: Progress) => Promise<void>;
-}) {
-  const [index, setIndex] = useState(0);
-  const [hearts, setHearts] = useState(5);
-  const [correctCount, setCorrectCount] = useState(0);
-  const [picked, setPicked] = useState<string | null>(null);
-  const [taps, setTaps] = useState<Mark[]>([]);
-  const [status, setStatus] = useState<"ask" | "good" | "bad" | "done" | "failed">("ask");
-  const [bpm, setBpm] = useState(lesson.exercises[0]?.kind === "practice" ? lesson.exercises[0].bpm : 72);
-  const [beat, setBeat] = useState(0);
-  const [running, setRunning] = useState(false);
-  const exercise = lesson.exercises[index];
-  const total = lesson.exercises.length;
-
-  useEffect(() => () => stopMetronome(), []);
-
-  useEffect(() => {
-    if (!exercise) return;
-    setPicked(null);
-    setTaps([]);
-    setStatus("ask");
-    if (exercise.kind === "hear-note") void playMidi(midiAt(exercise.string, exercise.fret));
-    if (exercise.kind === "practice") setBpm(exercise.bpm);
-  }, [exercise]);
-
-  const marks: Mark[] = useMemo(() => {
-    if (!exercise) return [];
-    if (exercise.kind === "name-note" || exercise.kind === "hear-note") {
-      return [{ string: exercise.string, fret: exercise.fret, tone: status === "good" ? "good" : status === "bad" ? "bad" : "target" }];
-    }
-    if (exercise.kind === "practice") return exercise.marks.map((mark) => ({ ...mark, tone: "hint" as const }));
-    if (exercise.kind === "next-step") {
-      const riff = riffById(exercise.riffId);
-      const note = riff.notes[exercise.index];
-      return [{ string: note.string, fret: note.fret, tone: "target" }, ...(note.chord ?? []).map((part) => ({ ...part, tone: "hint" as const }))];
-    }
-    return taps;
-  }, [exercise, status, taps]);
-
-  async function finish(won: boolean, gained: number) {
-    stopMetronome();
-    setRunning(false);
-    if (!won) {
-      setStatus("failed");
-      return;
-    }
-    const today = todayStamp();
-    const dailyXp = (progress.dailyDate === today ? progress.dailyXp : 0) + gained;
-    const completed = progress.completedLessons.includes(lesson.id)
-      ? progress.completedLessons
-      : [...progress.completedLessons, lesson.id];
-    await onSave({
-      ...progress,
-      xp: progress.xp + gained,
-      dailyXp,
-      dailyDate: today,
-      completedLessons: completed,
-    });
-    setStatus("done");
-  }
-
-  async function grade(correct: boolean, note?: { string: number; fret: number }) {
-    void clickFeedback(correct);
-    const today = todayStamp();
-    let noteStats = progress.noteStats;
-    if (note) {
-      const key = noteKey(note.string, note.fret);
-      noteStats = { ...noteStats, [key]: reviewNote(noteStats[key], correct, today) };
-    }
-    if (correct) {
-      const gained = 10;
-      const dailyXp = (progress.dailyDate === today ? progress.dailyXp : 0) + gained;
-      setCorrectCount((count) => count + 1);
-      setStatus("good");
-      await onSave({ ...progress, xp: progress.xp + gained, dailyXp, dailyDate: today, noteStats });
-    } else {
-      const nextHearts = hearts - 1;
-      setHearts(nextHearts);
-      setStatus("bad");
-      await onSave({ ...progress, noteStats });
-      if (nextHearts <= 0) {
-        window.setTimeout(() => setStatus("failed"), 700);
-      }
-    }
-  }
-
-  function advance() {
-    if (index + 1 >= total) {
-      void finish(true, 15 + correctCount);
-      return;
-    }
-    setIndex((value) => value + 1);
-  }
-
-  if (!exercise) return null;
-
-  return (
-    <div className="lesson">
-      <div className="lesson-shell">
-        <div className="lesson-top">
-          <button className="icon-btn" onClick={() => { stopMetronome(); onClose(); }} aria-label="Close lesson">
-            ×
-          </button>
-          <div className="bar">
-            <span style={{ width: `${(index / total) * 100}%` }} />
-          </div>
-          <span className="pill red" aria-label={`${hearts} hearts`}>{hearts} hearts</span>
-        </div>
-        <h1 className="prompt">{exercise.prompt}</h1>
-
-        {exercise.kind === "practice" && (
-          <>
-            <p className="muted">{exercise.detail}</p>
-            {lesson.id.includes("-learn") && <RiffPanel lessonId={lesson.id} bpm={bpm} />}
-            <Fretboard fretMin={exercise.frets[0]} fretMax={exercise.frets[1]} marks={marks} />
-            <Metronome bpm={bpm} setBpm={setBpm} beat={beat} running={running} setRunning={setRunning} setBeat={setBeat} />
-            <button className="primary" onClick={() => { stopMetronome(); setRunning(false); advance(); }}>
-              Continue
+          )}
+          {tab === "path" && <PathView progress={progress} today={today} track={track} setTrack={chooseTrack} onOpen={openLesson} />}
+          <Suspense fallback={<Loading />}>
+            {tab === "practice" && <PracticeView progress={progress} today={today} update={update} onOpen={openLesson} />}
+            {tab === "you" && <YouView progress={progress} today={today} update={update} />}
+          </Suspense>
+          {progress.simulated && <p className="muted small center">Local preview uses a simulated sign-in.</p>}
+        </main>
+        <nav className="nav" aria-label="Main">
+          {TABS.map((t) => (
+            <button key={t.id} aria-current={tab === t.id ? "page" : undefined} onClick={() => { setTab(t.id); setToday(todayStamp()); window.scrollTo(0, 0); }}>
+              <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={t.icon} /></svg>
+              {t.label}
             </button>
-          </>
-        )}
-
-        {(exercise.kind === "name-note" || exercise.kind === "hear-note") && (
-          <>
-            {exercise.kind === "name-note" && (
-              <Fretboard fretMin={Math.max(0, exercise.fret - 3)} fretMax={Math.min(15, exercise.fret + 3)} marks={marks} />
-            )}
-            {exercise.kind === "hear-note" && (
-              <button className="ghost" onClick={() => void playMidi(midiAt(exercise.string, exercise.fret))}>
-                Play again
-              </button>
-            )}
-            <ChoiceRow
-              choices={exercise.choices}
-              picked={picked}
-              answer={exercise.answer}
-              status={status}
-              onPick={(choice) => {
-                if (status !== "ask") return;
-                setPicked(choice);
-                void grade(choice === exercise.answer, { string: exercise.string, fret: exercise.fret });
-              }}
-            />
-          </>
-        )}
-
-        {exercise.kind === "find-fret" && (
-          <>
-            <Fretboard
-              fretMin={exercise.fretMin}
-              fretMax={exercise.fretMax}
-              marks={marks}
-              activeStrings={[exercise.string]}
-              onTap={(string, fret) => {
-                if (status !== "ask" || string !== exercise.string) return;
-                const correct = exercise.pitchClasses.includes(pitchClass(midiAt(string, fret)));
-                setTaps([{ string, fret, tone: correct ? "good" : "bad" }]);
-                void grade(correct, { string, fret });
-              }}
-            />
-          </>
-        )}
-
-        {exercise.kind === "find-all" && (
-          <>
-            <Fretboard
-              fretMin={exercise.fretMin}
-              fretMax={exercise.fretMax}
-              marks={marks}
-              activeStrings={exercise.strings}
-              onTap={(string, fret) => {
-                if (status !== "ask") return;
-                setTaps((current) => {
-                  const exists = current.some((mark) => mark.string === string && mark.fret === fret);
-                  if (exists) return current.filter((mark) => !(mark.string === string && mark.fret === fret));
-                  return [...current, { string, fret, tone: "target" }];
-                });
-              }}
-            />
-            {status === "ask" && (
-              <button
-                className="primary"
-                onClick={() => {
-                  const expected = expectedFindAll(exercise);
-                  const same =
-                    expected.length === taps.length &&
-                    expected.every((spot) => taps.some((tap) => tap.string === spot.string && tap.fret === spot.fret));
-                  setTaps(
-                    taps.map((tap) => ({
-                      ...tap,
-                      tone: expected.some((spot) => spot.string === tap.string && spot.fret === tap.fret) ? "good" : "bad",
-                    })),
-                  );
-                  void grade(same, taps[0] ? { string: taps[0].string, fret: taps[0].fret } : undefined);
-                }}
-              >
-                Check
-              </button>
-            )}
-          </>
-        )}
-
-        {exercise.kind === "next-step" && (
-          <NextStep exercise={exercise} picked={picked} status={status} onPick={(choice) => {
-            if (status !== "ask") return;
-            setPicked(choice);
-            const riff = riffById(exercise.riffId);
-            const note = riff.notes[exercise.index];
-            void grade(choice === exercise.answer, { string: note.string, fret: note.fret });
-          }} />
-        )}
-
-        {status === "good" && (
-          <div className="feedback good">
-            Nice. +10 XP
-            <button className="primary" style={{ marginTop: 10 }} onClick={advance}>
-              Continue
-            </button>
-          </div>
-        )}
-        {status === "bad" && hearts > 0 && (
-          <div className="feedback bad">
-            Not that one. {hearts} {hearts === 1 ? "heart" : "hearts"} left.
-            <button className="primary" style={{ marginTop: 10 }} onClick={advance}>
-              Continue
-            </button>
-          </div>
-        )}
+          ))}
+        </nav>
       </div>
-
-      {status === "done" && (
-        <div className="celebrate">
-          <div className="card">
-            <h2>Lesson complete</h2>
-            <p>{correctCount} correct. Streak and XP are saved.</p>
-            <button className="primary" onClick={onClose}>
-              Back to the path
-            </button>
-          </div>
-        </div>
+      {open && (
+        <Suspense fallback={<div className="lesson"><Loading /></div>}>
+          <LessonPlayer key={open.key} lesson={open.lesson} progress={progress} guest={guest} saveFailed={sync === "error"} onRetrySave={retrySave}
+            update={update} onClose={closeLesson} onOpen={openLesson} />
+        </Suspense>
       )}
-      {status === "failed" && (
-        <div className="celebrate">
-          <div className="card">
-            <h2>Out of hearts</h2>
-            <p>Take a breath and try this lesson again. Your earlier XP is saved.</p>
-            <button className="primary" onClick={onClose}>
-              Back to the path
-            </button>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-function ChoiceRow({
-  choices,
-  picked,
-  answer,
-  status,
-  onPick,
-}: {
-  choices: string[];
-  picked: string | null;
-  answer: string;
-  status: string;
-  onPick: (choice: string) => void;
-}) {
-  return (
-    <div className="choice-grid" style={{ marginTop: 12 }}>
-      {choices.map((choice) => (
-        <button
-          key={choice}
-          className={`choice ${status !== "ask" && choice === answer ? "good" : ""} ${status !== "ask" && choice === picked && choice !== answer ? "bad" : ""}`}
-          onClick={() => onPick(choice)}
-        >
-          {choice}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-function NextStep({
-  exercise,
-  picked,
-  status,
-  onPick,
-}: {
-  exercise: Extract<Exercise, { kind: "next-step" }>;
-  picked: string | null;
-  status: string;
-  onPick: (choice: string) => void;
-}) {
-  const riff = riffById(exercise.riffId);
-  const shown = riff.notes.slice(0, exercise.index);
-  return (
-    <>
-      <p className="muted">{riff.tuningNote}</p>
-      <pre className="tab">{tabLines({ ...riff, notes: shown }).join("\n")}</pre>
-      <button
-        className="ghost"
-        onClick={() => {
-          const midis = shown.flatMap((note) => stepMidis(note, riff.tuningOffset));
-          void playMidis(midis, 0.42);
-        }}
-      >
-        Hear the notes so far
-      </button>
-      <Fretboard
-        fretMin={0}
-        fretMax={15}
-        tuningOffset={riff.tuningOffset}
-        marks={shown.slice(-1).flatMap((note) => [
-          { string: note.string, fret: note.fret, tone: "hint" as const },
-          ...(note.chord ?? []).map((part) => ({ ...part, tone: "hint" as const })),
-        ])}
-      />
-      <ChoiceRow choices={exercise.choices} picked={picked} answer={exercise.answer} status={status} onPick={onPick} />
     </>
   );
 }
-
-function RiffPanel({ lessonId, bpm }: { lessonId: string; bpm: number }) {
-  const riff = riffById(lessonId.replace(/-learn$/, ""));
-  return (
-    <>
-      <p className="muted">{riff.tuningNote}</p>
-      <pre className="tab">{tabLines(riff).join("\n")}</pre>
-      <button
-        className="ghost"
-        onClick={() => {
-          const gap = 60 / bpm / 2;
-          let whenNotes = riff.notes;
-          void (async () => {
-            for (const note of whenNotes) {
-              const midis = stepMidis(note, riff.tuningOffset);
-              if (midis.length > 1) await playChord(midis);
-              else await playMidi(midis[0]);
-              await new Promise((resolve) => setTimeout(resolve, gap * 1000));
-            }
-          })();
-        }}
-      >
-        Play slowly
-      </button>
-      <p className="muted">
-        {riff.notes.map((note) => soundingName(note, riff.tuningOffset)).join(" · ")}
-      </p>
-    </>
-  );
-}
-
-function Metronome({
-  bpm,
-  setBpm,
-  beat,
-  running,
-  setRunning,
-  setBeat,
-}: {
-  bpm: number;
-  setBpm: (bpm: number) => void;
-  beat: number;
-  running: boolean;
-  setRunning: (running: boolean) => void;
-  setBeat: (beat: number) => void;
-}) {
-  return (
-    <div className="card">
-      <div className="bpm-row">
-        <button className="icon-btn" onClick={() => setBpm(Math.max(40, bpm - 4))} aria-label="Slower">
-          −
-        </button>
-        <strong>{bpm} BPM</strong>
-        <button className="icon-btn" onClick={() => setBpm(Math.min(160, bpm + 4))} aria-label="Faster">
-          +
-        </button>
-      </div>
-      <input
-        type="range"
-        min={40}
-        max={160}
-        value={bpm}
-        onChange={(event) => setBpm(Number(event.target.value))}
-        aria-label="Tempo"
-      />
-      <p className="muted">Beat {(beat % 4) + 1}</p>
-      <button
-        className="primary"
-        onClick={() => {
-          if (running) {
-            stopMetronome();
-            setRunning(false);
-          } else {
-            setRunning(true);
-            void startMetronome(bpm, setBeat);
-          }
-        }}
-      >
-        {running ? "Stop click" : "Start click"}
-      </button>
-    </div>
-  );
-}
-

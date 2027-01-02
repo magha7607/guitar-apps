@@ -1,162 +1,116 @@
-import { RIFFS, soundingName, type Riff } from "./riffs";
+import { expectedFindAll, type Exercise, type Highlight, type Lesson, type Unit } from "./exercises";
+import { INTERMEDIATE_UNITS } from "./outline";
+import { deck, mulberry32, shuffle, withDistractors, type Rand } from "./random";
+import { RIFFS, soundingName, type Riff, type RiffNote } from "./riffs";
 import {
   E_MINOR_PENT_BOX1_12,
   E_MINOR_PENT_BOX1_OPEN,
   E_MINOR_PENT_BOX2,
   STRING_LABELS,
   isNatural,
+  listStrings,
   midiAt,
   noteLabel,
   noteName,
   octaveShape,
   pitchClass,
-  positionsForPitchClass,
   powerChord,
   type AccidentalStyle,
+  type Spot,
 } from "./theory";
 
-export type Highlight = { string: number; fret: number };
+export { expectedFindAll, type Exercise, type Highlight, type Lesson, type Unit };
 
-export type Exercise =
-  | {
-      kind: "name-note";
-      prompt: string;
-      string: number;
-      fret: number;
-      choices: string[];
-      answer: string;
-      style: AccidentalStyle;
-    }
-  | {
-      kind: "find-fret";
-      prompt: string;
-      string: number;
-      fretMin: number;
-      fretMax: number;
-      pitchClasses: number[];
-    }
-  | {
-      kind: "find-all";
-      prompt: string;
-      strings: number[];
-      fretMin: number;
-      fretMax: number;
-      pitchClass: number;
-    }
-  | {
-      kind: "hear-note";
-      prompt: string;
-      string: number;
-      fret: number;
-      choices: string[];
-      answer: string;
-    }
-  | {
-      kind: "next-step";
-      prompt: string;
-      riffId: string;
-      index: number;
-      ask: "note" | "fret";
-      choices: string[];
-      answer: string;
-    }
-  | {
-      kind: "practice";
-      prompt: string;
-      detail: string;
-      bpm: number;
-      marks: Highlight[];
-      frets: [number, number];
-    };
-
-export type Lesson = {
-  id: string;
-  title: string;
-  exercises: Exercise[];
-};
-
-export type Unit = {
-  id: string;
-  title: string;
-  subtitle: string;
-  accent: string;
-  lessons: Lesson[];
-};
-
-function mulberry32(seed: number) {
-  let a = seed >>> 0;
-  return () => {
-    a += 0x6d2b79f5;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
+export function labelFor(midi: number, style: AccidentalStyle): string {
+  return noteLabel(midi, style);
 }
 
-function shuffle<T>(items: T[], rand: () => number): T[] {
-  const copy = [...items];
-  for (let i = copy.length - 1; i > 0; i--) {
-    const j = Math.floor(rand() * (i + 1));
-    [copy[i], copy[j]] = [copy[j], copy[i]];
-  }
-  return copy;
-}
-
-function choicesFor(midi: number, style: AccidentalStyle, rand: () => number): string[] {
-  const answer = style === "both" ? noteLabel(midi, "both") : noteName(midi, style === "flat" ? "flat" : "sharp");
-  const pool = ["C", "D", "E", "F", "G", "A", "B", "C#", "D#", "F#", "G#", "A#", "Db", "Eb", "Gb", "Ab", "Bb"];
-  const wrong = shuffle(
-    pool.filter((name) => name !== answer && name !== noteName(midi, "sharp") && name !== noteName(midi, "flat")),
-    rand,
-  ).slice(0, 3);
-  return shuffle([answer, ...wrong], rand);
+/** Four choices in one spelling style, favoring nearby notes. */
+export function choicesFor(midi: number, style: AccidentalStyle, rand: Rand, naturalsOnly = false): string[] {
+  const answer = labelFor(midi, style);
+  const near = shuffle([-4, -3, -2, -1, 1, 2, 3, 4, 5], rand)
+    .map((d) => midi + d)
+    .filter((m) => !naturalsOnly || isNatural(m))
+    .map((m) => labelFor(m, style));
+  return shuffle([answer, ...near.slice(0, 3)], rand);
 }
 
 function fretsIn(min: number, max: number): number[] {
   return Array.from({ length: max - min + 1 }, (_, i) => min + i);
 }
 
+function spotsOn(strings: number[], min: number, max: number, naturalsOnly: boolean): Spot[] {
+  return strings.flatMap((string) =>
+    fretsIn(min, max).filter((fret) => !naturalsOnly || isNatural(midiAt(string, fret))).map((fret) => ({ string, fret })),
+  );
+}
+
+export function nameQ(spot: Spot, style: AccidentalStyle, rand: Rand, naturalsOnly = false, prompt?: string): Exercise {
+  const midi = midiAt(spot.string, spot.fret);
+  return {
+    kind: "name-note",
+    prompt: prompt ?? `Name the highlighted note on the ${STRING_LABELS[spot.string]} string.`,
+    ...spot,
+    choices: choicesFor(midi, style, rand, naturalsOnly),
+    answer: labelFor(midi, style),
+    style,
+  };
+}
+
+export function findQ(spot: Spot, style: AccidentalStyle, fretMin: number, fretMax: number): Exercise {
+  return {
+    kind: "find-fret",
+    prompt: `Find ${labelFor(midiAt(spot.string, spot.fret), style)} on the ${STRING_LABELS[spot.string]} string, frets ${fretMin} to ${fretMax}.`,
+    string: spot.string,
+    fretMin,
+    fretMax,
+    pitchClasses: [pitchClass(midiAt(spot.string, spot.fret))],
+  };
+}
+
+function findAllQ(pc: number, strings: number[], style: AccidentalStyle, fretMin: number, fretMax: number): Exercise {
+  return {
+    kind: "find-all",
+    prompt: `Tap every ${labelFor(pc, style)} on ${listStrings(strings)}, frets ${fretMin} to ${fretMax}.`,
+    strings,
+    fretMin,
+    fretMax,
+    pitchClass: pc,
+  };
+}
+
+function hearQ(spot: Spot, style: AccidentalStyle, rand: Rand, naturalsOnly: boolean): Exercise {
+  const midi = midiAt(spot.string, spot.fret);
+  const plain = style === "flat" ? "flat" : "sharp";
+  return {
+    kind: "hear-note",
+    prompt: `You'll hear the open ${STRING_LABELS[spot.string]} string, then a second note. Name the second note.`,
+    ...spot,
+    choices: choicesFor(midi, plain, rand, naturalsOnly),
+    answer: noteName(midi, plain),
+  };
+}
+
 function nameLesson(
   id: string,
   title: string,
-  string: number,
+  strings: number[],
   fretMin: number,
   fretMax: number,
   style: AccidentalStyle,
   naturalsOnly: boolean,
   seed: number,
+  accidentalsOnly = false,
 ): Lesson {
   const rand = mulberry32(seed);
-  const spots = fretsIn(fretMin, fretMax)
-    .filter((fret) => !naturalsOnly || isNatural(midiAt(string, fret)))
-    .map((fret) => ({ string, fret }));
+  const spots = spotsOn(strings, fretMin, fretMax, naturalsOnly).filter(
+    (spot) => !accidentalsOnly || !isNatural(midiAt(spot.string, spot.fret)),
+  );
+  const next = deck(spots, rand);
+  const nextHeard = deck(spots.filter((spot) => spot.fret > 0 && spot.fret < 12), rand);
   const exercises: Exercise[] = [];
   for (let i = 0; i < 12; i++) {
-    const spot = spots[Math.floor(rand() * spots.length)];
-    const midi = midiAt(spot.string, spot.fret);
-    const answer = style === "both" ? noteLabel(midi, "both") : noteName(midi, style === "flat" ? "flat" : "sharp");
-    const hear = i % 4 === 3;
-    exercises.push(
-      hear
-        ? {
-            kind: "hear-note",
-            prompt: `Listen. Which note is this on the ${STRING_LABELS[string]} string?`,
-            string: spot.string,
-            fret: spot.fret,
-            choices: choicesFor(midi, style === "both" ? "sharp" : style, rand),
-            answer: style === "flat" ? noteName(midi, "flat") : noteName(midi, "sharp"),
-          }
-        : {
-            kind: "name-note",
-            prompt: `Name the highlighted note on the ${STRING_LABELS[string]} string.`,
-            string: spot.string,
-            fret: spot.fret,
-            choices: choicesFor(midi, style, rand),
-            answer,
-            style,
-          },
-    );
+    exercises.push(i % 4 === 3 ? hearQ(nextHeard(), style, rand, naturalsOnly) : nameQ(next(), style, rand, naturalsOnly));
   }
   return { id, title, exercises };
 }
@@ -170,117 +124,70 @@ function findLesson(
   style: AccidentalStyle,
   naturalsOnly: boolean,
   seed: number,
+  accidentalsOnly = false,
 ): Lesson {
   const rand = mulberry32(seed);
+  const allowed = (spot: Spot) => !accidentalsOnly || !isNatural(midiAt(spot.string, spot.fret));
+  const decks = strings.map((s) => deck(spotsOn([s], fretMin, Math.min(fretMax, 11), naturalsOnly).filter(allowed), rand));
+  // Prefer notes that appear more than once so "every" means something.
+  const pcs = [...new Set(spotsOn(strings, fretMin, fretMax, naturalsOnly).filter(allowed).map((s) => pitchClass(midiAt(s.string, s.fret))))];
+  const multi = pcs.filter((pc) => expectedFindAll(findAllQ(pc, strings, style, fretMin, fretMax) as Extract<Exercise, { kind: "find-all" }>).length > 1);
+  const nextPc = deck(multi.length >= 2 ? multi : pcs, rand);
   const exercises: Exercise[] = [];
   for (let i = 0; i < 12; i++) {
-    const string = strings[i % strings.length];
-    const candidates = fretsIn(fretMin, fretMax).filter((fret) => !naturalsOnly || isNatural(midiAt(string, fret)));
-    const fret = candidates[Math.floor(rand() * candidates.length)];
-    const midi = midiAt(string, fret);
-    const label = style === "flat" ? noteName(midi, "flat") : style === "both" ? noteLabel(midi, "both") : noteName(midi, "sharp");
-    if (i % 3 === 2) {
-      exercises.push({
-        kind: "find-all",
-        prompt: `Tap every ${label} from fret ${fretMin} to ${fretMax} on the ${strings.map((s) => STRING_LABELS[s]).join(" and ")}.`,
-        strings,
-        fretMin,
-        fretMax,
-        pitchClass: pitchClass(midi),
-      });
-    } else {
-      const pcs = [pitchClass(midi)];
-      exercises.push({
-        kind: "find-fret",
-        prompt: `Find ${label} on the ${STRING_LABELS[string]} string, frets ${fretMin} to ${fretMax}.`,
-        string,
-        fretMin,
-        fretMax,
-        pitchClasses: pcs,
-      });
-    }
+    if (i % 3 === 2) exercises.push(findAllQ(nextPc(), strings, style, fretMin, fretMax));
+    else exercises.push(findQ(decks[i % strings.length](), style, fretMin, fretMax));
   }
   return { id, title, exercises };
 }
 
-function octaveLesson(id: string, title: string, seed: number): Lesson {
+function octaveLesson(id: string, title: string, strings: number[], seed: number): Lesson {
   const rand = mulberry32(seed);
+  const next = deck(spotsOn(strings, 1, 9, false), rand);
   const exercises: Exercise[] = [];
   for (let i = 0; i < 12; i++) {
-    const string = i % 4;
-    const fret = 1 + Math.floor(rand() * 8);
+    const { string, fret } = next();
     const shape = octaveShape(string, fret);
     if (!shape) continue;
     const midi = midiAt(string, fret);
+    const shift = shape.fret - fret;
+    const explain = `From the ${STRING_LABELS[string]} string, the octave is two strings over and ${shift} frets up${shift === 3 ? ", because the shape crosses the B string" : ""}.`;
     if (i % 2 === 0) {
       exercises.push({
         kind: "find-fret",
-        prompt: `The ${noteName(midi)} is on the ${STRING_LABELS[string]} string, fret ${fret}. Tap its octave on the ${STRING_LABELS[shape.string]} string.`,
+        prompt: `${noteName(midi)} is on the ${STRING_LABELS[string]} string, fret ${fret}. Tap its octave on the ${STRING_LABELS[shape.string]} string.`,
         string: shape.string,
         fretMin: 0,
         fretMax: 15,
         pitchClasses: [pitchClass(midi)],
+        hints: [{ string, fret, label: noteName(midi), root: true }],
+        explain,
       });
     } else {
       exercises.push({
-        kind: "name-note",
-        prompt: `Same note, two strings over. Name the octave of fret ${fret} on the ${STRING_LABELS[string]} string.`,
-        string: shape.string,
-        fret: shape.fret,
-        choices: choicesFor(midi, "sharp", rand),
-        answer: noteName(midi, "sharp"),
-        style: "sharp",
+        ...nameQ(shape, "sharp", rand, false, `Two strings over from fret ${fret} on the ${STRING_LABELS[string]} string. Name this octave.`),
+        explain,
       });
     }
   }
   return { id, title, exercises };
 }
 
+const ALL = [0, 1, 2, 3, 4, 5];
+
 function mixedLesson(id: string, title: string, seed: number): Lesson {
   const rand = mulberry32(seed);
+  const next = deck(spotsOn(ALL, 1, 11, false), rand);
   const exercises: Exercise[] = [];
   for (let i = 0; i < 12; i++) {
-    const string = Math.floor(rand() * 6);
-    const fret = Math.floor(rand() * 13);
-    const midi = midiAt(string, fret);
+    const spot = next();
     const mode = i % 4;
-    if (mode === 0) {
-      exercises.push({
-        kind: "name-note",
-        prompt: "Name the highlighted note.",
-        string,
-        fret,
-        choices: choicesFor(midi, "both", rand),
-        answer: noteLabel(midi, "both"),
-        style: "both",
-      });
-    } else if (mode === 1) {
-      exercises.push({
-        kind: "find-fret",
-        prompt: `Find ${noteLabel(midi, "both")} on the ${STRING_LABELS[string]} string.`,
-        string,
-        fretMin: 0,
-        fretMax: 15,
-        pitchClasses: [pitchClass(midi)],
-      });
-    } else if (mode === 2) {
-      exercises.push({
-        kind: "hear-note",
-        prompt: "Listen, then name the note.",
-        string,
-        fret,
-        choices: choicesFor(midi, "sharp", rand),
-        answer: noteName(midi, "sharp"),
-      });
-    } else {
-      exercises.push({
-        kind: "find-all",
-        prompt: `Find every ${noteName(midi, "sharp")} on the neck, frets 0 to 12.`,
-        strings: [string, (string + 1) % 6],
-        fretMin: 0,
-        fretMax: 12,
-        pitchClass: pitchClass(midi),
-      });
+    if (mode === 0) exercises.push(nameQ(spot, "both", rand));
+    else if (mode === 1) exercises.push(findQ(spot, "both", 0, 12));
+    else if (mode === 2) exercises.push(hearQ(spot, "sharp", rand, false));
+    else {
+      const low = Math.min(spot.string, 3);
+      exercises.push(findAllQ(pitchClass(midiAt(spot.string, spot.fret)), [low, low + 1, low + 2], "sharp", 0, 12));
     }
   }
   return { id, title, exercises };
@@ -290,55 +197,61 @@ function practiceLesson(id: string, title: string, cards: Extract<Exercise, { ki
   return { id, title, exercises: [...cards, ...quiz] };
 }
 
+const CHORD_POOL = ["G", "C", "D", "Em", "Am", "F", "A", "E"];
+
+function stepText(note: RiffNote, riff: Riff): string {
+  return note.label ?? `${soundingName(note, riff.tuningOffset)} (${STRING_LABELS[note.string]} string, fret ${note.fret})`;
+}
+
+function riffQuestion(riff: Riff, index: number, ask: "note" | "fret", rand: Rand, direct: boolean): Exercise {
+  const note = riff.notes[index];
+  const isChord = Boolean(note.label);
+  const what = isChord ? "chord" : ask === "note" ? "note" : "fret";
+  let answer: string;
+  let pool: string[];
+  if (isChord) {
+    answer = note.label as string;
+    pool = [...riff.notes.map((n) => n.label ?? ""), ...CHORD_POOL].filter(Boolean);
+  } else if (ask === "note") {
+    answer = soundingName(note, riff.tuningOffset);
+    pool = [...riff.notes.map((n) => soundingName(n, riff.tuningOffset)), ...[1, 2, -2, 3].map((d) => noteName(midiAt(note.string, note.fret, riff.tuningOffset) + d))];
+  } else {
+    answer = String(note.fret);
+    pool = [...riff.notes.map((n) => n.fret), ...[1, 2, -1, -2, 3].map((d) => note.fret + d)].filter((f) => f >= 0 && f <= 17).map(String);
+  }
+  const where = !isChord && ask === "fret" ? ` on the ${STRING_LABELS[note.string]} string` : "";
+  return {
+    kind: "next-step",
+    prompt: direct ? `Which ${what}${where} is step ${index + 1}?` : `Which ${what}${where} comes next?`,
+    riffId: riff.id,
+    index,
+    ask,
+    choices: withDistractors(answer, pool, rand),
+    answer,
+    explain: `Step ${index + 1} is ${stepText(note, riff)}.`,
+  };
+}
+
 function riffLessons(riff: Riff): Lesson[] {
+  const marks = riff.notes.flatMap((note) => [{ string: note.string, fret: note.fret }, ...(note.chord ?? [])]);
+  const frets = marks.map((m) => m.fret);
   const teach: Exercise = {
     kind: "practice",
     prompt: riff.title,
-    detail: `${riff.about} ${riff.tuningNote} Play it slowly with the click, then continue to the quiz.`,
+    detail: `${riff.about} Play it slowly with the click, then continue to the quiz.`,
     bpm: Math.max(60, riff.bpm - 24),
-    marks: riff.notes.flatMap((note) => [{ string: note.string, fret: note.fret }, ...(note.chord ?? [])]),
-    frets: [0, 15],
+    marks,
+    frets: [Math.max(0, Math.min(...frets) - 1), Math.min(15, Math.max(...frets) + 1)],
   };
+  const rand = mulberry32(riff.id.length * 97 + riff.bpm);
   const quiz: Exercise[] = [];
-  for (let index = 1; index < riff.notes.length; index++) {
-    const prev = riff.notes[index - 1];
-    const note = riff.notes[index];
-    const answerNote = soundingName(note, riff.tuningOffset);
-    const answerFret = note.label ? note.label : String(note.fret);
-    const ask: "note" | "fret" = index % 2 === 0 ? "fret" : "note";
-    const pool =
-      ask === "note"
-        ? ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B", "G", "D", "C", "Am", "E", "Aadd9", "F"]
-        : ["0", "1", "2", "3", "4", "5", "6", "7", "9", "11", "12", "14", "15", "G", "D", "C", "Am", "E", "F", "Aadd9"];
-    const answer = ask === "note" ? answerNote : answerFret;
-    const choices = [answer, ...pool.filter((item) => item !== answer)].filter((item, i, all) => all.indexOf(item) === i).slice(0, 4);
-    quiz.push({
-      kind: "next-step",
-      prompt:
-        ask === "note"
-          ? `After ${soundingName(prev, riff.tuningOffset)}, which note comes next?`
-          : `After fret ${prev.label ?? prev.fret} on the ${prev.label ? "chord" : STRING_LABELS[prev.string]}, what comes next?`,
-      riffId: riff.id,
-      index,
-      ask,
-      choices,
-      answer,
-    });
+  const steps = riff.notes.length - 1;
+  const count = Math.min(11, Math.max(steps, 6));
+  for (let i = 0; i < count; i++) {
+    const index = (i % steps) + 1;
+    quiz.push(riffQuestion(riff, index, i % 2 === 0 ? "note" : "fret", rand, i >= steps));
   }
-  while (quiz.length < 10) {
-    const index = (quiz.length % (riff.notes.length - 1)) + 1;
-    const note = riff.notes[index];
-    quiz.push({
-      kind: "next-step",
-      prompt: `Which fret is step ${index + 1}?`,
-      riffId: riff.id,
-      index,
-      ask: "fret",
-      choices: [String(note.fret), "0", "3", "5", "7", "12"].filter((item, i, all) => all.indexOf(item) === i).slice(0, 4),
-      answer: note.label ?? String(note.fret),
-    });
-  }
-  return [{ id: `${riff.id}-learn`, title: riff.title, exercises: [teach, ...quiz.slice(0, 11)] }];
+  return [{ id: `${riff.id}-learn`, title: riff.title, exercises: [teach, ...quiz] }];
 }
 
 const chromaticMarks: Highlight[] = [];
@@ -353,8 +266,8 @@ export const UNITS: Unit[] = [
     subtitle: "Natural notes, frets 0 to 12",
     accent: "#58cc02",
     lessons: [
-      nameLesson("low-e-1", "Open to the fifth fret", 0, 0, 5, "sharp", true, 11),
-      nameLesson("low-e-2", "Up to the octave", 0, 5, 12, "sharp", true, 12),
+      nameLesson("low-e-1", "Open to the fifth fret", [0], 0, 5, "sharp", true, 11),
+      nameLesson("low-e-2", "Up to the octave", [0], 5, 12, "sharp", true, 12),
       findLesson("low-e-3", "Find the frets", [0], 0, 12, "sharp", true, 13),
     ],
   },
@@ -364,7 +277,7 @@ export const UNITS: Unit[] = [
     subtitle: "Natural notes on the fifth string",
     accent: "#1cb0f6",
     lessons: [
-      nameLesson("a-1", "Name the A string", 1, 0, 12, "sharp", true, 21),
+      nameLesson("a-1", "Name the A string", [1], 0, 12, "sharp", true, 21),
       findLesson("a-2", "Find notes on A", [1], 0, 12, "sharp", true, 22),
     ],
   },
@@ -374,9 +287,9 @@ export const UNITS: Unit[] = [
     subtitle: "The notes between the naturals",
     accent: "#ce82ff",
     lessons: [
-      nameLesson("acc-1", "Sharps on low E and A", 0, 0, 12, "sharp", false, 31),
-      nameLesson("acc-2", "Flats on the A string", 1, 0, 12, "flat", false, 32),
-      findLesson("acc-3", "Find the accidentals", [0, 1], 0, 12, "both", false, 33),
+      nameLesson("acc-1", "Sharps on low E and A", [0, 1], 0, 12, "sharp", false, 31, true),
+      nameLesson("acc-2", "Flats on the A string", [1], 0, 12, "flat", false, 32, true),
+      findLesson("acc-3", "Find the accidentals", [0, 1], 0, 12, "both", false, 33, true),
     ],
   },
   {
@@ -385,8 +298,8 @@ export const UNITS: Unit[] = [
     subtitle: "Same note, two strings over",
     accent: "#ff9600",
     lessons: [
-      octaveLesson("oct-1", "Octaves from E and A", 41),
-      octaveLesson("oct-2", "Octaves from D and G", 42),
+      octaveLesson("oct-1", "Octaves from E and A", [0, 1], 41),
+      octaveLesson("oct-2", "Octaves from D and G", [2, 3], 42),
     ],
   },
   {
@@ -394,28 +307,28 @@ export const UNITS: Unit[] = [
     title: "D string",
     subtitle: "Naturals and the notes around them",
     accent: "#ff4b4b",
-    lessons: [nameLesson("d-1", "Name the D string", 2, 0, 12, "sharp", false, 51), findLesson("d-2", "Find notes on D", [2], 0, 15, "both", false, 52)],
+    lessons: [nameLesson("d-1", "Name the D string", [2], 0, 12, "sharp", false, 51), findLesson("d-2", "Find notes on D", [2], 0, 15, "both", false, 52)],
   },
   {
     id: "g-string",
     title: "G string",
     subtitle: "The middle of the neck",
     accent: "#2ec4b6",
-    lessons: [nameLesson("g-1", "Name the G string", 3, 0, 12, "sharp", false, 61), findLesson("g-2", "Find notes on G", [3], 0, 15, "both", false, 62)],
+    lessons: [nameLesson("g-1", "Name the G string", [3], 0, 12, "sharp", false, 61), findLesson("g-2", "Find notes on G", [3], 0, 15, "both", false, 62)],
   },
   {
     id: "b-string",
     title: "B string",
     subtitle: "Watch the shift after G",
     accent: "#f4a261",
-    lessons: [nameLesson("b-1", "Name the B string", 4, 0, 12, "sharp", false, 71), findLesson("b-2", "Find notes on B", [4], 0, 15, "both", false, 72)],
+    lessons: [nameLesson("b-1", "Name the B string", [4], 0, 12, "sharp", false, 71), findLesson("b-2", "Find notes on B", [4], 0, 15, "both", false, 72)],
   },
   {
     id: "high-e",
     title: "High E string",
     subtitle: "Same names as the low E, higher pitch",
     accent: "#e76f51",
-    lessons: [nameLesson("he-1", "Name the high E", 5, 0, 12, "sharp", false, 81), findLesson("he-2", "Find notes on high E", [5], 0, 15, "both", false, 82)],
+    lessons: [nameLesson("he-1", "Name the high E", [5], 0, 12, "sharp", false, 81), findLesson("he-2", "Find notes on high E", [5], 0, 15, "both", false, 82)],
   },
   {
     id: "mixed",
@@ -449,7 +362,7 @@ export const UNITS: Unit[] = [
             prompt: "Finger 1 is on fret 1 of the low E. What note is that?",
             string: 0,
             fret: 1,
-            choices: ["F", "E", "G", "F#"],
+            choices: ["G", "F", "E", "F#"],
             answer: "F",
             style: "sharp",
           },
@@ -458,7 +371,7 @@ export const UNITS: Unit[] = [
             prompt: "Finger 4 is on fret 4 of the A string. What note is that?",
             string: 1,
             fret: 4,
-            choices: ["C#", "C", "D", "B"],
+            choices: ["C", "D", "B", "C#"],
             answer: "C#",
             style: "sharp",
           },
@@ -494,7 +407,7 @@ export const UNITS: Unit[] = [
             prompt: "After a downstroke on the open low E, the next upstroke can stay on that string. What note is it?",
             string: 0,
             fret: 0,
-            choices: ["E", "A", "D", "B"],
+            choices: ["A", "D", "E", "B"],
             answer: "E",
             style: "sharp",
           },
@@ -535,7 +448,7 @@ export const UNITS: Unit[] = [
             prompt: "Box 1: name the note at fret 3 of the low E string.",
             string: 0,
             fret: 3,
-            choices: ["G", "E", "A", "B"],
+            choices: ["E", "A", "G", "B"],
             answer: "G",
             style: "sharp",
           },
@@ -567,7 +480,7 @@ export const UNITS: Unit[] = [
             prompt: "Box 2 sits beside box 1",
             detail: "Box 2 uses frets 2 to 5. The shared notes, like fret 3 on the low E and fret 2 on the A string, are the doors between the boxes.",
             bpm: 66,
-            marks: [...E_MINOR_PENT_BOX1_OPEN, ...E_MINOR_PENT_BOX2],
+            marks: [...E_MINOR_PENT_BOX1_OPEN, ...E_MINOR_PENT_BOX2.filter((b) => !E_MINOR_PENT_BOX1_OPEN.some((a) => a.string === b.string && a.fret === b.fret))],
             frets: [0, 6],
           },
         ],
@@ -617,7 +530,7 @@ export const UNITS: Unit[] = [
             prompt: "G5: the root is fret 3 of the low E. What note is the root?",
             string: 0,
             fret: 3,
-            choices: ["G", "A", "F", "C"],
+            choices: ["A", "F", "C", "G"],
             answer: "G",
             style: "sharp",
           },
@@ -626,7 +539,7 @@ export const UNITS: Unit[] = [
             prompt: "G5: the fifth is fret 5 of the A string. What note is that?",
             string: 1,
             fret: 5,
-            choices: ["D", "G", "C", "B"],
+            choices: ["G", "D", "C", "B"],
             answer: "D",
             style: "sharp",
           },
@@ -643,17 +556,28 @@ export const UNITS: Unit[] = [
   })),
 ];
 
-export const LESSONS: Lesson[] = UNITS.flatMap((unit) => unit.lessons);
+export const ALL_UNITS: Unit[] = [...UNITS, ...INTERMEDIATE_UNITS];
+export const LESSONS: Lesson[] = ALL_UNITS.flatMap((unit) => unit.lessons);
+
+const LESSON_INDEX = new Map(LESSONS.map((lesson) => [lesson.id, lesson]));
+const UNIT_INDEX = new Map(ALL_UNITS.flatMap((unit) => unit.lessons.map((lesson) => [lesson.id, unit] as const)));
+const OPEN_UNITS = new Set(INTERMEDIATE_UNITS.map((unit) => unit.id));
 
 export function lessonById(id: string): Lesson | undefined {
-  return LESSONS.find((lesson) => lesson.id === id);
+  return LESSON_INDEX.get(id);
 }
 
 export function unitForLesson(lessonId: string): Unit | undefined {
-  return UNITS.find((unit) => unit.lessons.some((lesson) => lesson.id === lessonId));
+  return UNIT_INDEX.get(lessonId);
 }
 
-export function unlockedUnitIds(completed: string[]): string[] {
+export function unitDone(unit: Unit, completed: string[]): boolean {
+  return unit.lessons.every((lesson) => completed.includes(lesson.id));
+}
+
+/** Main-path units open in order. Passing the placement check opens all of them. */
+export function unlockedUnitIds(completed: string[], placed = false): string[] {
+  if (placed) return UNITS.map((unit) => unit.id);
   const done = new Set(completed);
   const unlocked: string[] = [];
   for (const unit of UNITS) {
@@ -664,17 +588,27 @@ export function unlockedUnitIds(completed: string[]): string[] {
   return unlocked;
 }
 
-export function lessonUnlocked(lessonId: string, completed: string[]): boolean {
+export function lessonUnlocked(lessonId: string, completed: string[], placed = false): boolean {
   const unit = unitForLesson(lessonId);
   if (!unit) return false;
+  if (placed || OPEN_UNITS.has(unit.id) || completed.includes(lessonId)) return true;
   if (!unlockedUnitIds(completed).includes(unit.id)) return false;
   const index = unit.lessons.findIndex((lesson) => lesson.id === lessonId);
   if (index <= 0) return true;
-  return completed.includes(unit.lessons[index - 1].id) || completed.includes(lessonId);
+  return completed.includes(unit.lessons[index - 1].id);
 }
 
-export function expectedFindAll(exercise: Extract<Exercise, { kind: "find-all" }>): Highlight[] {
-  return positionsForPitchClass(exercise.pitchClass, exercise.strings, exercise.fretMin, exercise.fretMax);
+export function nextLesson(units: Unit[], completed: string[], placed = false): Lesson | undefined {
+  return units.flatMap((unit) => unit.lessons).find((l) => !completed.includes(l.id) && lessonUnlocked(l.id, completed, placed));
 }
 
-export { RIFFS };
+/** The lesson after this one on the same track, if it is open. */
+export function lessonAfter(lessonId: string, completed: string[], placed = false): Lesson | undefined {
+  const unit = unitForLesson(lessonId);
+  if (!unit) return undefined;
+  const track = (OPEN_UNITS.has(unit.id) ? INTERMEDIATE_UNITS : UNITS).flatMap((u) => u.lessons);
+  const following = track[track.findIndex((l) => l.id === lessonId) + 1];
+  return following && lessonUnlocked(following.id, completed, placed) ? following : undefined;
+}
+
+export { RIFFS, INTERMEDIATE_UNITS };

@@ -7,8 +7,9 @@
     "dev": "next dev --port 43123",
     "build": "next build && node scripts/migrate.mjs",
     "start": "next start --port 43123",
-    "test": "node scripts/check-theory.mjs",
-    "icons": "python3 scripts/make-icons.py"
+    "test": "node scripts/test.mjs",
+    "test:e2e": "node scripts/verify-ui.mjs",
+    "icons": "node scripts/make-art.mjs"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.4",
