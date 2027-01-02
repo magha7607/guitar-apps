@@ -12,7 +12,7 @@ describe("ics generation", () => {
   );
   const shop = shoppingEvent(DEFAULT_PREFS, "2027-01-03", [
     { key: "eggs|large", name: "eggs", qty: 6, unit: "large", aisle: "dairy", staple: false, search: "eggs" },
-  ], "loblaws");
+  ], { id: "loblaws", name: "Loblaws", address: "Toronto" });
 
   it("writes a valid calendar with Toronto times, CRLF lines, and a video link", () => {
     const ics = buildIcs([shop, cook], new Date("2027-01-02T12:00:00Z"));
@@ -25,6 +25,7 @@ describe("ics generation", () => {
     expect(unfolded).toContain("DTSTART;TZID=America/Toronto:20270104T193000");
     expect(unfolded).toContain("youtube.com/results?search_query=");
     expect(unfolded).toContain("eggs");
+    expect(unfolded).toContain("Loblaws\\, Toronto");
     expect(ics.trimEnd().endsWith("END:VCALENDAR")).toBe(true);
     expect(ics.includes("\n") && !ics.replace(/\r\n/g, "").includes("\n")).toBe(true);
   });

@@ -1,9 +1,11 @@
-import type { Cuisine, Protein, Recipe } from "./types";
+import { proteinGroup, recipeMatchesProteins } from "./protein";
+import type { Cuisine, Protein, ProteinGroup, Recipe } from "./types";
 
 export interface VarietyContext {
   usedIds: Set<string>;
   lastCuisine?: Cuisine;
   lastProtein?: Protein;
+  lastProteinGroup?: ProteinGroup;
   preferredCuisines: Cuisine[];
 }
 
@@ -20,6 +22,7 @@ export function filterCandidates(
   recipes: Recipe[],
   opts: {
     cuisines: Cuisine[];
+    proteins: ProteinGroup[];
     dislikes: string[];
     maxTotalMin: number;
     usedIds: Set<string>;
@@ -28,6 +31,7 @@ export function filterCandidates(
   const cuisineSet = new Set(opts.cuisines);
   return recipes.filter((recipe) => {
     if (opts.usedIds.has(recipe.id)) return false;
+    if (!recipeMatchesProteins(recipe, opts.proteins)) return false;
     if (cuisineSet.size > 0 && !cuisineSet.has(recipe.cuisine)) return false;
     if (recipe.totalMin > opts.maxTotalMin) return false;
     if (recipeMentionsDislike(recipe, opts.dislikes)) return false;
@@ -39,7 +43,8 @@ export function scoreRecipe(recipe: Recipe, ctx: VarietyContext): number {
   let score = 10;
   if (ctx.preferredCuisines.includes(recipe.cuisine)) score += 4;
   if (ctx.lastCuisine && recipe.cuisine !== ctx.lastCuisine) score += 6;
-  if (ctx.lastProtein && recipe.protein !== ctx.lastProtein) score += 6;
+  if (ctx.lastProtein && recipe.protein !== ctx.lastProtein) score += 3;
+  if (ctx.lastProteinGroup && proteinGroup(recipe.protein) !== ctx.lastProteinGroup) score += 8;
   if (recipe.protein === "veg") score -= 1;
   if (recipe.batchFriendly) score += 1;
   return score;
@@ -68,7 +73,7 @@ export function cuisineRotationBreaks(cuisines: Cuisine[]): number {
   return breaks;
 }
 
-export function proteinRotationBreaks(proteins: Protein[]): number {
+export function proteinRotationBreaks(proteins: string[]): number {
   let breaks = 0;
   for (let i = 1; i < proteins.length; i++) {
     if (proteins[i] === proteins[i - 1]) breaks += 1;

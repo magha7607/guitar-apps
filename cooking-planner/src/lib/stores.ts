@@ -1,17 +1,64 @@
-import type { StoreId } from "./types";
+import type { SavedStore } from "./types";
 
-/** Canonical Loblaws search. `/search?search-bar=` 307s to this `/en/search` path. */
+export const BUILTIN_STORES: SavedStore[] = [
+  { id: "loblaws", name: "Loblaws", searchTemplate: "https://www.loblaws.ca/en/search?search-bar={q}" },
+  { id: "nofrills", name: "No Frills", searchTemplate: "https://www.nofrills.ca/en/search?search-bar={q}" },
+  { id: "superstore", name: "Real Canadian Superstore", searchTemplate: "https://www.realcanadiansuperstore.ca/en/search?search-bar={q}" },
+  { id: "fortinos", name: "Fortinos", searchTemplate: "https://www.fortinos.ca/en/search?search-bar={q}" },
+  { id: "foodbasics", name: "Food Basics", searchTemplate: "https://www.foodbasics.ca/search?filter={q}" },
+  { id: "metro", name: "Metro", searchTemplate: "https://www.metro.ca/en/online-grocery/search?filter={q}" },
+  { id: "sobeys", name: "Sobeys", searchTemplate: "https://voila.ca/search?q={q}" },
+  { id: "freshco", name: "FreshCo", searchTemplate: "https://voila.ca/search?q={q}" },
+  { id: "walmart", name: "Walmart", searchTemplate: "https://www.walmart.ca/en/search?q={q}" },
+  { id: "costco", name: "Costco", searchTemplate: "https://www.costco.ca/s?keyword={q}" },
+  { id: "longos", name: "Longo's" },
+  { id: "farmboy", name: "Farm Boy", searchTemplate: "https://www.farmboy.ca/?s={q}" },
+  { id: "tt", name: "T&T", searchTemplate: "https://www.tntsupermarket.com/eng/search.html?query={q}" },
+  { id: "adonis", name: "Adonis" },
+  { id: "nations", name: "Nations Fresh Foods" },
+  { id: "iqbal", name: "Iqbal Foods" },
+  { id: "btrust", name: "Btrust", searchTemplate: "https://www.btrustsupermarket.com/search?q={q}" },
+];
+
+export const DEFAULT_FAVOURITES = ["loblaws", "foodbasics", "nofrills", "metro", "iqbal"];
+
+/** Kept for older tests and docs. */
 export const LOBLAWS_SEARCH = "https://www.loblaws.ca/en/search?search-bar=";
-
-/** Verified Food Basics product search. */
 export const FOOD_BASICS_SEARCH = "https://www.foodbasics.ca/search?filter=";
 
-export function storeSearchUrl(store: StoreId, item: string): string {
-  const q = encodeURIComponent(item.trim());
-  if (store === "loblaws") return `${LOBLAWS_SEARCH}${q}`;
-  return `${FOOD_BASICS_SEARCH}${q}`;
+export function findStore(stores: SavedStore[], id: string): SavedStore {
+  return stores.find((s) => s.id === id) ?? BUILTIN_STORES.find((s) => s.id === id) ?? BUILTIN_STORES[0]!;
 }
 
-export function storeLabel(store: StoreId): string {
-  return store === "loblaws" ? "Loblaws" : "Food Basics";
+export function storeSearchUrl(store: SavedStore | string, item: string): string {
+  const resolved = typeof store === "string" ? findStore(BUILTIN_STORES, store) : store;
+  const q = encodeURIComponent(item.trim());
+  if (resolved.searchTemplate?.includes("{q}")) return resolved.searchTemplate.replaceAll("{q}", q);
+  if (resolved.searchTemplate) return `${resolved.searchTemplate}${resolved.searchTemplate.includes("?") ? "&" : "?"}q=${q}`;
+  return `https://www.google.com/search?q=${encodeURIComponent(`${item} ${resolved.name}`)}`;
+}
+
+export function storeLabel(store: SavedStore | string): string {
+  if (typeof store === "string") return findStore(BUILTIN_STORES, store).name;
+  return store.name;
+}
+
+export function mapsSearchUrl(lat?: number, lng?: number): string {
+  if (lat != null && lng != null) return `https://www.google.com/maps/search/grocery+stores/@${lat},${lng},14z`;
+  return "https://www.google.com/maps/search/grocery+stores+near+me";
+}
+
+export function mapsDirectionsUrl(place: string): string {
+  return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(place)}`;
+}
+
+export function monogram(name: string): string {
+  const parts = name.replace(/['’]/g, "").split(/\s+/).filter(Boolean);
+  if (parts.length === 1) return parts[0]!.slice(0, 2).toUpperCase();
+  return `${parts[0]![0] ?? ""}${parts[1]![0] ?? ""}`.toUpperCase();
+}
+
+export function mergeStores(custom: SavedStore[]): SavedStore[] {
+  const ids = new Set(BUILTIN_STORES.map((s) => s.id));
+  return [...BUILTIN_STORES, ...custom.filter((s) => !ids.has(s.id))];
 }

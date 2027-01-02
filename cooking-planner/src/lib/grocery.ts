@@ -143,6 +143,26 @@ export function formatQty(qty: number): string {
   return String(rounded);
 }
 
+const UNCOUNTABLE = new Set([
+  "garlic", "ginger", "spinach", "cilantro", "parsley", "mint", "rice", "pasta",
+  "flour", "salt", "pepper", "oil", "butter", "yogurt", "paneer", "tofu", "beef",
+  "lamb", "mince", "keema", "okra", "corn", "cabbage", "lettuce", "broccoli",
+]);
+
+export function pluralizeName(name: string, qty: number): string {
+  if (qty <= 1) return name;
+  const parts = name.trim().split(/\s+/);
+  const last = parts[parts.length - 1] ?? name;
+  const lower = last.toLowerCase();
+  if (UNCOUNTABLE.has(lower) || lower.endsWith("s")) return name;
+  let plural = last;
+  if (/(ch|sh|x|z|o)$/i.test(last)) plural = `${last}es`;
+  else if (/[^aeiou]y$/i.test(last)) plural = `${last.slice(0, -1)}ies`;
+  else plural = `${last}s`;
+  parts[parts.length - 1] = last[0] === last[0]?.toUpperCase() ? plural[0]!.toUpperCase() + plural.slice(1) : plural;
+  return parts.join(" ");
+}
+
 export function formatIngredient(
   qty: number,
   unit: string,
@@ -150,7 +170,7 @@ export function formatIngredient(
   mode: RoundMode = "recipe",
 ): string {
   const rounded = roundKitchenQty(qty, unit, name, mode);
-  return `${formatQty(rounded)} ${formatUnit(unit, rounded)} ${name}`.replace(/\s+/g, " ").trim();
+  return `${formatQty(rounded)} ${formatUnit(unit, rounded)} ${pluralizeName(name, rounded)}`.replace(/\s+/g, " ").trim();
 }
 
 function herbBunchLabel(name: string): string | null {
@@ -223,6 +243,7 @@ export function groupByAisle(items: GroceryItem[]): Record<Aisle, GroceryItem[]>
     produce: [],
     dairy: [],
     meat: [],
+    seafood: [],
     pantry: [],
     spices: [],
     frozen: [],

@@ -4,8 +4,7 @@ import { combineLocal, icsLocalStamp, icsUtcStamp } from "./time";
 import type { DayPlan, Preferences, Recipe } from "./types";
 import { recipeById } from "../data/recipes";
 import { groceryListText } from "./grocery";
-import { storeLabel } from "./stores";
-import type { GroceryItem, StoreId } from "./types";
+import type { GroceryItem, SavedStore } from "./types";
 
 export interface CalendarEvent {
   uid: string;
@@ -128,17 +127,18 @@ export function shoppingEvent(
   prefs: Preferences,
   todayIso: string,
   items: GroceryItem[],
-  store: StoreId,
+  store: SavedStore,
 ): CalendarEvent {
   const shopDate = nextShopDate(todayIso, prefs.shopDay);
-  const list = groceryListText(items, { storeName: storeLabel(store) });
+  const list = groceryListText(items, { storeName: store.name });
+  const location = store.address ? `${store.name}, ${store.address}` : store.name;
   return {
     uid: `shop-${shopDate}@cook-by-eight`,
-    title: `Grocery shop at ${storeLabel(store)}`,
+    title: `Grocery shop at ${store.name}`,
     start: combineLocal(shopDate, prefs.shopTime),
     durationMin: 60,
-    description: list,
-    location: storeLabel(store),
+    description: `${location}\n\n${list}`,
+    location,
   };
 }
 
@@ -147,7 +147,7 @@ export function eventsForPlan(
   prefs: Preferences,
   todayIso: string,
   items: GroceryItem[],
-  store: StoreId,
+  store: SavedStore,
   startTimes: Record<string, string>,
 ): CalendarEvent[] {
   const events: CalendarEvent[] = [shoppingEvent(prefs, todayIso, items, store)];

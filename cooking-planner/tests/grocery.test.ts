@@ -59,7 +59,7 @@ describe("grocery aggregation", () => {
   it("rounds scaled recipe amounts to kitchen-friendly units", () => {
     expect(formatIngredient(5 / 8, "medium", "yellow onion")).toBe("1/2 medium yellow onion");
     expect(formatIngredient(2.75, "clove", "garlic")).toBe("3 cloves garlic");
-    expect(formatIngredient(1.25, "medium", "tomato")).toBe("1 1/2 medium tomato");
+    expect(formatIngredient(1.25, "medium", "tomato")).toBe("1 1/2 medium tomatoes");
     expect(formatIngredient(5 / 8, "whole", "lemon")).toBe("1/2 whole lemon");
     expect(formatIngredient(3 / 8, "cup", "fresh cilantro")).toBe("1/2 cup fresh cilantro");
     expect(formatIngredient(3.5, "tbsp", "fresh ginger")).toBe("3 1/2 tbsp fresh ginger");
