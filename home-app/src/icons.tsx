@@ -1,0 +1,55 @@
+const P: Record<string, string> = {
+  home: "M3 11l9-8 9 8M5 9.5V20h5v-6h4v6h5V9.5",
+  thermo: "M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0zM12 10v7",
+  camera: "M3 7h12v10H3zM15 10.5l6-3.5v10l-6-3.5",
+  drop: "M12 3s7 7.5 7 12a7 7 0 0 1-14 0c0-4.5 7-12 7-12z",
+  garage: "M3 21V9l9-6 9 6v12M7 21V11h10v10M7 14.5h10M7 18h10",
+  heart: "M12 20s-8-5-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 9c0 6-8 11-8 11z",
+  list: "M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01",
+  settings: "M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4",
+  plus: "M12 5v14M5 12h14",
+  minus: "M5 12h14",
+  back: "M15 5l-7 7 7 7",
+  next: "M9 5l7 7-7 7",
+  up: "M12 19V5M6 11l6-6 6 6",
+  down: "M12 5v14M6 13l6 6 6-6",
+  stop: "M7 7h10v10H7z",
+  play: "M8 5l11 7-11 7z",
+  refresh: "M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6",
+  flame: "M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-2 1-3.5 2-4.5.5 2 1.5 3 2.5 3C10 9 11 6 12 3z",
+  snow: "M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9",
+  range: "M8 4v16M4 8l4-4 4 4M16 20V4M12 16l4 4 4-4",
+  power: "M12 3v9M6.3 6.8a8 8 0 1 0 11.4 0",
+  leaf: "M5 19C5 10 10 5 20 4c0 10-5 15-13 15M5 20c3-5 6-8 10-11",
+  bulb: "M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9V16h7v-2.1A6 6 0 0 0 12 3z",
+  siren: "M6 18v-6a6 6 0 0 1 12 0v6M4 18h16v3H4zM12 2v1.5M4 5l1 1M20 5l-1 1",
+  bell: "M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4",
+  person: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0",
+  motion: "M12 12h.01M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.5 5.5a9 9 0 0 0 0 13M18.5 5.5a9 9 0 0 1 0 13",
+  sound: "M4 10v4h4l5 4V6l-5 4zM16.5 9a4 4 0 0 1 0 6",
+  mute: "M4 10v4h4l5 4V6l-5 4zM17 9l5 6M22 9l-5 6",
+  trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13",
+  close: "M6 6l12 12M18 6L6 18",
+  check: "M5 12.5l4.5 4.5L19 7",
+  alert: "M12 4l9 16H3zM12 10v4M12 17h.01",
+  clock: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2",
+  battery: "M3 8h15v8H3zM21 11v2M6 11v2",
+  moon: "M20 14A8 8 0 1 1 10 4a6.5 6.5 0 0 0 10 10z",
+  steps: "M13.5 5.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM7 12l3-4h4l2 4 3 1M12.5 8.5L11 14l4 3v4M11 14l-2 4-4 1",
+  route: "M6 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM18 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM8 17h8a3 3 0 0 0 0-6H8a2 2 0 0 1 0-4h8",
+  bolt: "M13 3L5 14h6l-1 7 8-11h-6z",
+  pulse: "M3 12h4l3-7 4 14 3-7h4",
+  scale: "M4 4h16v16H4zM8 10a5 5 0 0 1 8 0l-4 3z",
+  phone: "M7 3h10v18H7zM11 18h2",
+  copy: "M9 9h11v11H9zM5 15H4V4h11v1",
+  lock: "M6 11h12v10H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3",
+  expand: "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5",
+};
+
+export function Icon({ name, size = 22 }: { name: string; size?: number }) {
+  return (
+    <svg className="icon" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={P[name] ?? P.motion} />
+    </svg>
+  );
+}

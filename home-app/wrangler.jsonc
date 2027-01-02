@@ -2,7 +2,7 @@
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "home-app",
   "main": "worker/index.ts",
-  "compatibility_date": "2027-01-02",
+  "compatibility_date": "2026-12-15",
 
   // The custom domain is the only way in.
   "routes": [{ "pattern": "home.murtazaagha.com", "custom_domain": true }],
