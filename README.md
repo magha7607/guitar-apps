@@ -8,6 +8,7 @@ A monorepo of Murtaza's guitar apps. Each app lives in its own top-level folder 
 - [`fretboard-trainer/`](fretboard-trainer/) — Studio redesign of the Guitar Fretboard Trainer. This is a static React + TypeScript + Vite app.
 - [`cooking-planner/`](cooking-planner/) — Cook by Eight, a local-only weeknight cooking planner. Static React + TypeScript + Vite app.
 - [`toronto-game/`](toronto-game/) — Toronto Dreams, a kid-friendly 3D city adventure. Static TypeScript + Vite + Three.js app.
+- [`homepage/`](homepage/) — Personal landing page for murtazaagha.com that links to every project. Static Vite site.
 
 ## Fret Path
 

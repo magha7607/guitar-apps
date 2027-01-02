@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en-CA" data-mode="solo">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!--app-head-->
+<meta name="theme-color" content="#0f0c1f">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<script>
+(function () {
+  var d = document.documentElement, pref = null, seen = false;
+  try { pref = localStorage.getItem('ma-motion'); seen = sessionStorage.getItem('ma-intro') === '1'; } catch (e) {}
+  var reduce = pref ? pref === 'reduce' : window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  d.dataset.motion = reduce ? 'reduce' : 'full';
+  if (!reduce && !seen && !location.hash) {
+    d.classList.add('intro-on');
+    // Failsafe: never leave the overlay up if the main script fails to load.
+    setTimeout(function () { if (!window.__introReady) d.classList.remove('intro-on'); }, 4000);
+  }
+})();
+</script>
+<script type="module" src="/src/main.js"></script>
+</head>
+<body>
+<!--app-body-->
+</body>
+</html>
