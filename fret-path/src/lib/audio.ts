@@ -1,140 +1,225 @@
+import type { Sound } from "./exercises";
+
 let ctx: AudioContext | null = null;
+let master: GainNode | null = null;
 let unlocked = false;
 let soundOn = true;
+const buffers = new Map<string, AudioBuffer>();
+const live = new Set<AudioScheduledSourceNode>();
+let generation = 0;
 
 export function setSoundOn(on: boolean) {
   soundOn = on;
+  if (!on) stopPlayback();
 }
 
 export function isSoundOn() {
   return soundOn;
 }
 
-function context(): AudioContext {
-  if (!ctx) ctx = new AudioContext();
+function context(): AudioContext | null {
+  if (ctx) return ctx;
+  if (typeof window === "undefined") return null;
+  const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!Ctor) return null;
+  try {
+    ctx = new Ctor();
+  } catch {
+    return null;
+  }
+  const limiter = ctx.createDynamicsCompressor();
+  master = ctx.createGain();
+  master.gain.value = 0.8;
+  master.connect(limiter);
+  limiter.connect(ctx.destination);
   return ctx;
 }
 
 /** iOS Safari only starts audio from a tap. Call this on the first pointer down. */
 export async function unlockAudio() {
   const audio = context();
-  if (audio.state === "suspended") await audio.resume();
+  if (!audio) return;
+  if (audio.state !== "running") {
+    // resume() can stay pending until a gesture arrives, so never wait on it for long.
+    await Promise.race([audio.resume().catch(() => undefined), new Promise((r) => setTimeout(r, 300))]);
+  }
   if (!unlocked) {
-    const buffer = audio.createBuffer(1, 1, audio.sampleRate);
     const source = audio.createBufferSource();
-    source.buffer = buffer;
+    source.buffer = audio.createBuffer(1, 1, audio.sampleRate);
     source.connect(audio.destination);
     source.start(0);
     unlocked = true;
   }
 }
 
-function pluckBuffer(audio: AudioContext, frequency: number, seconds: number): AudioBuffer {
+const freqOf = (midi: number) => 440 * 2 ** ((midi - 69) / 12);
+const periodFor = (rate: number, midi: number) => Math.max(3, Math.round(rate / freqOf(midi) + 0.5));
+
+function pluckBuffer(audio: AudioContext, midi: number, seconds: number): AudioBuffer {
+  const key = `${midi}:${seconds}`;
+  const cached = buffers.get(key);
+  if (cached) return cached;
   const rate = audio.sampleRate;
   const length = Math.floor(rate * seconds);
   const buffer = audio.createBuffer(1, length, rate);
   const data = buffer.getChannelData(0);
-  const period = Math.max(2, Math.round(rate / frequency));
-  for (let i = 0; i < period; i++) data[i] = Math.random() * 2 - 1;
-  for (let i = period; i < length; i++) {
-    const prev = data[i - period];
-    const prev2 = data[i - period + 1] ?? prev;
-    data[i] = 0.996 * 0.5 * (prev + prev2);
+  const period = periodFor(rate, midi);
+  let smooth = 0;
+  for (let i = 0; i < period; i++) {
+    smooth = 0.5 * smooth + 0.5 * (Math.random() * 2 - 1);
+    data[i] = smooth * 1.4;
   }
-  const fade = Math.floor(rate * 0.04);
+  for (let i = period; i < length; i++) {
+    data[i] = 0.996 * 0.5 * (data[i - period] + data[i - period + 1]);
+  }
+  const fade = Math.floor(rate * 0.08);
   for (let i = 0; i < fade; i++) data[length - 1 - i] *= i / fade;
+  if (buffers.size > 120) buffers.clear();
+  buffers.set(key, buffer);
   return buffer;
 }
 
-export async function playMidi(midi: number, when = 0, duration = 1.15) {
-  if (!soundOn) return;
-  await unlockAudio();
-  const audio = context();
+function track(source: AudioScheduledSourceNode) {
+  live.add(source);
+  source.onended = () => live.delete(source);
+}
+
+function pluck(audio: AudioContext, midi: number, at: number, duration: number, level: number) {
   const source = audio.createBufferSource();
-  source.buffer = pluckBuffer(audio, 440 * 2 ** ((midi - 69) / 12), duration);
+  source.buffer = pluckBuffer(audio, midi, duration);
+  // The averaging filter shortens the loop by half a sample. Correct the pitch exactly.
+  source.playbackRate.value = (freqOf(midi) * (periodFor(audio.sampleRate, midi) - 0.5)) / audio.sampleRate;
   const gain = audio.createGain();
-  gain.gain.value = 0.9;
+  gain.gain.value = level;
   source.connect(gain);
-  gain.connect(audio.destination);
-  source.start(audio.currentTime + when);
+  gain.connect(master ?? audio.destination);
+  source.start(at);
+  track(source);
 }
 
-export async function playMidis(midis: number[], gap = 0.38) {
-  if (!soundOn) return;
+/** Stops every note that is playing or scheduled. */
+export function stopPlayback() {
+  for (const source of live) {
+    try {
+      source.stop();
+    } catch {
+      // Already stopped.
+    }
+  }
+  live.clear();
+  generation++;
+}
+
+async function ready(): Promise<AudioContext | null> {
+  if (!soundOn) return null;
+  const mine = generation;
   await unlockAudio();
-  midis.forEach((midi, index) => {
-    void playMidi(midi, index * gap, Math.max(0.7, gap * 1.6));
-  });
+  return mine === generation && soundOn ? context() : null;
 }
 
-export async function playChord(midis: number[]) {
-  if (!soundOn) return;
-  await unlockAudio();
-  midis.forEach((midi, index) => {
-    void playMidi(midi, index * 0.03, 1.4);
-  });
+export async function playMidi(midi: number, when = 0, duration = 1.2) {
+  const audio = await ready();
+  if (audio) pluck(audio, midi, audio.currentTime + when, duration, 0.9);
 }
 
-let metroTimer: number | null = null;
-let metroNext = 0;
-let metroBeat = 0;
+/** Plays a sequence, replacing whatever was playing. Returns its length in seconds. */
+export async function playSound(events: Sound[]): Promise<number> {
+  stopPlayback();
+  const audio = await ready();
+  if (!audio || events.length === 0) return 0;
+  const start = audio.currentTime + 0.05;
+  let end = 0;
+  for (const event of events) {
+    const chord = event.midis.length > 1;
+    const level = chord ? Math.max(0.3, 0.9 / Math.sqrt(event.midis.length)) : 0.9;
+    event.midis.forEach((midi, i) => pluck(audio, midi, start + event.at + i * 0.025, chord ? 1.8 : 1.2, level));
+    end = Math.max(end, event.at);
+  }
+  return end + 0.6;
+}
+
+// ---------- metronome ----------
+
+let metroTimer: ReturnType<typeof setInterval> | null = null;
+let metroRun = 0;
+let metroBpm = 80;
+let metroSub = 1;
+const metroTimeouts = new Set<ReturnType<typeof setTimeout>>();
 
 export function stopMetronome() {
-  if (metroTimer !== null) {
-    window.clearInterval(metroTimer);
-    metroTimer = null;
-  }
+  metroRun++;
+  if (metroTimer !== null) clearInterval(metroTimer);
+  metroTimer = null;
+  metroTimeouts.forEach(clearTimeout);
+  metroTimeouts.clear();
 }
 
-export async function startMetronome(bpm: number, onBeat?: (beat: number) => void) {
+/** Changes tempo without restarting the count. */
+export function setMetronome(bpm: number, subdivision = metroSub) {
+  metroBpm = bpm;
+  metroSub = subdivision;
+}
+
+function click(audio: AudioContext, at: number, freq: number, level: number) {
+  const osc = audio.createOscillator();
+  const gain = audio.createGain();
+  osc.frequency.value = freq;
+  gain.gain.setValueAtTime(0.0001, at);
+  gain.gain.exponentialRampToValueAtTime(level, at + 0.004);
+  gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.05);
+  osc.connect(gain);
+  gain.connect(master ?? audio.destination);
+  osc.start(at);
+  osc.stop(at + 0.06);
+}
+
+/** Runs a 4/4 click. With sound off the beat callback still fires so the display keeps time. */
+export async function startMetronome(bpm: number, onBeat?: (beat: number) => void, subdivision = 1) {
   stopMetronome();
-  if (!soundOn) {
-    onBeat?.(0);
-    return;
-  }
-  await unlockAudio();
-  const audio = context();
-  const interval = 60 / bpm;
-  metroBeat = 0;
-  metroNext = audio.currentTime + 0.05;
+  const run = metroRun;
+  setMetronome(bpm, subdivision);
+  if (soundOn) await unlockAudio();
+  if (run !== metroRun) return;
+  const audio = soundOn && ctx && ctx.state === "running" ? ctx : null;
+  const now = () => (audio ? audio.currentTime : performance.now() / 1000);
+  let beat = 0;
+  let next = now() + 0.05;
 
   const schedule = () => {
-    while (metroNext < audio.currentTime + 0.12) {
-      const osc = audio.createOscillator();
-      const gain = audio.createGain();
-      const accent = metroBeat % 4 === 0;
-      osc.frequency.value = accent ? 1320 : 880;
-      gain.gain.setValueAtTime(0.0001, metroNext);
-      gain.gain.exponentialRampToValueAtTime(accent ? 0.22 : 0.14, metroNext + 0.004);
-      gain.gain.exponentialRampToValueAtTime(0.0001, metroNext + 0.05);
-      osc.connect(gain);
-      gain.connect(audio.destination);
-      osc.start(metroNext);
-      osc.stop(metroNext + 0.06);
-      const beat = metroBeat;
-      const delay = Math.max(0, (metroNext - audio.currentTime) * 1000);
-      window.setTimeout(() => onBeat?.(beat), delay);
-      metroBeat += 1;
-      metroNext += interval;
+    if (next < now() - 0.5) next = now() + 0.05; // Recover after a background tab.
+    while (next < now() + 0.12) {
+      const interval = 60 / metroBpm;
+      if (audio && soundOn) {
+        const accent = beat % 4 === 0;
+        click(audio, next, accent ? 1320 : 880, accent ? 0.3 : 0.2);
+        for (let s = 1; s < metroSub; s++) click(audio, next + (interval * s) / metroSub, 660, 0.08);
+      }
+      const current = beat;
+      const timeout = setTimeout(() => {
+        metroTimeouts.delete(timeout);
+        if (run === metroRun) onBeat?.(current);
+      }, Math.max(0, (next - now()) * 1000));
+      metroTimeouts.add(timeout);
+      beat += 1;
+      next += interval;
     }
   };
   schedule();
-  metroTimer = window.setInterval(schedule, 25);
+  metroTimer = setInterval(schedule, 25);
 }
 
 export async function clickFeedback(ok: boolean) {
-  if (!soundOn) return;
-  await unlockAudio();
-  const audio = context();
+  const audio = await ready();
+  if (!audio) return;
   const osc = audio.createOscillator();
   const gain = audio.createGain();
   osc.type = "triangle";
   osc.frequency.value = ok ? 660 : 180;
   gain.gain.setValueAtTime(0.0001, audio.currentTime);
-  gain.gain.exponentialRampToValueAtTime(0.08, audio.currentTime + 0.01);
+  gain.gain.exponentialRampToValueAtTime(0.1, audio.currentTime + 0.01);
   gain.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + 0.16);
   osc.connect(gain);
-  gain.connect(audio.destination);
+  gain.connect(master ?? audio.destination);
   osc.start();
   osc.stop(audio.currentTime + 0.18);
 }

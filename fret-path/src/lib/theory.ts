@@ -63,7 +63,8 @@ export function positionsForPitchClass(
 export function octaveShape(stringIndex: number, fret: number): { string: number; fret: number } | null {
   if (stringIndex > 3 || fret > 12) return null;
   const string = stringIndex + 2;
-  const shift = stringIndex === 2 ? 3 : 2;
+  // Shapes that cross the G-to-B gap need one extra fret.
+  const shift = stringIndex >= 2 ? 3 : 2;
   const next = fret + shift;
   if (next > 15) return null;
   return { string, fret: next };
@@ -115,4 +116,32 @@ export function powerChord(rootString: 0 | 1, rootFret: number): { string: numbe
 
 export function noteKey(stringIndex: number, fret: number): string {
   return `${stringIndex}:${fret}`;
+}
+
+export type Spot = { string: number; fret: number };
+
+export function parseNoteKey(key: string): Spot | null {
+  const match = /^([0-5]):(\d{1,2})$/.exec(key);
+  if (!match) return null;
+  const fret = Number(match[2]);
+  return fret <= 24 ? { string: Number(match[1]), fret } : null;
+}
+
+export function spotLabel(spot: Spot): string {
+  return spot.fret === 0
+    ? `open ${STRING_LABELS[spot.string]} string`
+    : `${STRING_LABELS[spot.string]} string, fret ${spot.fret}`;
+}
+
+export function listStrings(strings: number[]): string {
+  const names = strings.map((s) => STRING_LABELS[s]);
+  if (names.length === 6) return "all six strings";
+  if (names.length === 1) return `the ${names[0]} string`;
+  return `the ${names.slice(0, -1).join(", ")} and ${names[names.length - 1]} strings`;
+}
+
+export function pitchClassOf(name: string): number {
+  const first = name.split("/")[0];
+  const sharp = (SHARP_NAMES as readonly string[]).indexOf(first);
+  return sharp >= 0 ? sharp : (FLAT_NAMES as readonly string[]).indexOf(first);
 }
