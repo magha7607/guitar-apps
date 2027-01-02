@@ -23,7 +23,7 @@ export class UI {
       if (!p) return;
       if (e.code === "Escape" && !p.opts.locked) { e.preventDefault(); e.stopImmediatePropagation(); p.close(); return; }
       if (e.code === "Tab") {
-        const f = [...p.el.querySelectorAll<HTMLElement>("button:not(:disabled), input, select")].filter((x) => x.offsetParent);
+        const f = [...p.el.querySelectorAll<HTMLElement>("button:not(:disabled), input, select, a[href]")].filter((x) => x.offsetParent);
         if (!f.length) return;
         const i = f.indexOf(document.activeElement as HTMLElement);
         if (e.shiftKey ? i <= 0 : i === f.length - 1 || i < 0) { e.preventDefault(); f[e.shiftKey ? f.length - 1 : 0].focus(); }

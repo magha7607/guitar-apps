@@ -99,4 +99,4 @@ npm test
 - Contains information licensed under the [Open Government Licence – Toronto](https://open.toronto.ca/open-data-licence/). Building shapes and heights come from the [City of Toronto 3D Massing](https://open.toronto.ca/dataset/3d-massing/) model (2025), provided for illustrative purposes only. The City of Toronto does not endorse this game.
 - © OpenStreetMap contributors, [Overture Maps Foundation](https://docs.overturemaps.org/attribution/). Global ML Building Footprints. Licensed by Microsoft under the Open Database License.
 
-The in-game notices are in `src/core/credits.ts`.
+The in-game notices are in `src/core/credits.ts`. The Credits screen links to these sources in a new tab. They are the only external links in the game.

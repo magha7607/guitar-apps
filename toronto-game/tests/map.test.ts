@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
-import { CREDITS, SHORT_CREDIT } from "../src/core/credits";
+import { CREDITS, creditText, SHORT_CREDIT } from "../src/core/credits";
 import { AREAS, areaById, cameraClearance, cellAt, CLUES, dist, findPath, hoodAt, HOPS, isFree, LANDMARKS, LOC, MAP_LICENSE, mapArrowRotation, moveVector, moveWithCollision, nearestFree, pathLength, RACES, RAMPS, REGION_MAP, regionAt, SPARKS, SPOTS, STATIONS, steerToward, STOPS, streetAt, toMap, trip } from "../src/core/map";
 import * as R from "../src/core/rules";
 import { newGame } from "../src/core/save";
@@ -114,10 +114,13 @@ describe("travel", () => {
 describe("map data", () => {
   it("carries its license and credits", () => {
     expect(MAP_LICENSE.license).toContain("ODbL");
-    const text = CREDITS.flatMap((c) => c.lines).join(" ");
+    const text = CREDITS.flatMap((c) => c.lines.map(creditText)).join(" ");
     expect(SHORT_CREDIT).toContain("OpenStreetMap");
     expect(text).toContain("Contains information licensed under the Open Government Licence – Toronto.");
     expect(text).toContain("Overture Maps Foundation");
+    expect(text).toContain("Contains information from OpenStreetMap, which is made available here under the Open Database License (ODbL).");
+    const hrefs = new Set(CREDITS.flatMap((c) => c.lines.flat()).flatMap((x) => (typeof x === "string" ? [] : [x.href])));
+    expect([...hrefs].sort()).toEqual(["/map-data.json", "https://docs.overturemaps.org/attribution/", "https://open.toronto.ca/open-data-licence/", "https://opendatacommons.org/licenses/odbl/1-0/", "https://www.openstreetmap.org/copyright"]);
   });
   it("keeps real business names out", () => {
     const names = AREAS.flatMap((A) => [...A.roads.map((r) => r.name), ...A.hoods.map((h) => h.name), ...A.labels.map((l) => l.text)]).join("|");

@@ -72,6 +72,15 @@ describe("page metadata", () => {
     expect(links).toContain("/apple-touch-icon.png");
     for (const l of [...links, "/og-card.png"]) expect(assets).toContain(l);
   });
+  it("has links only on the Credits screen", () => {
+    const src = import.meta.glob("../src/**/*.ts", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
+    const withLinks = Object.keys(src).filter((k) => /h\("a"|<a[ >]|createElement\("a"\)|window\.open/.test(src[k]));
+    expect(withLinks).toEqual(["../src/ui/menus.ts"]);
+    const made = src["../src/ui/menus.ts"].match(/h\("a".*/g)!;
+    expect(made).toHaveLength(1);
+    expect(made[0]).toContain('target: "_blank", rel: "noopener noreferrer"');
+    expect(html).not.toMatch(/<a[ >]/);
+  });
   it("loads nothing from other sites", () => {
     expect(html).not.toMatch(/(src|href)="https?:\/\/(?!torontodreams\.murtazaagha\.com\/)/);
   });

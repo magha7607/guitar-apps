@@ -359,7 +359,7 @@ export function pauseMenu(g: Host) {
 export function creditsMenu(ui: UI, back?: () => void) {
   const p = ui.panel("Credits", { icon: "🗺️", onClose: back, cls: "about" });
   p.body.append(h("p", null, "Toronto Dreams is built on a real map of Toronto, Richmond Hill, and Whitby, made from free open data."),
-    ...CREDITS.map((c) => h("section", null, h("h3", null, c.title), ...c.lines.map((l) => h("p", null, l)))));
+    ...CREDITS.map((c) => h("section", null, h("h3", null, c.title), ...c.lines.map((l) => h("p", null, typeof l === "string" ? l : l.map((x) => (typeof x === "string" ? x : h("a", { href: x.href, target: "_blank", rel: "noopener noreferrer" }, x.text))))))));
   p.foot.append(btn("Read the ODbL", () => {
     const q = ui.panel("Open Database License 1.0", { icon: "📄", wide: true, onClose: () => creditsMenu(ui, back) });
     const pre = h("pre", "legal", "Loading…");
