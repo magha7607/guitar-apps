@@ -12,7 +12,19 @@ export function Health() {
   const [range, setRange] = useState(7);
   const [metric, setMetric] = useState<Metric>("steps");
   const [logging, setLogging] = useState(false);
-  useEffect(() => void loadHealth(), [loadHealth]);
+  useEffect(() => {
+    void loadHealth();
+    const t = setInterval(() => document.visibilityState === "visible" && void loadHealth(), 30_000);
+    return () => clearInterval(t);
+  }, [loadHealth]);
+  // Keep the chosen metric visible in the scrolling strip on phones.
+  useEffect(() => {
+    const strip = document.querySelector<HTMLElement>("#trends .chips");
+    const chip = strip?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (strip && chip && strip.scrollWidth > strip.clientWidth) {
+      strip.scrollTo({ left: chip.offsetLeft - (strip.clientWidth - chip.offsetWidth) / 2, behavior: "smooth" });
+    }
+  }, [metric]);
 
   if (!h) {
     return (

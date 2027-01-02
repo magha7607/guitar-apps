@@ -84,7 +84,8 @@ main { padding: calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-in
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip { min-height: 42px; padding: 6px 16px; border-radius: 99px; background: var(--inset); font-weight: 500; white-space: nowrap; }
 .chip[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
-.chips.scroll { flex-wrap: nowrap; overflow-x: auto; margin: 0 -18px; padding: 2px 18px; scrollbar-width: none; }
+#trends { scroll-margin: calc(env(safe-area-inset-top) + 16px) 0 calc(env(safe-area-inset-bottom) + 96px); }
+.chips.scroll { position: relative; flex-wrap: nowrap; overflow-x: auto; margin: 0 -18px; padding: 2px 18px; scrollbar-width: none; }
 .chips.scroll::-webkit-scrollbar { display: none; }
 .seg { display: flex; padding: 3px; background: var(--inset); border-radius: 12px; }
 .seg button { min-height: 36px; padding: 4px 12px; border-radius: 10px; font-weight: 500; font-size: 15px; }
@@ -257,6 +258,7 @@ main > .notice { margin-bottom: 14px; }
   .cam-split .stage .preview { aspect-ratio: 16 / 9; }
   .wide-flex { display: flex; }
   .narrow-flex { display: none; }
+  #trends { scroll-margin: 16px; }
   .chips.scroll { flex-wrap: wrap; margin: 0; padding: 0; }
   .chips.scroll .chip { padding: 4px 12px; font-size: 14px; min-height: 38px; }
   .sheet { margin: auto; max-width: 460px; border-radius: 28px; }
