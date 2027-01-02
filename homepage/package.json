@@ -1,0 +1,27 @@
+{
+  "name": "homepage",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Personal landing page for murtazaagha.com. Static Vite site for Cloudflare Pages.",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "node --test",
+    "og": "node scripts/make-images.mjs"
+  },
+  "devDependencies": {
+    "@expo-google-fonts/big-shoulders-display": "^0.2.3",
+    "@expo-google-fonts/figtree": "^0.4.1",
+    "@expo-google-fonts/jetbrains-mono": "^0.4.1",
+    "@fontsource-variable/figtree": "^6.0.1",
+    "@fontsource/big-shoulders-display": "^6.0.2",
+    "@fontsource/jetbrains-mono": "^6.0.3",
+    "@resvg/resvg-js": "^2.6.2",
+    "vite": "^8.4.6"
+  }
+}

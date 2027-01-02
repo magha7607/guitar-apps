@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://murtazaagha.com/sitemap.xml
