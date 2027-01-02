@@ -1,0 +1,32 @@
+{
+  "name": "home-app",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Home — a private home-control dashboard on Cloudflare Workers.",
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "types": "wrangler types worker/worker-configuration.d.ts --strict-vars=false --include-main-module=false > /dev/null",
+    "typecheck": "npm run types && tsc -p tsconfig.json && tsc -p worker/tsconfig.json",
+    "build": "npm run typecheck && vite build && wrangler deploy --dry-run --outdir .wrangler/dry-run",
+    "preview": "npm run build && node scripts/dev.mjs --preview",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "shortcut": "node scripts/make-shortcut.mjs",
+    "brand": "node scripts/make-brand-assets.mjs"
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.177.0"
+  }
+}

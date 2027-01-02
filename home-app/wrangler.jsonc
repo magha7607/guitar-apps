@@ -1,0 +1,56 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "home-app",
+  "main": "worker/index.ts",
+  "compatibility_date": "2027-01-02",
+
+  // The custom domain is the only way in.
+  "routes": [{ "pattern": "home.murtazaagha.com", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false,
+
+  // Every request, including static files, passes the sign-in check in the Worker.
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "run_worker_first": true
+  },
+
+  // One Durable Object per home: serialises token rotation, runs water timers
+  // and schedules, and keeps the audit log in its SQLite database.
+  "durable_objects": {
+    "bindings": [{ "name": "HOME", "class_name": "HomeHub" }]
+  },
+  "exports": {
+    "HomeHub": { "type": "durable-object", "storage": "sqlite" }
+  },
+
+  // Health data uploaded by the iPhone Shortcut. Wrangler creates the database on first deploy.
+  "d1_databases": [{ "binding": "HEALTH_DB", "database_name": "home-app-health" }],
+
+  // Hourly upkeep: refresh the Nest access token, collect Nest events, prune old records.
+  "triggers": { "crons": ["7 * * * *"] },
+
+  // Non-secret settings only. Everything else is a Worker secret (see README.md).
+  "vars": {
+    "APP_ORIGIN": "https://home.murtazaagha.com",
+    "DEMO_MODE": "false",
+    "HOME_TIMEZONE": "America/Toronto",
+    "TUYA_REGION": "us",
+    "TUYA_SWITCH_CODE": "",
+    "TUYA_COUNTDOWN_CODE": "",
+    "WATER_MAX_MINUTES": "60",
+    "GARAGE_URL": "",
+    "GARAGE_DOOR_ENTITY": "Door"
+  },
+
+  // Garage controller (later). Bind the ratgdo privately through Workers VPC:
+  // "vpc_services": [{ "binding": "GARAGE_VPC", "service_id": "<your service id>" }],
+
+  "observability": {
+    "enabled": true,
+    "redact_query_string": true,
+    "logs": { "enabled": true, "head_sampling_rate": 1 },
+    "traces": { "enabled": true, "head_sampling_rate": 0.1 }
+  }
+}
