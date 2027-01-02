@@ -1,4 +1,5 @@
 import { formatClock, parseTime, toHHMM } from "./time";
+import type { DayPlan, Preferences } from "./types";
 
 /** Minutes after arriving home before cooking starts. */
 export const SETTLE_MINUTES = 10;
@@ -31,10 +32,7 @@ export function recipeFitsWindow(
   settleMin = SETTLE_MINUTES,
 ): boolean {
   const windowMin = cookWindowMinutes(homeTime, dinnerTime, settleMin);
-  if (windowMin <= 0) return false;
-  const start = parseTime(dinnerTime) - totalMin;
-  const ready = parseTime(homeTime) + settleMin;
-  return totalMin <= windowMin && start >= ready;
+  return windowMin > 0 && totalMin <= windowMin;
 }
 
 export function startCookBy(dinnerTime: string, totalMin: number): string {
@@ -96,4 +94,33 @@ export function homeTimeForDay(
   offHomeTime: string,
 ): string {
   return workDays.includes(weekday) ? workHomeTime : offHomeTime;
+}
+
+export const REHEAT_MINUTES = 10;
+
+export interface MealTiming {
+  home: string;
+  start: string;
+  eat: string;
+  fits: boolean;
+  windowMin: number;
+  /** Minutes dinner slips past the chosen time. */
+  lateMin: number;
+}
+
+/**
+ * When to start and eat. A meal that cannot fit starts as soon as you have
+ * settled in, and dinner moves later by the shortfall.
+ */
+export function mealTiming(day: Pick<DayPlan, "weekday" | "leftoverFrom">, totalMin: number, prefs: Preferences): MealTiming {
+  const home = homeTimeForDay(day.weekday, prefs.workDays, prefs.workHomeTime, prefs.offHomeTime);
+  const windowMin = cookWindowMinutes(home, prefs.dinnerTime);
+  const dinner = parseTime(prefs.dinnerTime);
+  if (day.leftoverFrom) {
+    const eat = Math.max(dinner, parseTime(home) + REHEAT_MINUTES);
+    return { home, start: toHHMM(eat - REHEAT_MINUTES), eat: toHHMM(eat), fits: true, windowMin, lateMin: eat - dinner };
+  }
+  const lateMin = Math.max(0, totalMin - windowMin);
+  const eat = dinner + lateMin;
+  return { home, start: toHHMM(eat - totalMin), eat: toHHMM(eat), fits: lateMin === 0, windowMin, lateMin };
 }

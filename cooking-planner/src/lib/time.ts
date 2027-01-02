@@ -83,3 +83,19 @@ export function icsUtcStamp(date = new Date()): string {
     `T${pad2(date.getUTCHours())}${pad2(date.getUTCMinutes())}${pad2(date.getUTCSeconds())}Z`
   );
 }
+
+export function isValidTime(value: unknown): value is string {
+  return typeof value === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
+}
+
+export function isValidISODate(value: unknown): value is string {
+  return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) && isoDate(parseISODate(value)) === value;
+}
+
+export function daysBetween(from: string, to: string): number {
+  return Math.round((parseISODate(to).getTime() - parseISODate(from).getTime()) / 86_400_000);
+}
+
+export function formatShortDay(iso: string): string {
+  return parseISODate(iso).toLocaleDateString("en-CA", { weekday: "short", month: "short", day: "numeric" });
+}
