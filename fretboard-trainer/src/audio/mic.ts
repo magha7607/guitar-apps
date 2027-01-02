@@ -1,5 +1,6 @@
 import { getAudioContext } from "./engine";
-import { detectPitch, median, rms, type PitchReading } from "./pitch";
+import { detectPitch, PITCH_MAX_HZ, PITCH_MIN_HZ, rms, type PitchReading } from "./pitch";
+import { PitchSmoother } from "./tunerTrack";
 
 export type MicStatus = "idle" | "listening" | "denied" | "unavailable";
 
@@ -11,7 +12,7 @@ export class MicTuner {
   private source: MediaStreamAudioSourceNode | null = null;
   private analyser: AnalyserNode | null = null;
   private frame = 0;
-  private history: number[] = [];
+  private smoother = new PitchSmoother();
   private listener: Listener | null = null;
   private ignoreUntil = 0;
 
@@ -31,7 +32,12 @@ export class MicTuner {
     }
     try {
       this.stream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+        audio: {
+          echoCancellation: false,
+          noiseSuppression: false,
+          autoGainControl: false,
+          channelCount: 1,
+        },
         video: false,
       });
     } catch (error) {
@@ -48,9 +54,10 @@ export class MicTuner {
     this.source = audio.createMediaStreamSource(this.stream);
     this.analyser = audio.createAnalyser();
     this.analyser.fftSize = 8192;
+    this.analyser.smoothingTimeConstant = 0;
     this.source.connect(this.analyser);
     this.status = "listening";
-    this.history = [];
+    this.smoother.reset();
     this.tick();
     return this.status;
   }
@@ -64,7 +71,7 @@ export class MicTuner {
     this.source = null;
     this.analyser = null;
     this.stream = null;
-    this.history = [];
+    this.smoother.reset();
     if (this.status === "listening") this.status = "idle";
   }
 
@@ -73,18 +80,14 @@ export class MicTuner {
     const buffer = new Float32Array(this.analyser.fftSize);
     this.analyser.getFloatTimeDomainData(buffer);
     const level = rms(buffer);
-    if (performance.now() < this.ignoreUntil) {
+    const now = performance.now();
+    if (now < this.ignoreUntil) {
       this.listener?.(null, level);
     } else {
-      const reading = detectPitch(buffer, this.analyser.context.sampleRate, 55, 420);
-      if (reading && reading.confidence >= 0.82) {
-        this.history.push(reading.frequency);
-        if (this.history.length > 5) this.history.shift();
-        this.listener?.({ frequency: median(this.history), confidence: reading.confidence }, level);
-      } else {
-        this.history = [];
-        this.listener?.(null, level);
-      }
+      const sampleRate = this.analyser.context.sampleRate;
+      const reading = detectPitch(buffer, sampleRate, PITCH_MIN_HZ, PITCH_MAX_HZ);
+      const tracked = this.smoother.push(reading?.frequency ?? null, reading?.confidence ?? 0, now);
+      this.listener?.(tracked ? { frequency: tracked.frequency, confidence: tracked.confidence } : null, level);
     }
     this.frame = requestAnimationFrame(this.tick);
   };

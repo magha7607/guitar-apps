@@ -1,5 +1,21 @@
 # QA — Fretboard Trainer
 
+## Tuner hold and high strings, plus Pentatonic Scales
+
+Tested against the production build at `http://127.0.0.1:4173/`. Nothing was deployed.
+
+### Verified
+- High E at 329.6 Hz showed E4, In tune, and the E4 string. After the injected level dropped, the reading stayed on E4 and In tune.
+- B3 at 246.9 Hz showed B3 in tune. A fretted E5 at 659.3 Hz showed E5.
+- Scales is in the scrolling nav. A minor position 1 shows roots in gold, other notes in teal, and finger numbers. Major pentatonic, blues, E minor, and G major switch the board.
+- Chrome layouts checked: 1440×900, 390×844 light, and 844×390. The nine nav labels fit without page overflow.
+- `npm test` passed, 47 tests. The build wrote `_headers` with `Permissions-Policy: microphone=(self)` and no source maps. The service worker cache is `fretboard-studio-v11`.
+
+### Not verified
+- A real iPhone microphone or Safari permission prompt.
+- Audible scale playback.
+- The live HTTPS site. Nothing was deployed.
+
 ## Tuner
 
 Tested against the production build at `http://127.0.0.1:4173/`. Nothing was deployed.
