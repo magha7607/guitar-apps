@@ -85,10 +85,10 @@ export class Concert {
       [{ skin: SKINS[3], hair: HAIRS[6], top: "#fff", bottom: "#333", style: "scarf" }, { top: "moon-jacket", bottom: "comet-pants", shoes: "ruby-boots", extra: "beat-phones" }],
       [{ skin: SKINS[0], hair: HAIRS[3], top: "#fff", bottom: "#333", style: "ponytail" }, { top: "legend-top", bottom: "spark-skirt", shoes: "star-boots", extra: "fairy-wings" }],
     ];
-    [[-8, 0], [-4, -1.5], [4, -1.5], [8, 0]].forEach(([x, z], i) => {
+    [[-7.5, 2.2], [-3.8, 1.2], [3.8, 1.2], [7.5, 2.2]].forEach(([x, z], i) => {
       const r = makeRig(...looks[i]);
       r.root.position.set(x, 1.5, z);
-      r.root.scale.setScalar(1.5);
+      r.root.scale.setScalar(1.7);
       s.add(r.root);
       this.band.push(r);
     });
@@ -100,7 +100,7 @@ export class Concert {
       const base: { x: number; z: number; p: number }[] = [];
       for (let i = 0; i < 40; i++) {
         let x = (r() - 0.5) * 44; const z = 8 + r() * 22;
-        if (Math.abs(x) < 3.5 && z < 13) x += 8 * Math.sign(x || 1);
+        if (Math.abs(x) < 4 && z < 14) x += 8 * Math.sign(x || 1);
         base.push({ x, z, p: r() * 6 });
         if (i % 2) { sticks.push(x + 0.4, 2.6, z); const c = new THREE.Color(PARTY[(i + k) % 6]); stickC.push(c.r, c.g, c.b); }
       }
@@ -126,8 +126,8 @@ export class Concert {
   setStar(look: Look, worn: Worn) {
     if (this.star) disposeRig(this.star);
     this.star = makeRig(look, worn);
-    this.star.root.position.set(0, 1.5, 7);
-    this.star.root.scale.setScalar(1.6);
+    this.star.root.position.set(0, 1.5, 4.6);
+    this.star.root.scale.setScalar(1.8);
     this.scene.add(this.star.root);
   }
 
@@ -139,18 +139,28 @@ export class Concert {
 
   resize(aspect: number) {
     this.camera.aspect = aspect;
-    this.camera.fov = aspect < 1 ? 75 : 55;
-    this.camera.updateProjectionMatrix();
+    this.camera.fov = aspect < 1 ? 68 : 50;
+    this.frame();
+  }
+  private framed = "";
+  /** Keep the performers in the upper part of the screen, clear of the lanes or credits. */
+  private frame() {
+    const a = this.camera.aspect, key = `${a}${this.celebrate}`;
+    if (key === this.framed) return;
+    this.framed = key;
+    const lift = a < 1 ? 0.2 : this.celebrate ? 0.16 : 0.2;
+    this.camera.setViewOffset(1000 * a, 1000, 0, 1000 * lift, 1000 * a, 1000);
   }
 
   update(t: number, dt: number) {
     const mv = this.calm ? 0.2 : 1;
     this.hype = Math.max(0.2, this.hype - dt * 0.1);
     const portrait = this.camera.aspect < 1;
-    const dist = (portrait ? 30 : 22) + (this.celebrate ? 6 : 0);
-    const sway = Math.sin(t * 0.25) * (this.celebrate ? 10 : 4) * mv;
-    this.camera.position.set(sway, this.celebrate ? 9 : 7.5, dist);
-    this.camera.lookAt(0, portrait ? 1.5 : this.celebrate ? 6 : 3.2, 0);
+    this.frame();
+    const dist = (portrait ? 27 : this.camera.aspect < 1.6 ? 21 : 18.5) + (this.celebrate ? 5 : 0);
+    const sway = Math.sin(t * 0.25) * (this.celebrate ? 8 : 3) * mv;
+    this.camera.position.set(sway, this.celebrate ? 7 : 5.2, dist);
+    this.camera.lookAt(0, this.celebrate ? 5 : 4.2, 2);
     this.band.forEach((r, i) => animate(r, this.celebrate ? "cheer" : "dance", t + i * 0.7, dt));
     if (this.star) animate(this.star, this.celebrate ? (Math.floor(t / 3) % 2 ? "spin" : "cheer") : "dance", t, dt);
     this.pulse = this.pulse.map((p) => Math.max(0, p - dt * 3));
@@ -171,7 +181,7 @@ export class Concert {
       this.fw -= dt;
       if (this.fw <= 0) {
         this.fw = this.calm ? 1.6 : 0.45;
-        this.fx.firework((Math.random() - 0.5) * 40, 16 + Math.random() * 10, -12, 11);
+        this.fx.firework((Math.random() - 0.5) * 40, 12 + Math.random() * 8, -12, 10);
         this.fx.burst((Math.random() - 0.5) * 20, 14, 4, 30, 6, PARTY, 3, 3);
       }
     }

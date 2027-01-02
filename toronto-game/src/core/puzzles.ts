@@ -431,6 +431,7 @@ export function tvQuiz(seed: number): Question[] {
 
 export type Note = { t: number; lane: number };
 export const CONCERT_BPM = 100;
+export const CHART_START = 2;
 export function makeChart(seed: number, d: Difficulty): Note[] {
   const rng = subRng(seed, "chart");
   const beat = 60 / CONCERT_BPM;
@@ -443,7 +444,7 @@ export function makeChart(seed: number, d: Difficulty): Note[] {
       const chance = off ? lvl(d, 0, bar > 3 ? 0.18 : 0, 0.35) : lvl(d, i % 4 === 0 ? 1 : 0.3, 0.85, 0.9);
       if (rng.next() >= chance) continue;
       lane = (lane + rng.int(1, 3)) % 4;
-      notes.push({ t: 2 + (bar * 4 + i / 2) * beat, lane });
+      notes.push({ t: CHART_START + (bar * 4 + i / 2) * beat, lane });
     }
   }
   return notes;

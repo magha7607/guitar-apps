@@ -126,12 +126,15 @@ export function outfitShop(g: Host) {
     const st = outfitStats(pz, ids());
     if (!st.count("top") || !st.count("bottom") || !st.count("shoes") || st.stars < pz.stars || st.style < pz.style) return buy(0);
     const pad = numPad(p, "$", buy);
-    p.body.replaceChildren(h("div", "split",
+    g.ui.guard();
+    p.el.classList.add("paying");
+    p.body.replaceChildren(h("div", "split padded",
       h("div", null, h("p", null, h("b", null, "Cashier: "), "What does your outfit cost after the discounts?"),
         clueList(pz.shelf.filter((x) => ids().includes(x.item.id)).map((x) => `${x.item.name}: ${money(x.price)}${x.off ? `, ${x.off}% off` : ""}`))),
       pad.el));
+    p.body.scrollTop = 0;
     p.msg("");
-    p.foot.replaceChildren(btn("Back", () => { p.onKey = undefined; p.msg(""); draw(); }, "ghost"), btn("Pay", pad.submit, "primary"));
+    p.foot.replaceChildren(btn("Back", () => { p.onKey = undefined; p.el.classList.remove("paying"); p.msg(""); draw(); }, "ghost"), btn("Pay", pad.submit, "primary"));
   };
   draw();
 }
@@ -192,29 +195,30 @@ function orderPanel(g: Host, title: string, icon: string, intro: Node[], items: 
   const s = sorter(items, slots);
   const left = h("div", "left");
   const draw = () => {
-    left.replaceChildren(...intro, (o.hint && hintBox(g)) || "");
+    left.replaceChildren(...intro, (o.hint && hintBox(g)) || "", s.pool);
     p.foot.replaceChildren(...[o.hint ? hintBtn(g, draw) : null, btn("Check", () => {
       const r = o.submit([...s.given]);
       if (r.ok) { g.ui.closeAll(); o.after(r); } else g.apply(r, p);
     }, "primary")].filter((x): x is HTMLButtonElement => !!x));
   };
-  p.body.append(h("div", "split", left, s.el));
+  p.body.append(h("div", "split order", left, s.el));
   draw();
 }
 export const schedulePanel = (g: Host, pz: SchedulePuzzle, o: OrderOpts) =>
   orderPanel(g, "Fix the TV Schedule", "📺", [h("p", null, "Put each show in the right time slot."), clueList(pz.rules)], pz.shows, pz.slots, o);
 export const editPanel = (g: Host, pz: EditPuzzle, o: OrderOpts) =>
-  orderPanel(g, `Edit: ${pz.title}`, "🎞️", [h("p", null, "Tap the scenes in story order, from first to last. Tap a placed scene to take it back.")], pz.scenes, pz.answer.map((_, i) => String(i + 1)), o);
+  orderPanel(g, `Edit: ${pz.title}`, "🎞️", [h("p", null, "Tap the scenes in story order, from first to last.")], pz.scenes, pz.answer.map((_, i) => String(i + 1)), o);
+
 
 export function codePanel(g: Host, pz: CodePuzzle, o: { hint?: boolean; submit: (n: number) => R.Outcome }) {
   const p = g.ui.panel("Backstage Code", { icon: "🔐", wide: true, cls: "puzzle" });
-  const pad = numPad(p, "", (n) => { const r = o.submit(n); if (r.ok) g.ui.closeAll(); g.apply(r, p); });
+  const pad = numPad(p, "", (n) => { const r = o.submit(n); if (r.ok) g.ui.closeAll(); g.apply(r, p); }, pz.answer < 0);
   const left = h("div", "left");
   const draw = () => {
     left.replaceChildren(h("p", "formula", pz.formula), clueList(pz.clues.map((c) => `${c.label}: ${c.text}`)), (o.hint && hintBox(g)) || "");
     p.foot.replaceChildren(...[o.hint ? hintBtn(g, draw) : null, btn("Unlock", pad.submit, "primary")].filter((x): x is HTMLButtonElement => !!x));
   };
-  p.body.append(h("div", "split", left, pad.el));
+  p.body.append(h("div", "split padded", left, pad.el));
   draw();
 }
 
@@ -266,6 +270,7 @@ type App = "journal" | "map" | "feed" | "badges" | "rides";
 export function phone(g: Host, app: App = "journal") {
   const p = g.ui.panel("My Phone", { icon: "📱", wide: true, cls: "phone" });
   const s = g.s;
+  let near = innerHeight <= 500;
   const draw = () => {
     const content = h("div", "app");
     p.foot.replaceChildren();
@@ -278,10 +283,14 @@ export function phone(g: Host, app: App = "journal") {
         gig ? h("div", "gigbox", h("b", null, "Current gig"), h("p", null, gig), btn("Cancel gig", () => { s.gig = null; g.refresh(); draw(); }, "ghost")) : "");
       const hb = hintBtn(g, draw);
       if (hb && !s.hinted.includes(s.stage)) p.foot.append(hb);
+      p.foot.append(btn("Let's go!", p.close, "primary"));
     } else if (app === "map") {
-      const c = h("canvas", { class: "fullmap", width: 840, height: 740, "aria-label": "City map" });
-      drawFullMap(c, g.mapView());
-      content.append(c, h("p", "muted legend", "★ pink: mission · ★ green: gig · ● gold: photo spot · 🚆 Lake Line"));
+      const short = innerHeight <= 500;
+      const c = h("canvas", { class: "fullmap", width: short ? 1100 : 840, height: short ? 560 : 740, "aria-label": "City map" });
+      drawFullMap(c, g.mapView(), near);
+      content.classList.add("mapapp");
+      p.foot.append(btn(near ? "Whole city" : "Zoom in", () => { near = !near; draw(); }));
+      content.append(c, h("p", "muted legend", h("span", null, h("i", { style: "color:#ff2e88" }, "★"), " Mission"), h("span", null, h("i", { style: "color:#00b894" }, "★"), " Gig"), h("span", null, h("i", { style: "color:#f0a800" }, "●"), " Photo spot"), h("span", null, "🚆 Lake Line")));
     } else if (app === "feed") {
       content.append(h("div", "profile", h("div", null, h("b", null, s.followers.toLocaleString("en-CA")), "followers"), h("div", null, h("b", null, String(s.stats.photos)), "posts"), h("div", null, h("b", null, String(R.styleScore(s))), "style")));
       if (!s.photos.length) content.append(h("p", "muted", "No posts yet. Find a gold camera ring to film your first shot!"));
@@ -310,6 +319,8 @@ export async function share(ui: UI) {
   const r = await shareGame();
   if (r === "copied") ui.toast("🔗 Link copied! Paste it anywhere to share.", "good");
   if (r === "manual") {
+    // Never replace a screen that has no way back, such as the credits.
+    if (ui.locked) return ui.toast(`Share this link: ${GAME_URL}`);
     const p = ui.panel("Share Toronto Dreams", { icon: "🔗" });
     const inp = h("input", { class: "linkbox", readonly: true, value: GAME_URL, "aria-label": "Game link" });
     p.body.append(h("p", null, "Copy this link to share the game:"), inp);
@@ -364,7 +375,7 @@ export function settingsMenu(g: Host, back?: () => void) {
       range("Text size", "textSize", 0.85, 1.4), toggle("High contrast", "contrast"), toggle("Reduce motion", "calm")),
     h("div", null, h("h3", null, "Controls"), range("Camera speed", "sensitivity", 0.3, 2.5, 0.1), toggle("Invert camera up/down", "invertY"),
       select("Touch controls", "touch", [["auto", "Auto"], ["on", "Always on"], ["off", "Off"]]), toggle("Left-handed layout", "leftHanded"),
-      toggle("Always run", "autoRun"), toggle("Guide arrow", "guide"), toggle("Mouse lock (desktop)", "mouseLock"))));
+      toggle("Always run", "autoRun"), toggle("Guide arrow", "guide"), document.body.classList.contains("touch") ? null : toggle("Mouse lock (desktop)", "mouseLock"))));
   p.foot.append(btn("Done", p.close, "primary"));
 }
 

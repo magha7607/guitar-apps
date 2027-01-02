@@ -85,8 +85,8 @@ export const LOC = {
 
 export const STATIONS: { id: StationId; name: string; x: number; z: number; bx: number; bz: number; yaw: number }[] = [
   { id: "downtown", name: "Downtown", x: 8, z: 40, bx: 8, bz: 28, yaw: Math.PI },
-  { id: "ridge", name: "Ridge Hill", x: -36, z: -188, bx: -36, bz: -178, yaw: -Math.PI / 2 },
-  { id: "whitby", name: "Whitby", x: 180, z: -80, bx: 180, bz: -90, yaw: -Math.PI / 2 },
+  { id: "ridge", name: "Ridge Hill", x: -36, z: -188, bx: -36, bz: -178, yaw: Math.PI * 0.62 },
+  { id: "whitby", name: "Whitby", x: 180, z: -80, bx: 180, bz: -90, yaw: Math.PI * 0.4 },
 ];
 
 export type Spot = { id: SpotId; x: number; z: number; lookX: number; lookZ: number; lookY: number; title: string; riddles: string[] };
@@ -261,7 +261,7 @@ export const TREES: Tree[] = (() => {
     !COLLIDERS.some((c) => inRect(c, x, z, 4)) &&
     !ROADS.some((r) => inRect(roadRect(r), x, z, 3)) &&
     !PLAZAS.some((p) => p.kind !== "park" && inRect(p, x, z, 1)) &&
-    !keepClear.some((k) => Math.hypot(k.x - x, k.z - z) < 6) &&
+    !keepClear.some((k) => Math.hypot(k.x - x, k.z - z) < (k === LOC.mall ? 11 : 6)) &&
     !SPOTS.some((s) => segDist({ x, z }, s, { x: s.lookX, z: s.lookZ }) < 9) &&
     !out.some((t) => Math.hypot(t.x - x, t.z - z) < 5);
   const scatter = (n: number, r: Rect, kinds: number[]) => {

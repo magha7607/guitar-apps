@@ -1,8 +1,8 @@
 # Toronto Dreams
 
-A kid-friendly 3D city adventure in a stylised Toronto. Walk, ride a scooter or car, take the Lake Line, shop on a budget, film a viral clip, and solve a handful of missions on the way to a concert finale. There is no combat, no chat, and no data collection. Progress stays in the browser.
+A kid-friendly 3D city adventure in a stylised Toronto, built for iPhone and iPad Safari first and also playable with a keyboard and mouse. Shop on a budget, film videos, fix a TV show, solve puzzles, and play your way onto the stage. There is no combat, no chat, and no data collection. Progress stays in the browser.
 
-This is a static Vite + TypeScript + Three.js app. It is meant to be hosted later as a static site, the same way as the trainer and cook apps. Do not publish it without approval.
+This is a static Vite + TypeScript + Three.js app. Do not publish it without approval.
 
 ## Run locally
 
@@ -17,28 +17,39 @@ npm test
 npm run build
 ```
 
-The production files land in `dist/`. Base path is `/`, so the build can sit at the root of a subdomain such as a future `*.murtazaagha.com` host.
+The production files land in `dist/`. Base path is `/`, for hosting at the root of `torontodreams.murtazaagha.com`.
 
 ## Controls
 
-- **WASD** or arrow keys: move
-- **Mouse**: look, after you click the city
-- **Shift**: run
-- **E**: talk, shop, ride, or Lake Line travel
-- **R**: film at a gold photo ring
-- **Esc**: pause
+- **Touch:** left thumb moves (push fully to run), drag on the right to look, pinch to zoom, and tap the big buttons to interact, ride, or jump. A left-handed layout is in Settings.
+- **Keyboard:** WASD to move, Shift to run, ← → or drag to look, Space to jump, E to interact, F to ride, G to emote, J for the phone, M for the map, Esc to pause. In the concert, use D F J K.
+
+Layouts target iPhone landscape and both iPad orientations. iPhone portrait also works.
 
 ## Missions
 
-1. **Concert budget** — Buy a top, bottoms, and shoes at Sparkle Galleria for $72 or less, with at least one Starlight piece. Sale prices need a little math.
-2. **Viral video** — Film Sky Needle, Spark Square, then the west pier, facing each landmark.
-3. **Showtime route** — Deliver VIP bags in showtime order: Ridge Hill, Whitby, then Lakeside Arena.
-4. **Backstage beats** — Find three clue posters and solve members × harbour lights + encore song.
-5. **Lantern Grove** — Repeat the light pattern at the Ridge Hill stage.
-6. **Starlight Social** — Enter Lakeside Arena in the concert outfit with 100 followers.
+Each new game rolls a seed, and players choose Relaxed, Classic, or Expert.
 
-Stand-in names are used for landmarks and the headline act. Richmond Hill appears as Ridge Hill. Lake Line is the fast-travel train.
+1. **Concert Budget** builds an outfit within budget and works out the sale prices.
+2. **Viral Video** asks for riddle-described shots in the right order.
+3. **Showtime Route** delivers VIP bags in timetable order around the region.
+4. **Lights, Camera, Maple!** fixes a TV schedule and edits an episode of *Rooftop Rangers*.
+5. **Backstage Code** collects three clues and solves a multi-step sum.
+6. **Lantern Grove** repeats light patterns, sometimes backwards.
+7. **Rising Star** earns followers through gigs.
+8. **Starlight Social** is a rhythm game on stage.
+
+After the finale there are encores, remix puzzles, the 401 Grand Tour race, and badges to collect.
+
+Stand-in names are used for landmarks and the headline act. Richmond Hill appears as Ridge Hill.
+
+## Code
+
+- `src/core/` holds the rules, puzzles, map, and saves, with no rendering. Tests are in `tests/`.
+- `src/render/` builds the city, characters, and concert from code.
+- `src/ui/` and `src/game.ts` connect them to the screen.
+- `scripts/make-art.mjs` redraws the icons and link preview card (`CHROME=/path/to/chrome npm run art`).
 
 ## Data
 
-Wallet, followers, mission progress, outfit colours, and position live in `localStorage` under `toronto-dreams-v1`.
+Three save slots live in `localStorage` as `toronto-dreams-save-1` to `-3`, and settings in `toronto-dreams-settings`. A save from the first release (`toronto-dreams-v1`) is imported once and left in place. The Share button shares or copies only the game's public link.

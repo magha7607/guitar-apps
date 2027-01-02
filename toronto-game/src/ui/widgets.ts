@@ -6,7 +6,7 @@ import { btn, h } from "./dom";
 import type { Panel, UI } from "./ui";
 
 /** On-screen number pad, so the iOS keyboard never covers a puzzle. */
-export function numPad(p: Panel, prefix: string, onSubmit: (n: number) => void) {
+export function numPad(p: Panel, prefix: string, onSubmit: (n: number) => void, negative = false) {
   let v = "";
   const out = h("output", { class: "readout", "aria-live": "polite" });
   const draw = () => { out.textContent = `${prefix}${v || "?"}`; };
@@ -21,10 +21,10 @@ export function numPad(p: Panel, prefix: string, onSubmit: (n: number) => void) 
   p.onKey = (e) => {
     if (/^[0-9]$/.test(e.key)) press(e.key);
     else if (e.key === "Backspace") press("⌫");
-    else if (e.key === "-") press("±");
+    else if (e.key === "-" && negative) press("±");
     else if (e.key === "Enter") { e.preventDefault(); submit(); }
   };
-  const keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "⌫", ...(prefix ? [] : ["±"])];
+  const keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "⌫", ...(negative ? ["±"] : [])];
   const el = h("div", "numpad", out, h("div", "keys", keys.map((k) => btn(k, () => press(k), "key", { "aria-label": k === "⌫" ? "Delete" : k === "±" ? "Minus" : k }))));
   return { el, submit };
 }
@@ -32,14 +32,17 @@ export function numPad(p: Panel, prefix: string, onSubmit: (n: number) => void) 
 /** Tap an item to drop it in the next free slot; tap a slot to remove it. */
 export function sorter(items: string[], slots: string[], given: (string | null)[] = slots.map(() => null)) {
   const el = h("div", "sorter");
+  const pool = h("div", "pool");
   const draw = () => {
     el.replaceChildren(
-      h("ol", "slots", slots.map((s, i) => h("li", null, h("button", { type: "button", class: `slot ${given[i] ? "full" : ""}`, "aria-label": `${s}: ${given[i] ?? "empty"}`, on: () => { given[i] = null; draw(); } }, h("b", null, s), h("span", null, given[i] ?? "Tap a card to fill"))))),
-      h("div", "pool", items.filter((it) => !given.includes(it)).map((it) => btn(it, () => { const i = given.indexOf(null); if (i >= 0) { given[i] = it; draw(); } }, "chip"))),
+      h("ol", "slots", slots.map((s, i) => h("li", null, h("button", { type: "button", class: `slot ${given[i] ? "full" : ""}`, "aria-label": `${s}: ${given[i] ?? "empty"}`, on: () => { given[i] = null; draw(); } }, h("b", null, s), h("span", null, given[i] ?? "Empty"))))),
     );
+    const left = items.filter((it) => !given.includes(it));
+    pool.replaceChildren(...left.map((it) => btn(it, () => { const i = given.indexOf(null); if (i >= 0) { given[i] = it; draw(); } }, "chip")));
+    if (!left.length) pool.append(h("p", "muted", "All placed. Tap Check, or tap a slot to change it."));
   };
   draw();
-  return { el, given };
+  return { el, pool, given };
 }
 
 export function clueList(lines: (string | { text: string; done?: boolean })[]) {
@@ -62,6 +65,7 @@ export function quiz(ui: UI, title: string, icon: string, qs: Question[], done: 
       answered = true;
       opts[q.answer].classList.add("right");
       if (k === q.answer) { score += 1; sound.ok(); p.msg("Correct!", false); } else { opts[k].classList.add("wrong"); sound.bad(); p.msg(`Not quite. It was ${q.options[q.answer]}.`); }
+      ui.guard();
       p.foot.replaceChildren(btn(i < qs.length - 1 ? "Next" : "Finish", () => { i += 1; if (i < qs.length) show(); else { ui.closeAll(); done(score); } }, "primary", { "data-focus": true }));
       (p.foot.firstChild as HTMLElement).focus({ preventScroll: true });
     }, "opt"));

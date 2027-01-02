@@ -41,9 +41,10 @@ class Sound {
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
       this.setVolume(this.vol.music, this.vol.sfx);
       setInterval(() => this.schedule(), 60);
-      document.addEventListener("visibilitychange", () => { if (document.hidden) void this.ctx?.suspend(); else void this.ctx?.resume(); });
+      document.addEventListener("visibilitychange", () => { if (document.hidden) void this.ctx?.suspend().catch(() => {}); else void this.ctx?.resume().catch(() => {}); });
     }
-    if (this.ctx.state === "suspended") void this.ctx.resume();
+    // iOS reports "interrupted" after calls or app switching.
+    if (this.ctx.state !== "running" && !document.hidden) void this.ctx.resume().catch(() => {});
   }
 
   setVolume(music: number, sfx: number) {
@@ -53,11 +54,11 @@ class Sound {
     this.sfx.gain.value = sfx * 0.8;
   }
 
-  play(track: Track) {
+  play(track: Track, delay = 0.08) {
     if (track === this.track) return;
     this.track = track;
     this.step = 0;
-    if (this.ctx) this.nextT = this.ctx.currentTime + 0.08;
+    if (this.ctx) this.nextT = this.ctx.currentTime + delay;
   }
 
   private schedule() {

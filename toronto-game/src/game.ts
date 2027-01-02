@@ -1,8 +1,8 @@
 import * as THREE from "three";
 import { sound } from "./audio";
 import { HAIRS, itemById, PAINTS, SKINS, TOPS } from "./core/catalog";
-import { angleDiff, cameraClearance, dist, isFree, LOC, moveVector, moveWithCollision, nearestFree, RACES, REGION_NAMES, regionAt, SPARKS, spotById, STATIONS, STOPS, yawTo } from "./core/map";
-import { concertPass, LANTERNS, makeChart, type Note } from "./core/puzzles";
+import { angleDiff, cameraClearance, dist, isFree, LOC, moveVector, moveWithCollision, nearestFree, RACES, REGION_NAMES, regionAt, SPARKS, spotById, STATIONS, STOPS, segDist, TREES, yawTo } from "./core/map";
+import { CHART_START, CONCERT_BPM, concertPass, LANTERNS, makeChart, type Note } from "./core/puzzles";
 import { makeRng } from "./core/rng";
 import * as R from "./core/rules";
 import { canPersist, clearSlot, DEFAULT_LOOK, importLegacy, loadSlot, newGame, SLOTS, writeSlot } from "./core/save";
@@ -82,7 +82,7 @@ export class Game implements M.Host {
   private touchSeen = isTouchDevice();
   private quality = 1;
   private ratio = 1;
-  private perf = { t: 0, n: 0, slow: 0 };
+  private perf = { t: 0, n: 0, slow: 0, jitter: 0 };
   private rhythm: { update: (dt: number) => void } | null = null;
   private hud!: Record<"root" | "money" | "fans" | "sparks" | "title" | "text" | "gig" | "gigText" | "timer" | "use" | "useL" | "ride" | "rideL" | "jump" | "dist", HTMLElement> & { map: HTMLCanvasElement };
 
@@ -98,6 +98,7 @@ export class Game implements M.Host {
     this.ui.onChange = (open) => {
       this.input.setEnabled(!open && this.mode === "play");
       document.body.classList.toggle("modal", open);
+      this.ui.dock(!open && this.mode === "play" ? $(".tl") : null);
     };
     this.input.onAction = (a) => this.action(a);
     this.input.onTouch = () => { if (!this.touchSeen) { this.touchSeen = true; this.applySettings(); } };
@@ -113,6 +114,8 @@ export class Game implements M.Host {
     this.syncRides();
 
     window.addEventListener("resize", () => this.resize());
+    // iOS reports the new size late after rotating.
+    window.addEventListener("orientationchange", () => setTimeout(() => this.resize(), 300));
     window.visualViewport?.addEventListener("resize", () => this.resize());
     document.addEventListener("visibilitychange", () => { if (document.hidden) this.save(); });
     window.addEventListener("pagehide", () => this.save());
@@ -198,7 +201,9 @@ export class Game implements M.Host {
   private setQuality(q: number) {
     this.quality = q;
     const cap = [1, 1.5, 2][q];
-    this.ratio = Math.min(devicePixelRatio, cap);
+    // Cap both sharpness and total pixels, so big iPads stay as light as phones.
+    const budget = Math.sqrt([0.8e6, 1.3e6, 3.7e6][q] / Math.max(1, innerWidth * innerHeight));
+    this.ratio = Math.min(devicePixelRatio, cap, Math.max(0.75, budget));
     const shadows = q > 0 && !(q === 1 && this.touchSeen && this.settings.quality === "auto");
     this.world.sun.castShadow = shadows;
     const size = q === 2 ? 2048 : 1024;
@@ -209,7 +214,7 @@ export class Game implements M.Host {
     this.resize();
   }
   private resize() {
-    const w = window.innerWidth, hh = window.innerHeight;
+    const w = window.innerWidth || 1, hh = window.innerHeight || 1;
     this.renderer.setPixelRatio(this.ratio);
     this.renderer.setSize(w, hh, false);
     this.camera.aspect = w / hh;
@@ -221,10 +226,14 @@ export class Game implements M.Host {
     if (this.settings.quality !== "auto" || raw > 0.5) return;
     const p = this.perf;
     p.t += raw; p.n += 1;
+    if (raw > 0.045) p.jitter += 1;
     if (p.t < 3) return;
     const fps = p.n / p.t;
     p.t = p.n = 0;
-    if (fps < 40) {
+    // iOS Low Power Mode holds every page at 30 fps, so only treat that as slow when it is uneven.
+    const capped = fps > 27 && fps < 32 && p.jitter < p.n * 0.1;
+    p.jitter = 0;
+    if (fps < 40 && !capped) {
       if (this.ratio > 1) { this.ratio = Math.max(1, this.ratio - 0.25); this.resize(); }
       else if (fps < 28 && ++p.slow > 1 && this.quality > 0) { p.slow = 0; this.setQuality(this.quality - 1); }
     } else p.slow = 0;
@@ -235,6 +244,7 @@ export class Game implements M.Host {
     this.mode = "title";
     this.view = "follow";
     this.input.setEnabled(false);
+    this.ui.dock(null);
     this.hud.root.hidden = true;
     document.body.classList.remove("playing");
     sound.play("title");
@@ -259,7 +269,7 @@ export class Game implements M.Host {
           btn([icon("share"), "Share"], () => void M.share(this.ui), "ghost", { id: "share" })),
         ios && !standalone ? btn("📲 Add to Home Screen for fullscreen", () => {
           const p = this.ui.panel("Add to Home Screen", { icon: "📲" });
-          p.body.append(h("ol", "clues", h("li", null, "Tap the Share button in Safari's toolbar."), h("li", null, "Choose “Add to Home Screen”."), h("li", null, "Open Toronto Dreams from its new icon.")));
+          p.body.append(h("ol", "clues", h("li", null, "Tap the Share button in Safari's toolbar."), h("li", null, "Choose “Add to Home Screen”."), h("li", null, "Open Toronto Dreams from its new icon.")), h("p", "muted", "The Home Screen app keeps its own saves, separate from Safari."));
           p.foot.append(btn("Got it", p.close, "primary"));
         }, "linkish") : null,
         h("p", "fine", canPersist() ? "No ads, no chat. Progress stays on this device." : "Saving is blocked in this browser, so progress will be lost when you close the page.")));
@@ -290,6 +300,7 @@ export class Game implements M.Host {
       p.foot.replaceChildren(btn("Next", step2, "primary", { "data-focus": true }));
     };
     const step2 = () => {
+      this.ui.guard();
       const draw = () => p.body.replaceChildren(h("h3", null, "How tricky should puzzles be?"), h("div", "stack", DIFFS.map(([d, n, t]) => btn([h("b", null, n), h("small", null, t)], () => { diff = d; draw(); }, `diff ${d === diff ? "on" : ""}`, { "aria-pressed": String(d === diff), "data-diff": d }))));
       draw();
       p.foot.replaceChildren(btn("Back", step1, "ghost"), btn("Start!", () => { this.ui.closeAll(); this.view = "follow"; this.start(slot, newGame(look, diff), true); }, "primary", { id: "start" }));
@@ -317,11 +328,12 @@ export class Game implements M.Host {
     this.hud.root.hidden = false;
     document.body.classList.add("playing");
     this.input.setEnabled(true);
+    this.ui.dock($(".tl"));
     if (s.ride === "car") this.car.rotation.y = this.face;
     this.refresh();
     this.music();
     this.save();
-    if (fresh) this.say(INTRO, () => this.ui.toast(document.body.classList.contains("touch") ? "Use your left thumb to walk over to Lila." : "Walk with W A S D. Drag or use ← → to look."));
+    if (fresh) this.say(INTRO, () => this.ui.toast(document.body.classList.contains("touch") ? `Use your ${this.settings.leftHanded ? "right" : "left"} thumb to walk over to Lila.` : "Walk with W A S D. Drag or use ← → to look."));
     else this.ui.banner(REGION_NAMES[this.region], R.MISSION_INFO[s.stage].title, "place");
   }
   private music() { sound.play(this.region === "downtown" ? "city" : "chill"); }
@@ -376,7 +388,8 @@ export class Game implements M.Host {
         const m = r.mission;
         if (m !== "finale") {
           this.input.setEnabled(false);
-          setTimeout(() => { if (this.mode === "play") this.say(OUTROS[m]); }, this.settings.calm ? 300 : 1300);
+          this.hold = true;
+          setTimeout(() => { this.hold = false; if (this.mode === "play") this.say(OUTROS[m]); }, this.settings.calm ? 300 : 1300);
         }
       } else { sound.coin(); this.ui.toast(`🎉 ${r.text} ${bits}`, "good"); this.fx.burst(this.pos.x, 2, this.pos.z, 50, 6); }
     }
@@ -392,11 +405,13 @@ export class Game implements M.Host {
     return { pos: this.pos, yaw: this.face, targets: this.obj.targets, gig: R.gigTarget(this.s), sparks: this.s.upgrades.includes("finder") ? this.s.sparks : null, clues: false, rides: [this.s.scooter, this.s.car] };
   }
 
+  private hold = false;
   private fade(mid: () => void, text = "") {
+    this.hold = true;
     const f = h("div", "fade", text ? h("div", "fadetext", text) : null);
     this.ui.root.append(f);
     this.input.setEnabled(false);
-    setTimeout(() => { mid(); f.classList.add("out"); if (!this.ui.open && this.mode === "play") this.input.setEnabled(true); setTimeout(() => f.remove(), 500); }, text ? 1100 : 350);
+    setTimeout(() => { this.hold = false; mid(); f.classList.add("out"); if (!this.ui.open && this.mode === "play") this.input.setEnabled(true); setTimeout(() => f.remove(), 500); }, text ? 1100 : 350);
   }
   private place(p: Vec2, yaw: number) {
     this.pos.set(p.x, 0, p.z); this.yaw = this.face = yaw; this.vy = this.speed = 0;
@@ -432,7 +447,7 @@ export class Game implements M.Host {
 
   /* ---------- actions ---------- */
   private action(a: Action) {
-    if (this.mode !== "play" || this.ui.open) return;
+    if (this.mode !== "play" || this.ui.open || this.hold) return;
     sound.unlock();
     this.near = R.pickTargets(this.s, this.pos);
     switch (a) {
@@ -591,16 +606,16 @@ export class Game implements M.Host {
       c.fx.scale = this.settings.calm ? 0.35 : 1;
       c.resize(innerWidth / innerHeight);
       this.mode = "concert";
+      this.ui.dock(null);
       this.hud.root.hidden = true;
       this.input.setEnabled(false);
-      sound.play("none"); sound.play("concert");
       this.runRhythm(c);
     }, "🎤 Live from Lakeside Arena…");
   }
   private leaveConcert(after?: () => void) {
     this.rhythm = null;
     this.ui.closeAll();
-    this.fade(() => { this.mode = "play"; this.hud.root.hidden = false; this.music(); this.refresh(); after?.(); });
+    this.fade(() => { this.mode = "play"; this.hud.root.hidden = false; this.ui.dock($(".tl")); this.music(); this.refresh(); after?.(); });
   }
   private runRhythm(c: Concert) {
     const easy = this.s.hinted.includes("finale") && this.s.stage === "finale";
@@ -608,6 +623,9 @@ export class Game implements M.Host {
     const lead = easy ? 2.2 : 1.6, win = easy || this.s.difficulty === "relaxed" ? 0.26 : 0.2;
     const end = notes[notes.length - 1].t + 1.5;
     let t = -1, hits = 0, combo = 0;
+    // Line the music's downbeat up with the first bar of notes.
+    const bar = 240 / CONCERT_BPM;
+    sound.play("none"); sound.play("concert", ((CHART_START - t) % bar) || bar);
     const keys = [["KeyD", "ArrowLeft"], ["KeyF", "ArrowDown"], ["KeyJ", "ArrowUp"], ["KeyK", "ArrowRight"]];
     const judge = h("div", "judge", "Get ready!");
     const score = h("div", "rscore");
@@ -634,7 +652,7 @@ export class Game implements M.Host {
     this.rhythmNotes = () => ({ t, notes });
     this.rhythm = { update: (dt) => {
       t += dt;
-      const H = (lanes[0].firstElementChild as HTMLElement).offsetTop + 36;
+      const line = lanes[0].firstElementChild as HTMLElement, H = line.offsetTop + line.offsetHeight / 2;
       for (const n of notes) {
         if (n.done || n.t - t > lead) continue;
         if (!n.el) { n.el = h("div", "note", LANTERNS[n.lane].shape); lanes[n.lane].append(n.el); }
@@ -685,7 +703,7 @@ export class Game implements M.Host {
     const gig = h("button", { type: "button", class: "gigcard", on: () => this.action("phone") }, timer, gigText);
     const map = h("canvas", { width: 240, height: 240 });
     const act = (a: Action, cls: string, lab: string, ...kids: (Node | string)[]) => {
-      const b = h("button", { type: "button", class: cls, "aria-label": lab }, ...kids);
+      const b = h("button", { type: "button", class: cls, "aria-label": lab || undefined }, ...kids);
       // Fire on press so it works while the other thumb holds the joystick.
       let touched = -1e9;
       b.addEventListener("pointerdown", (e) => { if (e.pointerType !== "mouse") { e.preventDefault(); touched = performance.now(); this.action(a); } });
@@ -693,8 +711,8 @@ export class Game implements M.Host {
       return b;
     };
     const useL = h("span"), rideL = h("span");
-    const use = act("use", "act use", "Interact", h("kbd", null, "E"), useL);
-    const ride = act("ride", "act ride", "Ride", h("kbd", null, "F"), rideL);
+    const use = act("use", "act use", "", h("kbd", null, "E"), useL);
+    const ride = act("ride", "act ride", "", h("kbd", null, "F"), rideL);
     const jump = act("jump", "act jump", "Jump", icon("jump"));
     const knob = h("div", "knob"), base = h("div", "stickbase", knob), zone = h("div", "stickzone", base);
     const hud = h("div", { id: "hud", hidden: true },
@@ -721,6 +739,7 @@ export class Game implements M.Host {
     if (rl) setT(H.rideL, `${(s.ride === "car" || ride?.id === "car") ? "🚗" : "🛴"} ${rl}`);
     H.jump.setAttribute("aria-label", s.ride === "car" ? "Honk" : "Jump");
     H.jump.hidden = s.ride === "scooter";
+    if (H.jump.dataset.ride !== s.ride) { H.jump.dataset.ride = s.ride; H.jump.replaceChildren(s.ride === "car" ? "📯" : icon("jump")); }
     const g = s.gig;
     setT(H.timer, g && g.kind !== "trend" ? `⏱ ${Math.ceil(g.left)}s` : "🎯");
     if (g?.kind === "race") setT(H.gigText, R.gigText(s)!);
@@ -736,7 +755,7 @@ export class Game implements M.Host {
     if (!list.length) return null;
     const final = list.reduce((a, b) => (dist(this.pos, a) < dist(this.pos, b) ? a : b));
     const here = regionAt(this.pos.x, this.pos.z);
-    if (!g && this.s.ride !== "car" && regionAt(final.x, final.z) !== here && dist(this.pos, final) > 120 && !list.some((t) => regionAt(t.x, t.z) === here)) {
+    if (this.s.gig?.kind !== "race" && this.s.ride !== "car" && regionAt(final.x, final.z) !== here && dist(this.pos, final) > 120 && !list.some((t) => regionAt(t.x, t.z) === here)) {
       const st = STATIONS.find((x) => x.id === here)!;
       if (dist(this.pos, st) < dist(this.pos, final) * 0.6) return { at: st, final };
     }
@@ -744,11 +763,12 @@ export class Game implements M.Host {
   }
 
   /* ---------- frame ---------- */
+  private skip = 0;
   private frame(dt: number, raw: number) {
     this.time += dt;
     this.adapt(raw);
     if (this.mode === "concert" && this.concert) {
-      this.rhythm?.update(dt);
+      this.rhythm?.update(Math.min(raw, 0.25));
       this.concert.update(this.time, dt);
       this.renderer.render(this.concert.scene, this.concert.camera);
       return;
@@ -781,7 +801,9 @@ export class Game implements M.Host {
     for (const l of this.world.lanterns) { l.scale.x += (1 - l.scale.x) * dt * 5; l.scale.z = l.scale.x; l.scale.y = l.scale.x * 1.25; }
     this.world.update(this.time, dt, focus);
     this.fx.update(dt); this.bigFx.update(dt);
-    this.renderer.render(this.world.scene, this.camera);
+    // A full menu hides most of the city, so draw it less often to save battery.
+    this.skip = (this.skip + 1) % 4;
+    if (!(this.skip && this.ui.open && this.view === "follow" && this.ui.layer.firstElementChild?.classList.contains("scrim"))) this.renderer.render(this.world.scene, this.camera);
     this.input.endFrame();
   }
 
@@ -878,7 +900,7 @@ export class Game implements M.Host {
     }
 
     // time of day
-    const goal = s.stage === "done" ? 0.5 + Math.sin(this.time / 90) * 0.45 : this.targetTod();
+    const goal = s.stage === "done" ? 0.5 + Math.sin(this.time / 90 + 0.73) * 0.45 : this.targetTod();
     if (Math.abs(goal - this.tod) > 0.002) { this.tod += (goal - this.tod) * Math.min(1, dt * 0.5); this.world.setTime(this.tod); }
 
     // fireworks over the arena
@@ -941,23 +963,35 @@ export class Game implements M.Host {
     const W = innerWidth, H = innerHeight, portrait = W / H < 1;
     // Find a clear direction to view the character from.
     if (!this.mirrorSet) {
-      let best = this.yaw + Math.PI;
-      for (let i = 0; i < 12; i++) { const a = this.face + i * 0.52; if (cameraClearance(this.pos, { x: this.pos.x + Math.sin(a) * 5, z: this.pos.z + Math.cos(a) * 5 }, 1) === 1) { best = a; break; } }
+      let best = this.yaw + Math.PI, bestScore = -1;
+      for (let i = 0; i < 16; i++) {
+        const a = this.face + i * (Math.PI / 8), at = (d: number) => ({ x: this.pos.x + Math.sin(a) * d, z: this.pos.z + Math.cos(a) * d });
+        const cam = at(6.5);
+        const score = cameraClearance(this.pos, at(7), 1) * 2 + cameraClearance(this.pos, at(-14), 1) + (TREES.some((t) => segDist(t, cam, at(-10)) < 3) ? 0 : 1);
+        if (score > bestScore + 0.01) { bestScore = score; best = a; }
+      }
       this.face = snap ? 0.5 : best; this.mirrorSet = true;
     }
-    const d = portrait ? 6.5 : 4.6;
+    const d = portrait ? 5.6 : 4.6;
+    const el = this.ui.layer.firstElementChild?.firstElementChild as HTMLElement | undefined;
     this.camera.position.set(this.pos.x + Math.sin(this.face) * d, 1.7, this.pos.z + Math.cos(this.face) * d);
     this.camera.lookAt(this.pos.x, 1.15, this.pos.z);
-    this.camera.setViewOffset(W, H, portrait ? 0 : W * (W < 900 ? 0.3 : 0.24), portrait ? H * 0.27 : 0, W, H);
+    const offX = portrait || !el || el.offsetLeft < 60 ? 0 : W / 2 - el.offsetLeft / 2, offY = portrait && el ? H / 2 - el.offsetTop / 2 : 0;
+    const v = this.camera.view;
+    if (!v?.enabled || v.offsetX !== offX || v.offsetY !== offY || v.fullWidth !== W || v.fullHeight !== H) this.camera.setViewOffset(W, H, offX, offY, W, H);
   }
   private mirrorSet = false;
 
   private photoCam() {
-    if (this.camera.view?.enabled) this.camera.clearViewOffset();
     const sp = spotById(this.photoSpot!);
     const a = yawTo(sp, { x: sp.lookX, z: sp.lookZ });
     const f = moveVector(a, 0, 1), r = moveVector(a, 1, 0);
     const portrait = this.camera.aspect < 1;
+    const short = !portrait && innerHeight <= 500;
+    // Keep the subject in the part of the screen the controls leave free.
+    const offX = short ? -90 : 0, offY = short ? 0 : innerHeight * (portrait ? 0.1 : 0.07);
+    const v = this.camera.view;
+    if (!v?.enabled || v.offsetX !== offX || v.offsetY !== offY || v.fullWidth !== innerWidth) this.camera.setViewOffset(innerWidth, innerHeight, offX, offY, innerWidth, innerHeight);
     const back = portrait ? 6 : 4.5, side = portrait ? 0.5 : 1.3;
     this.camera.position.set(sp.x - f.x * back + r.x * side, 1.5, sp.z - f.z * back + r.z * side);
     const dd = Math.hypot(sp.lookX - sp.x, sp.lookZ - sp.z);

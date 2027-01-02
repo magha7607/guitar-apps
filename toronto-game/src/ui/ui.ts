@@ -34,6 +34,7 @@ export class UI {
   }
 
   get open() { return !!this.current; }
+  get locked() { return !!this.current?.opts.locked; }
 
   panel(title: string, opts: Opts = {}): Panel {
     this.clear();
@@ -50,6 +51,8 @@ export class UI {
       msg.textContent = t; msg.className = `msg ${t ? "show" : ""} ${bad ? "bad" : "good"}`;
       if (t && bad) { card.classList.remove("shake"); void card.offsetWidth; card.classList.add("shake"); }
     } } as Panel & { opts: Opts };
+    // Stale news should not cover a new menu.
+    this.toasts.replaceChildren();
     this.show(p, wrap);
     return p;
   }
@@ -74,8 +77,14 @@ export class UI {
     });
   }
 
+  /** Ignore taps briefly after a panel swaps its contents. */
+  guard() { this.openedAt = performance.now(); }
+
   clear() { this.current = null; this.layer.replaceChildren(); }
   closeAll() { if (this.current) { this.clear(); this.onChange(false); } }
+
+  /** Where toasts go during play; null floats them over everything. */
+  dock(el: HTMLElement | null) { (el ?? this.root).append(this.toasts); this.toasts.classList.toggle("docked", !!el); }
 
   toast(text: string, kind: "" | "good" | "bad" = "") {
     const last = this.toasts.lastElementChild;

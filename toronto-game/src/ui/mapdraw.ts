@@ -44,7 +44,7 @@ function draw(c: HTMLCanvasElement, v: MapView, cx: number, cz: number, scale: n
   g.fillStyle = "#6cc0ee"; g.fillRect(0, P({ x: 0, z: 64 }).y, W, H);
   const b = baseMap();
   g.drawImage(b, o.x, o.y, (b.width / S) * scale, (b.height / S) * scale);
-  const u = full ? W / 400 : W / 150;
+  const u = full ? H / (W / H > 1.4 ? 230 : 350) : W / 150;
   const dot = (p: Vec2, r: number, col: string, stroke = "#fff") => { const q = P(p); g.beginPath(); g.arc(q.x, q.y, r * u, 0, 7); g.fillStyle = col; g.fill(); g.lineWidth = 1.5 * u; g.strokeStyle = stroke; g.stroke(); };
   const text = (t: string, x: number, y: number, size: number, col = "#2b2350") => {
     g.font = `800 ${size * u}px system-ui, sans-serif`; g.textAlign = "center"; g.textBaseline = "middle";
@@ -85,4 +85,4 @@ function draw(c: HTMLCanvasElement, v: MapView, cx: number, cz: number, scale: n
 }
 
 export const drawMinimap = (c: HTMLCanvasElement, v: MapView, range = 150) => draw(c, v, v.pos.x, v.pos.z, c.width / range, false);
-export const drawFullMap = (c: HTMLCanvasElement, v: MapView) => draw(c, v, 75, -80, Math.min(c.width / 420, c.height / 370), true);
+export const drawFullMap = (c: HTMLCanvasElement, v: MapView, near = false) => near ? draw(c, v, v.pos.x, v.pos.z, c.height / 170, true) : draw(c, v, 75, -80, Math.min(c.width / 420, c.height / 370), true);
