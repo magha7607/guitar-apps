@@ -12,7 +12,7 @@ npm run dev
 
 ## What is included
 
-- Explore, Train, Practice, Chords, Tabs, and Progress
+- Explore, Train, Practice, Chords, Circle, Tabs, and Progress
 - Name the note and Find the fret, with the original scoring rules
 - The six practice lessons and their teaching copy
 - Karplus-Strong note playback and a lookahead metronome

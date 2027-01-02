@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ChordDiagram } from "../components/ChordDiagram";
 import { Fretboard } from "../components/Fretboard";
 import { pluck } from "../audio/engine";
@@ -13,11 +13,18 @@ function strum(chord: Chord, sound: boolean) {
   });
 }
 
-export function ChordsView({ store, orientation }: { store: Store; orientation: "horizontal" | "vertical" }) {
+export function ChordsView({ store, orientation, focusId }: { store: Store; orientation: "horizontal" | "vertical"; focusId?: string | null }) {
   const [filter, setFilter] = useState<ChordType | "all">("all");
-  const [selectedId, setSelectedId] = useState(CHORDS[0].id);
+  const [selectedId, setSelectedId] = useState(focusId && CHORDS.some((chord) => chord.id === focusId) ? focusId : CHORDS[0].id);
   const visible = CHORDS.filter((chord) => filter === "all" || chord.type === filter);
   const chord = visible.find((item) => item.id === selectedId) ?? visible[0] ?? CHORDS[0];
+
+  useEffect(() => {
+    if (focusId && CHORDS.some((item) => item.id === focusId)) {
+      setFilter("all");
+      setSelectedId(focusId);
+    }
+  }, [focusId]);
 
   const marks = useMemo(() => {
     const next: Record<string, { kind: "highlight" | "root"; label: string }> = {};
