@@ -1,5 +1,28 @@
 # QA — Fretboard Trainer
 
+## Tuner
+
+Tested against the production build at `http://127.0.0.1:4173/`. Nothing was deployed.
+
+### Navigation
+Tuner is its own destination in the scrolling nav, between Practice and Chords. The header is already crowded with sound, tempo, and theme, and portrait uses the bottom bar rather than the header links. A nav destination keeps the tuner reachable in portrait, landscape, and desktop.
+
+### Verified
+- Idle screen shows Start tuner, the six standard strings with note, octave, and Hz, grouped tunings (Standard and lowered, Drop, Open), and A4 at 440.
+- The picker includes Standard, Half step down, Full step down / D standard, Half step up, C standard, Drop D, Double drop D, Drop C, Drop B, Open D, Open G, Open E, Open C, and DADGAD.
+- A fake media stream playing 82.4 Hz showed E2, +0 to +2 cents, a teal in-tune needle, and the E2 string highlighted.
+- The same stream shifted to 87.3 Hz showed Tune down, with the needle at the sharp end of the strip.
+- A 110 Hz stream showed A2 in tune. A 104 Hz stream showed Tune up.
+- Drop B detected B1 from a 61.7 Hz stream. C standard detected C2 from a 65.4 Hz stream. Open G string targets showed D2 G2 D3 G3 B3 D4.
+- Tunings persist in localStorage. The production `_headers` file includes `Permissions-Policy: microphone=(self)`.
+- Chrome layouts checked: 1440×900, 390×844 light, and 844×390. Landscape shows Progress and the Auto theme button.
+- `npm test` passed, 34 tests, including the note frequency of every string in every tuning. The build wrote `_headers` and no source maps. The service worker cache is `fretboard-studio-v10`.
+
+### Not verified
+- A real iPhone microphone, Safari permission prompts, or an installed PWA.
+- Audible reference tones and whether speaker bleed moves the needle.
+- The live HTTPS site. Nothing was deployed.
+
 ## Circle of Fifths
 
 Tested against the production build at `http://127.0.0.1:4173/`. Nothing was deployed.

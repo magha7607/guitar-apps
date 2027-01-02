@@ -23,6 +23,7 @@ import { LESSONS, ROUTINE, type LessonId } from "./practice/content";
 import { ChordsView } from "./views/ChordsView";
 import { CircleView } from "./views/CircleView";
 import { TabsView } from "./views/TabsView";
+import { TunerView } from "./views/TunerView";
 import {
   cellIndex,
   currentStreakDays,
@@ -35,14 +36,14 @@ import {
   type ThemePref,
 } from "./storage/progress";
 
-type Dest = "explore" | "train" | "practice" | "chords" | "circle" | "tabs" | "progress" | "metronome";
+type Dest = "explore" | "train" | "practice" | "tuner" | "chords" | "circle" | "tabs" | "progress" | "metronome";
 type TrainMode = "quiz" | "reverse";
-const NAV: Dest[] = ["explore", "train", "practice", "chords", "circle", "tabs", "progress"];
+const NAV: Dest[] = ["explore", "train", "practice", "tuner", "chords", "circle", "tabs", "progress"];
 const NAV_LABEL: Record<string, string> = { circle: "Circle" };
 
 function destFromHash(): Dest {
   const raw = location.hash.replace(/^#\/?/, "").split("/")[0];
-  if (raw === "train" || raw === "practice" || raw === "chords" || raw === "circle" || raw === "tabs" || raw === "progress" || raw === "metronome") return raw;
+  if (raw === "train" || raw === "practice" || raw === "tuner" || raw === "chords" || raw === "circle" || raw === "tabs" || raw === "progress" || raw === "metronome") return raw;
   return "explore";
 }
 
@@ -205,10 +206,11 @@ export default function App() {
         </div>
       </header>
 
-      <main className={`stage ${dest === "practice" || dest === "progress" || dest === "chords" || dest === "circle" || dest === "tabs" || metroOpen ? "scroll" : ""}`}>
+      <main className={`stage ${dest === "practice" || dest === "progress" || dest === "chords" || dest === "circle" || dest === "tabs" || dest === "tuner" || metroOpen ? "scroll" : ""}`}>
         {!metroOpen && dest === "explore" ? <ExploreView store={store} setStore={setStore} orientation={orientation} play={play} sheet={sheet} setSheet={setSheet} /> : null}
         {!metroOpen && dest === "train" ? <TrainView store={store} setStore={setStore} orientation={orientation} play={play} sheet={sheet} setSheet={setSheet} mobile={mobile} /> : null}
         {!metroOpen && dest === "practice" ? <PracticeView store={store} orientation={orientation} play={play} /> : null}
+        {!metroOpen && dest === "tuner" ? <TunerView store={store} metroRunning={running} onPauseMetro={() => { if (running) toggleMetro(); }} /> : null}
         {!metroOpen && dest === "chords" ? <ChordsView store={store} orientation={orientation} focusId={chordFocus} /> : null}
         {!metroOpen && dest === "circle" ? <CircleView store={store} setStore={setStore} orientation={orientation} beat={beat} running={running} onToggleMetro={toggleMetro} onOpenChord={(id) => { location.hash = `#/chords/${encodeURIComponent(id)}`; setChordFocus(id); setDest("chords"); }} /> : null}
         {!metroOpen && dest === "tabs" ? <TabsView store={store} setStore={setStore} beat={beat} running={running} onToggleMetro={toggleMetro} /> : null}

@@ -45,11 +45,14 @@ export function setClickVolume(value: number) {
 
 /** Improved Karplus-Strong: filtered excitation, longer bass decay, gentle body resonance. */
 export function pluck(stringIndex: number, fret: number) {
+  pluckHz(freqOf(stringIndex, fret), stringIndex < 2);
+}
+
+export function pluckHz(freq: number, bass = false) {
   const audio = getAudioContext();
   if (!audio || !noteGain) return;
-  const freq = freqOf(stringIndex, fret);
   const sr = audio.sampleRate;
-  const seconds = stringIndex < 2 ? 2.1 : 1.7;
+  const seconds = bass ? 2.1 : 1.7;
   const len = Math.floor(sr * seconds);
   const buf = audio.createBuffer(1, len, sr);
   const out = buf.getChannelData(0);
@@ -61,7 +64,7 @@ export function pluck(stringIndex: number, fret: number) {
     prev = prev * 0.35 + white * 0.65;
     ring[i] = prev;
   }
-  const decay = stringIndex < 3 ? 0.9965 : 0.995;
+  const decay = bass ? 0.9965 : 0.995;
   let idx = 0;
   for (let i = 0; i < len; i++) {
     const cur = ring[idx];
@@ -77,7 +80,7 @@ export function pluck(stringIndex: number, fret: number) {
   src.buffer = buf;
   const filter = audio.createBiquadFilter();
   filter.type = "lowpass";
-  filter.frequency.value = stringIndex < 3 ? 2800 : 4200;
+  filter.frequency.value = bass ? 2800 : 4200;
   filter.Q.value = 0.7;
   const body = audio.createBiquadFilter();
   body.type = "peaking";
