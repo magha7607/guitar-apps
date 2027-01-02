@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { glowTex, starGeo } from "./kit";
+import { canvasTex, glowTex, starGeo } from "./kit";
 
 export const PARTY = ["#ff4f8b", "#ffd23f", "#3ccf91", "#3a9bff", "#b06bff", "#ff8c42"];
 
@@ -96,4 +96,26 @@ export function makeGate() {
   m.position.y = inner.position.y = 4;
   g.add(m, inner);
   return g;
+}
+
+/** Soft round shadows under characters and rides, in one draw call, for when real shadows are off. */
+export class BlobShadows {
+  readonly mesh: THREE.InstancedMesh;
+  private m = new THREE.Matrix4();
+  private n = 0;
+  constructor(max = 64) {
+    const map = canvasTex(64, 64, (c) => {
+      const g = c.createRadialGradient(32, 32, 4, 32, 32, 32);
+      g.addColorStop(0, "rgba(30,15,60,0.5)"); g.addColorStop(0.6, "rgba(30,15,60,0.32)"); g.addColorStop(1, "rgba(30,15,60,0)");
+      c.fillStyle = g; c.fillRect(0, 0, 64, 64);
+    });
+    this.mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }), max);
+    this.mesh.frustumCulled = false;
+  }
+  add(x: number, z: number, w = 1.5, d = w, yaw = 0) {
+    if (this.n >= this.mesh.instanceMatrix.count) return;
+    this.m.makeRotationY(yaw).scale(new THREE.Vector3(w, 1, d)).setPosition(x, 0.1, z);
+    this.mesh.setMatrixAt(this.n++, this.m);
+  }
+  flush() { this.mesh.count = this.n; this.mesh.instanceMatrix.needsUpdate = true; this.n = 0; }
 }

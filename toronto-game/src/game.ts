@@ -12,7 +12,7 @@ import { EMOTES, MISSIONS, type ClueId, type Difficulty, type Emote, type Filter
 import { Input, type Action } from "./input";
 import { animate, crowdGeo, disposeRig, makeRig, type Pose, type Rig } from "./render/character";
 import { Concert } from "./render/concert";
-import { makeBeacon, makeGate, Particles, PARTY } from "./render/fx";
+import { BlobShadows, makeBeacon, makeGate, Particles, PARTY } from "./render/fx";
 import { label, solidMat } from "./render/kit";
 import { makeCar, makeDrone, makeScooter } from "./render/vehicles";
 import { createWorld, type World } from "./render/world";
@@ -39,6 +39,7 @@ export class Game implements M.Host {
   private camera = new THREE.PerspectiveCamera(60, 1, 0.3, 1400);
   private world: World;
   private fx = new Particles(1500, 0.6);
+  private blobs = new BlobShadows();
   private bigFx = new Particles(2000, 3);
   private input: Input;
   private concert: Concert | null = null;
@@ -104,7 +105,7 @@ export class Game implements M.Host {
     this.input.onTouch = () => { if (!this.touchSeen) { this.touchSeen = true; this.applySettings(); } };
 
     const sc = this.world.scene;
-    sc.add(this.fx.points, this.bigFx.points, this.gigBeacon, this.gate, this.drone);
+    sc.add(this.blobs.mesh, this.fx.points, this.bigFx.points, this.gigBeacon, this.gate, this.drone);
     const shape = new THREE.Shape([new THREE.Vector2(0, 0.7), new THREE.Vector2(0.55, -0.3), new THREE.Vector2(0, -0.05), new THREE.Vector2(-0.55, -0.3)]);
     this.arrow = new THREE.Mesh(new THREE.ShapeGeometry(shape).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: "#ff3d8b", side: THREE.DoubleSide, transparent: true, opacity: 0.9, depthTest: false }));
     this.arrow.renderOrder = 5;
@@ -206,6 +207,7 @@ export class Game implements M.Host {
     this.ratio = Math.min(devicePixelRatio, cap, Math.max(0.75, budget));
     const shadows = q > 0 && !(q === 1 && this.touchSeen && this.settings.quality === "auto");
     this.world.sun.castShadow = shadows;
+    this.blobs.mesh.visible = !shadows;
     const size = q === 2 ? 2048 : 1024;
     if (this.world.sun.shadow.mapSize.x !== size) { this.world.sun.shadow.mapSize.set(size, size); this.world.sun.shadow.map?.dispose(); this.world.sun.shadow.map = null; }
     this.world.setDetail(q);
@@ -799,6 +801,14 @@ export class Game implements M.Host {
       w.m.rotation.y = yawTo(w.a, w.b) + (k < 1 ? 0 : Math.PI);
     }
     for (const l of this.world.lanterns) { l.scale.x += (1 - l.scale.x) * dt * 5; l.scale.z = l.scale.x; l.scale.y = l.scale.x * 1.25; }
+    if (this.blobs.mesh.visible) {
+      const B = this.blobs;
+      if (this.rig.root.visible) B.add(this.pos.x, this.pos.z, 1.5 / (1 + this.pos.y * 0.3));
+      for (const n of this.npcs) if (n.rig.root.visible) B.add(n.rig.root.position.x, n.rig.root.position.z);
+      for (const w of this.walkers) if (w.m.visible) B.add(w.m.position.x, w.m.position.z, 1.3);
+      B.add(this.car.position.x, this.car.position.z, 3.2, 5.6, this.car.rotation.y);
+      B.flush();
+    }
     this.world.update(this.time, dt, focus);
     this.fx.update(dt); this.bigFx.update(dt);
     // A full menu hides most of the city, so draw it less often to save battery.
@@ -963,11 +973,13 @@ export class Game implements M.Host {
     const W = innerWidth, H = innerHeight, portrait = W / H < 1;
     // Find a clear direction to view the character from.
     if (!this.mirrorSet) {
+      // At the Galleria, pose in front of its windows.
+      const atMall = dist(this.pos, LOC.mall) < 8;
       let best = this.yaw + Math.PI, bestScore = -1;
       for (let i = 0; i < 16; i++) {
-        const a = this.face + i * (Math.PI / 8), at = (d: number) => ({ x: this.pos.x + Math.sin(a) * d, z: this.pos.z + Math.cos(a) * d });
+        const a = (atMall ? 0.25 : this.face) + i * (Math.PI / 8), at = (d: number) => ({ x: this.pos.x + Math.sin(a) * d, z: this.pos.z + Math.cos(a) * d });
         const cam = at(6.5);
-        const score = cameraClearance(this.pos, at(7), 1) * 2 + cameraClearance(this.pos, at(-14), 1) + (TREES.some((t) => segDist(t, cam, at(-10)) < 3) ? 0 : 1);
+        const score = cameraClearance(this.pos, at(7), 1) * 2 + (atMall ? 0 : cameraClearance(this.pos, at(-14), 1)) + (TREES.some((t) => segDist(t, cam, at(-10)) < 3) ? 0 : 1);
         if (score > bestScore + 0.01) { bestScore = score; best = a; }
       }
       this.face = snap ? 0.5 : best; this.mirrorSet = true;

@@ -415,6 +415,8 @@ figcaption { padding: 8px 10px; font-size: 0.85rem; } figcaption b { color: var(
   .minimap { width: 100px; height: 100px; }
   .card header { padding-left: 14px; } .body { padding: 4px 14px 12px; }
   .grid { grid-template-columns: repeat(2, 1fr); }
+  .phone .tabs { flex-wrap: wrap; } .phone .btn.tab { flex: 1 1 28%; padding: 0.3em; font-size: 0.82rem; }
+  .toast:nth-last-child(n+3) { display: none; }
   .pads { grid-template-columns: 1fr 1fr; } .pad { aspect-ratio: auto; height: 22vh; }
   .credstats b { font-size: 1.15rem; }
   #toasts { top: auto; bottom: 42%; }
