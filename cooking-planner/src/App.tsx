@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { RECIPES, recipeById } from "./data/recipes";
 import { copyText, shareOrDownloadIcs } from "./lib/download";
-import { aggregateGroceries, formatIngredient, groceryListText, groupByAisle } from "./lib/grocery";
+import { aggregateGroceries, formatGroceryItem, formatIngredient, groceryListText, groupByAisle } from "./lib/grocery";
 import { buildIcs, cookingEvent, eventsForPlan, googleCalendarUrl, shoppingEvent, type CalendarEvent } from "./lib/ics";
 import { buildPlan, swapMeal } from "./lib/plan";
 import { explainTimeFit, homeTimeForDay, startCookBy } from "./lib/schedule";
 import { loadStore, rememberPrefs, saveStore } from "./lib/storage";
 import { storeLabel, storeSearchUrl } from "./lib/stores";
-import { formatClock, formatDayLabel, isoDate, startOfWeekSunday } from "./lib/time";
+import { formatClock, formatDayLabel, isoDate } from "./lib/time";
 import {
   AISLES,
   CUISINES,
@@ -73,7 +73,6 @@ export default function App() {
   const [notice, setNotice] = useState("");
 
   const today = isoDate(new Date());
-  const weekStart = startOfWeekSunday(new Date());
 
   useEffect(() => {
     const onHash = () => setRoute(destFromHash());
@@ -98,11 +97,11 @@ export default function App() {
     const params = new URLSearchParams(location.search);
     if (params.get("demo") === "1" && store.plan.length === 0) {
       const prefs = { ...DEFAULT_PREFS };
-      const plan = buildPlan(prefs, today, weekStart);
+      const plan = buildPlan(prefs, today, today);
       setStore((s) => ({ ...rememberPrefs(s, prefs), plan }));
       setDraft(prefs);
     }
-  }, [store.plan.length, today, weekStart]);
+  }, [store.plan.length, today]);
 
   const prefs = store.prefs ?? store.lastPrefs;
   const groceries = useMemo(() => aggregateGroceries(store.plan), [store.plan]);
@@ -132,7 +131,7 @@ export default function App() {
       cookingDays: draft.scope === "today" ? [new Date().getDay()] : draft.cookingDays,
     };
     const locked = store.plan.filter((d) => d.locked);
-    const plan = buildPlan(nextPrefs, today, weekStart, locked);
+    const plan = buildPlan(nextPrefs, today, today, locked);
     setStore((s) => ({ ...rememberPrefs(s, nextPrefs), plan, groceryChecked: {}, pantryHave: s.pantryHave }));
     setDraft(nextPrefs);
     go("week");
@@ -183,7 +182,7 @@ export default function App() {
             onPlan={() => { setStep(0); go("plan"); }}
             storeId={store.store}
             groceries={groceries}
-            weekStart={weekStart}
+            today={today}
             startTimesMap={startTimes}
           />
         )}
@@ -430,7 +429,7 @@ function WeekView(props: {
   onPlan: () => void;
   storeId: StoreId;
   groceries: ReturnType<typeof aggregateGroceries>;
-  weekStart: string;
+  today: string;
   startTimesMap: Record<string, string>;
 }) {
   if (props.plan.length === 0) {
@@ -443,7 +442,7 @@ function WeekView(props: {
     );
   }
 
-  const events = eventsForPlan(props.plan, props.prefs, props.weekStart, props.groceries, props.storeId, props.startTimesMap);
+  const events = eventsForPlan(props.plan, props.prefs, props.today, props.groceries, props.storeId, props.startTimesMap);
 
   return (
     <section>
@@ -501,7 +500,7 @@ function WeekView(props: {
         >
           Add all to Calendar
         </button>
-        <CalendarButtons event={shoppingEvent(props.prefs, props.weekStart, props.groceries, props.storeId)} filename="grocery-shop.ics" />
+        <CalendarButtons event={shoppingEvent(props.prefs, props.today, props.groceries, props.storeId)} filename="grocery-shop.ics" />
       </div>
     </section>
   );
@@ -559,7 +558,7 @@ function GroceryView(props: {
                   <li key={item.key} className={have || done ? "grocery-item dim" : "grocery-item"}>
                     <label className="check">
                       <input type="checkbox" checked={done} onChange={() => props.onCheck(item.key)} />
-                      <span>{formatIngredient(item.qty, item.unit, item.name)}</span>
+                      <span>{formatGroceryItem(item)}</span>
                     </label>
                     <div className="item-links">
                       <a href={storeSearchUrl(props.storeId, item.search)} target="_blank" rel="noreferrer">

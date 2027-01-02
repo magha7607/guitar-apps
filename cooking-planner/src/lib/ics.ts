@@ -1,4 +1,5 @@
 import { youtubeSearchUrl } from "./youtube";
+import { nextShopDate } from "./plan";
 import { combineLocal, icsLocalStamp, icsUtcStamp } from "./time";
 import type { DayPlan, Preferences, Recipe } from "./types";
 import { recipeById } from "../data/recipes";
@@ -125,19 +126,11 @@ export function cookingEvent(day: DayPlan, recipe: Recipe, startHHMM: string): C
 
 export function shoppingEvent(
   prefs: Preferences,
-  weekStart: string,
+  todayIso: string,
   items: GroceryItem[],
   store: StoreId,
 ): CalendarEvent {
-  const shopDate = (() => {
-    const [y, m, d] = weekStart.split("-").map(Number);
-    const date = new Date(y!, (m ?? 1) - 1, d ?? 1);
-    date.setDate(date.getDate() + prefs.shopDay);
-    const yyyy = date.getFullYear();
-    const mm = String(date.getMonth() + 1).padStart(2, "0");
-    const dd = String(date.getDate()).padStart(2, "0");
-    return `${yyyy}-${mm}-${dd}`;
-  })();
+  const shopDate = nextShopDate(todayIso, prefs.shopDay);
   const list = groceryListText(items, { storeName: storeLabel(store) });
   return {
     uid: `shop-${shopDate}@cook-by-eight`,
@@ -152,12 +145,12 @@ export function shoppingEvent(
 export function eventsForPlan(
   plan: DayPlan[],
   prefs: Preferences,
-  weekStart: string,
+  todayIso: string,
   items: GroceryItem[],
   store: StoreId,
   startTimes: Record<string, string>,
 ): CalendarEvent[] {
-  const events: CalendarEvent[] = [shoppingEvent(prefs, weekStart, items, store)];
+  const events: CalendarEvent[] = [shoppingEvent(prefs, todayIso, items, store)];
   for (const day of plan) {
     if (day.leftoverFrom) continue;
     const recipe = recipeById(day.recipeId);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { recipeById } from "../src/data/recipes";
-import { aggregateGroceries, groceryKey, groceryListText, scaleQty } from "../src/lib/grocery";
+import { aggregateGroceries, formatGroceryItem, formatIngredient, groceryKey, groceryListText, scaleQty } from "../src/lib/grocery";
 import { FOOD_BASICS_SEARCH, LOBLAWS_SEARCH, storeSearchUrl } from "../src/lib/stores";
 import type { DayPlan } from "../src/lib/types";
 
@@ -53,7 +53,38 @@ describe("grocery aggregation", () => {
       { date: "2027-01-04", weekday: 1, recipeId: "palak-paneer", locked: false, cooked: false, servings: 2 },
     ]);
     const paneer = items.find((i) => i.name === "paneer");
-    expect(paneer?.qty).toBe(200);
+    expect(paneer?.qty).toBe(300);
+  });
+
+  it("rounds scaled recipe amounts to kitchen-friendly units", () => {
+    expect(formatIngredient(5 / 8, "medium", "yellow onion")).toBe("1/2 medium yellow onion");
+    expect(formatIngredient(2.75, "clove", "garlic")).toBe("3 cloves garlic");
+    expect(formatIngredient(1.25, "medium", "tomato")).toBe("1 1/2 medium tomato");
+    expect(formatIngredient(5 / 8, "whole", "lemon")).toBe("1/2 whole lemon");
+    expect(formatIngredient(3 / 8, "cup", "fresh cilantro")).toBe("1/2 cup fresh cilantro");
+    expect(formatIngredient(3.5, "tbsp", "fresh ginger")).toBe("3 1/2 tbsp fresh ginger");
+    expect(formatIngredient(167, "g", "baby spinach")).toBe("175 g baby spinach");
+  });
+
+  it("uses store-friendly grocery labels for herbs and ginger", () => {
+    expect(formatGroceryItem({
+      key: "fresh cilantro|cup",
+      name: "fresh cilantro",
+      qty: 0.5,
+      unit: "cup",
+      aisle: "produce",
+      staple: false,
+      search: "cilantro",
+    })).toBe("1 bunch cilantro");
+    expect(formatGroceryItem({
+      key: "fresh ginger|tbsp",
+      name: "fresh ginger",
+      qty: 3.5,
+      unit: "tbsp",
+      aisle: "produce",
+      staple: false,
+      search: "ginger",
+    })).toBe("2 small pieces ginger");
   });
 
   it("builds Loblaws and Food Basics search URLs", () => {

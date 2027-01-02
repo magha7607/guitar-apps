@@ -19,7 +19,7 @@ function recipe(
 export const RECIPES: Recipe[] = [
   recipe({
     id: "masoor-daal",
-    title: "Weeknight masoor daal",
+    title: "Masoor daal",
     cuisine: "pakistani",
     protein: "lentils",
     totalMin: 30,
@@ -80,7 +80,7 @@ export const RECIPES: Recipe[] = [
   }),
   recipe({
     id: "chana-masala",
-    title: "Toronto-weeknight chana masala",
+    title: "Chana masala",
     cuisine: "pakistani",
     protein: "beans",
     totalMin: 25,
@@ -231,7 +231,7 @@ export const RECIPES: Recipe[] = [
   }),
   recipe({
     id: "palak-paneer",
-    title: "Palak paneer, lighter pan version",
+    title: "Palak paneer",
     cuisine: "pakistani",
     protein: "paneer",
     totalMin: 30,
@@ -260,7 +260,7 @@ export const RECIPES: Recipe[] = [
   }),
   recipe({
     id: "rajma",
-    title: "Quick rajma",
+    title: "Rajma",
     cuisine: "pakistani",
     protein: "beans",
     totalMin: 28,
@@ -321,7 +321,7 @@ export const RECIPES: Recipe[] = [
   }),
   recipe({
     id: "baingan-bharta",
-    title: "Stovetop baingan bharta",
+    title: "Baingan bharta",
     cuisine: "pakistani",
     protein: "veg",
     totalMin: 35,
@@ -464,7 +464,7 @@ export const RECIPES: Recipe[] = [
   }),
   recipe({
     id: "haleem-keema",
-    title: "Sunday keema haleem",
+    title: "Keema haleem",
     cuisine: "pakistani",
     protein: "mince",
     totalMin: 70,
@@ -639,7 +639,7 @@ export const RECIPES: Recipe[] = [
   }),
   recipe({
     id: "veg-biryani",
-    title: "Weeknight vegetable biryani",
+    title: "Vegetable biryani",
     cuisine: "indian",
     protein: "veg",
     totalMin: 45,
@@ -671,7 +671,7 @@ export const RECIPES: Recipe[] = [
   }),
   recipe({
     id: "dal-makhani",
-    title: "Lighter dal makhani",
+    title: "Dal makhani",
     cuisine: "indian",
     protein: "lentils",
     totalMin: 50,
@@ -1206,7 +1206,7 @@ export const RECIPES: Recipe[] = [
   }),
   recipe({
     id: "fakes-lentil-soup",
-    title: "Fakes lentil soup",
+    title: "Greek lentil soup (fakes)",
     cuisine: "mediterranean",
     protein: "lentils",
     totalMin: 35,
@@ -1373,7 +1373,7 @@ export const RECIPES: Recipe[] = [
   }),
   recipe({
     id: "healthy-mince-sloppy",
-    title: "Weeknight beef mince on toast",
+    title: "Beef mince on toast",
     cuisine: "american",
     protein: "mince",
     totalMin: 20,

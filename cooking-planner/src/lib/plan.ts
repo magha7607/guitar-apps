@@ -4,12 +4,20 @@ import { addDays, weekdayOf } from "./time";
 import type { DayPlan, Preferences, Recipe } from "./types";
 import { filterCandidates, pickVariedRecipe, type VarietyContext } from "./variety";
 
-export function datesForPlan(prefs: Preferences, todayIso: string, weekStartIso: string): string[] {
+export function datesForPlan(prefs: Preferences, todayIso: string, _weekStartIso?: string): string[] {
   if (prefs.scope === "today") return [todayIso];
-  return prefs.cookingDays
-    .slice()
-    .sort((a, b) => a - b)
-    .map((weekday) => addDays(weekStartIso, weekday));
+  const dates: string[] = [];
+  for (let i = 0; i < 7; i++) {
+    const iso = addDays(todayIso, i);
+    if (prefs.cookingDays.includes(weekdayOf(iso))) dates.push(iso);
+  }
+  return dates;
+}
+
+export function nextShopDate(todayIso: string, shopDay: number): string {
+  const todayWeekday = weekdayOf(todayIso);
+  const delta = (shopDay - todayWeekday + 7) % 7;
+  return addDays(todayIso, delta);
 }
 
 function windowForDate(prefs: Preferences, iso: string): number {

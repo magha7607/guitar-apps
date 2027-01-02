@@ -25,7 +25,7 @@ The production files land in `dist/`. Base path is `/`.
 
 ## What it does
 
-- Plan the whole week or just today: cuisines, servings, cooking days, dislikes
+- Plan the whole week or just today: cuisines, servings, cooking days, dislikes. A week plan starts today and covers the next seven days, not dates that have already passed
 - Remember the last answers as defaults
 - Ask when you get home, when you can shop, and dinner time (default 8:00 PM)
 - Show the time math, for example: home at 7:15, 10 minutes to settle, start cooking by 7:30 for a 30-minute meal

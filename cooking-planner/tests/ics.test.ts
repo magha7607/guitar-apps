@@ -20,7 +20,7 @@ describe("ics generation", () => {
     expect(ics.startsWith("BEGIN:VCALENDAR\r\n")).toBe(true);
     expect(unfolded).toContain("TZID:America/Toronto");
     expect(unfolded).toContain("BEGIN:VEVENT");
-    expect(unfolded).toContain("SUMMARY:Cook: Weeknight masoor daal");
+    expect(unfolded).toContain("SUMMARY:Cook: Masoor daal");
     expect(unfolded).toContain("SUMMARY:Grocery shop at Loblaws");
     expect(unfolded).toContain("DTSTART;TZID=America/Toronto:20270104T193000");
     expect(unfolded).toContain("youtube.com/results?search_query=");
@@ -40,6 +40,6 @@ describe("ics generation", () => {
     expect(url.startsWith("https://calendar.google.com/calendar/render?")).toBe(true);
     expect(url).toContain("action=TEMPLATE");
     expect(url).toContain("ctz=America%2FToronto");
-    expect(url).toContain("Cook%3A+Weeknight+masoor+daal");
+    expect(url).toContain("Cook%3A+Masoor+daal");
   });
 });
