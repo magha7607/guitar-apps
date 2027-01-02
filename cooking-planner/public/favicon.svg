@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Cook by Eight">
+  <rect width="64" height="64" rx="16" fill="#1B2420"/>
+  <circle cx="32" cy="34" r="16" fill="#E7C48A"/>
+  <circle cx="32" cy="34" r="10" fill="#F6F1E8"/>
+  <rect x="30" y="10" width="4" height="12" rx="2" fill="#8FBF9F"/>
+</svg>
