@@ -82,6 +82,13 @@ export interface DayPlan {
   servings: number;
   leftoverFrom?: string;
   batchCook?: boolean;
+  /** Cook one extra serving to take for lunch. */
+  extraLunch?: boolean;
+}
+
+export interface CookedEntry {
+  recipeId: string;
+  date: string;
 }
 
 export interface GroceryItem {
@@ -108,6 +115,9 @@ export interface AppStore {
   onboarded: boolean;
   theme: ThemePref;
   textSize: TextSize;
+  version: number;
+  /** Recently cooked dishes, kept across replans so the planner can avoid repeats. */
+  history: CookedEntry[];
 }
 
 export const CUISINES: { id: Cuisine; label: string }[] = [
@@ -137,8 +147,8 @@ export const PROTEIN_GROUPS: { id: ProteinGroup; label: string; hint: string }[]
   { id: "vegetarian", label: "Vegetarian", hint: "Paneer, eggs, lentils, beans" },
   { id: "tofu", label: "Tofu", hint: "Tofu-led dishes" },
   { id: "beef", label: "Beef", hint: "Mince and burgers" },
-  { id: "chicken", label: "Chicken", hint: "Off unless you choose it" },
-  { id: "seafood", label: "Seafood", hint: "Off unless you choose it" },
+  { id: "chicken", label: "Chicken", hint: "Chicken dishes" },
+  { id: "seafood", label: "Seafood", hint: "Fish and shrimp" },
 ];
 
 export const DEFAULT_PROTEINS: ProteinGroup[] = ["vegetarian", "tofu", "beef"];
@@ -161,3 +171,14 @@ export const DEFAULT_PREFS: Preferences = {
   shopTime: "11:00",
   dinnerTime: "20:00",
 };
+
+export const STORE_VERSION = 2;
+export const MAX_SERVINGS = 8;
+
+export function cuisineLabel(id: Cuisine): string {
+  return CUISINES.find((c) => c.id === id)?.label ?? id;
+}
+
+export function servingsLabel(n: number): string {
+  return `${n} ${n === 1 ? "serving" : "servings"}`;
+}

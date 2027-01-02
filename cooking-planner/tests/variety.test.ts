@@ -52,14 +52,15 @@ describe("variety rule", () => {
         cuisines: [],
         cookingDays: [0, 1, 2, 3, 4],
         workDays: [1, 2, 3, 4],
-        workHomeTime: "19:20",
+        workHomeTime: "19:30",
         offHomeTime: "17:30",
         dinnerTime: "20:00",
       },
-      "2027-01-04",
+      "2027-01-03",
       "2027-01-03",
     );
     const leftovers = plan.filter((d) => d.leftoverFrom);
+    expect(leftovers.length).toBeGreaterThan(0);
     for (const day of leftovers) {
       const source = plan.find((d) => d.date === day.leftoverFrom);
       expect(source).toBeTruthy();

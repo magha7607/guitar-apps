@@ -7,16 +7,49 @@
     <meta name="description" content="A calm weekly cooking planner for busy Toronto nights. Diet-aware meals, grocery lists, and calendar invites, stored only on this device." />
     <meta name="theme-color" content="#14110e" />
     <meta name="color-scheme" content="dark light" />
+    <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Cook by Eight" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="format-detection" content="telephone=no" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Cook by Eight" />
+    <meta property="og:locale" content="en_CA" />
+    <meta property="og:title" content="Cook by Eight: weeknight dinners that fit your evening" />
+    <meta property="og:description" content="Plan healthy weeknight dinners around the time you actually have. One grocery list, step-by-step cook mode, no account." />
+    <meta property="og:url" content="https://cook.murtazaagha.com" />
+    <meta property="og:image" content="https://cook.murtazaagha.com/og-image.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Cook by Eight. Dinner, fitted to the evening you actually have. An illustrated bowl of curry beside a clock set to eight." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Cook by Eight: weeknight dinners that fit your evening" />
+    <meta name="twitter:description" content="Plan healthy weeknight dinners around the time you actually have. One grocery list, step-by-step cook mode, no account." />
+    <meta name="twitter:image" content="https://cook.murtazaagha.com/og-image.png" />
+    <meta name="twitter:image:alt" content="Cook by Eight. Dinner, fitted to the evening you actually have. An illustrated bowl of curry beside a clock set to eight." />
+
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180" />
     <link rel="manifest" href="/manifest.webmanifest" />
+    <style>html{background:#14110e}html[data-theme="light"]{background:#f6f0e6}</style>
+    <script>
+      // Apply the saved theme before first paint.
+      try {
+        var s = JSON.parse(localStorage.getItem("cook-by-eight-v1") || "{}") || {};
+        var t = new URLSearchParams(location.search).get("theme") || s.theme || "dark";
+        var light = t === "light" || (t === "system" && !matchMedia("(prefers-color-scheme: dark)").matches);
+        document.documentElement.dataset.theme = light ? "light" : "dark";
+        if (s.textSize) document.documentElement.dataset.textSize = s.textSize;
+        if (light) document.querySelector('meta[name="theme-color"]').setAttribute("content", "#f6f0e6");
+      } catch (e) {}
+    </script>
   </head>
   <body>
-    <a class="skip" href="#main">Skip to content</a>
     <div id="root"></div>
+    <noscript><p style="font-family:sans-serif;color:#cbbba6;padding:24px">Cook by Eight needs JavaScript turned on.</p></noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

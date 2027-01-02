@@ -54,6 +54,9 @@ const SEAFOOD_AND_POULTRY = [
   "oyster sauce",
   "shrimp paste",
   "worcestershire",
+  "dashi",
+  "bonito",
+  "kimchi",
 ];
 
 const CHICKEN_TERMS = ["chicken", "poultry"];
@@ -108,32 +111,32 @@ const WHOLE_CUTS = [
 
 const CHICKEN_CUTS = new Set(["breast", "thigh", "thighs", "wing", "wings", "drumstick", "drumsticks", "cutlet", "cutlets"]);
 
-const ALLOWED_MEAT = [
-  "ground beef",
-  "ground lamb",
-  "beef mince",
-  "lamb mince",
-  "minced beef",
-  "minced lamb",
-  "keema",
-  "mince",
-  "minced",
-  "burger",
-  "burgers",
-  "patty",
-  "patties",
-  "extra-lean ground beef",
-  "lean ground beef",
-  "lean ground lamb",
-];
+const ALLOWED_MEAT = /\bbeef\b.*\b(mince|burgers?|patty|patties)\b|\b(ground|minced)\s+beef\b/;
+
+const OTHER_MEAT = /\b(lamb|goat|mutton|pork|veal|turkey|duck|gelatin|gelatine|lard)\b/;
+
+/** The ingredient a finer protein tag promises. */
+const TAG_EVIDENCE: Partial<Record<string, RegExp>> = {
+  lentils: /lentil|daal|dal\b|urad/,
+  beans: /beans|chickpea|split .*peas/,
+  paneer: /paneer/,
+  eggs: /\beggs?\b/,
+  tofu: /tofu/,
+};
 
 function normalize(text: string): string {
   return text.toLowerCase().replace(/[^a-z0-9+\s-]/g, " ");
 }
 
+const phraseCache = new Map<string, RegExp>();
+
 function hasPhrase(text: string, phrase: string): boolean {
-  const escaped = phrase.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const re = new RegExp(`(?:^|[^a-z])${escaped}(?:$|[^a-z])`, "i");
+  let re = phraseCache.get(phrase);
+  if (!re) {
+    const escaped = phrase.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    re = new RegExp(`(?:^|[^a-z])${escaped}(?:$|[^a-z])`, "i");
+    phraseCache.set(phrase, re);
+  }
   return re.test(text);
 }
 
@@ -153,12 +156,13 @@ export function textViolations(text: string, includeWholeCuts: boolean): string[
 
 export function ingredientLooksLikeMeat(name: string): boolean {
   const n = normalize(name);
+  if (/\bbuns?\b/.test(n)) return false;
   return /\b(beef|lamb|goat|mutton|pork|meat|keema|mince|burger|patty|patties)\b/.test(n);
 }
 
 export function ingredientIsAllowedMeat(name: string): boolean {
   const n = normalize(name);
-  return ALLOWED_MEAT.some((term) => n.includes(term));
+  return ALLOWED_MEAT.test(n) && !OTHER_MEAT.test(n);
 }
 
 function recipeBlob(recipe: Recipe): string {
@@ -170,10 +174,23 @@ export function recipeViolations(recipe: Recipe): string[] {
   if (!isProteinTag(recipe.protein)) hits.add(`invalid-protein:${recipe.protein}`);
   const group = proteinGroup(recipe.protein);
   const blob = recipeBlob(recipe);
+  const names = recipe.ingredients.map((i) => normalize(i.name));
   const mentionsChicken = CHICKEN_TERMS.some((term) => hasPhrase(blob, term));
   const mentionsSeafood = SEAFOOD_TERMS.some((term) => hasPhrase(blob, term));
-  const mentionsTofu = hasPhrase(blob, "tofu");
+  const hasChicken = names.some((n) => hasPhrase(n, "chicken") && !/broth|stock/.test(n));
+  const hasSeafood = names.some((n) => SEAFOOD_TERMS.some((term) => hasPhrase(n, term)) && !/sauce|paste|broth|stock/.test(n));
+  const hasTofu = names.some((n) => hasPhrase(n, "tofu"));
   const meatIngredients = recipe.ingredients.filter((i) => ingredientLooksLikeMeat(i.name));
+
+  for (const n of names) {
+    const other = n.match(OTHER_MEAT);
+    if (other) hits.add(`unsupported-meat:${other[1]}`);
+  }
+  const evidence = TAG_EVIDENCE[recipe.protein];
+  if (evidence && recipe.protein !== "tofu" && !names.some((n) => evidence.test(n) && !n.includes("green beans"))) {
+    hits.add(`missing-${recipe.protein}`);
+  }
+  if (group === "vegetarian" && hasTofu) hits.add("tofu-tagged-as-vegetarian");
 
   if (group === "vegetarian" || group === "tofu") {
     for (const term of textViolations(blob, false)) hits.add(term);
@@ -183,8 +200,7 @@ export function recipeViolations(recipe: Recipe): string[] {
     }
   }
 
-  if (group === "tofu" && !mentionsTofu) hits.add("missing-tofu");
-  if (group === "vegetarian" && recipe.protein === "tofu") hits.add("tofu-tagged-as-vegetarian");
+  if (group === "tofu" && !hasTofu) hits.add("missing-tofu");
 
   if (group === "beef") {
     for (const term of SEAFOOD_AND_POULTRY) {
@@ -197,10 +213,11 @@ export function recipeViolations(recipe: Recipe): string[] {
       }
     }
     if (meatIngredients.length === 0) hits.add("missing-mince-or-burger");
+    if (recipe.protein === "burger" && !/burger|patt(y|ies)/.test(blob)) hits.add("missing-burger");
   }
 
   if (group === "chicken") {
-    if (!mentionsChicken) hits.add("missing-chicken");
+    if (!hasChicken) hits.add("missing-chicken");
     if (mentionsSeafood) hits.add("seafood-in-chicken-recipe");
     for (const ing of recipe.ingredients) {
       if (ingredientLooksLikeMeat(ing.name)) hits.add(`beef-in-chicken-recipe:${ing.name}`);
@@ -211,10 +228,13 @@ export function recipeViolations(recipe: Recipe): string[] {
   }
 
   if (group === "seafood") {
-    if (!mentionsSeafood) hits.add("missing-seafood");
+    if (!hasSeafood) hits.add("missing-seafood");
     if (mentionsChicken) hits.add("chicken-in-seafood-recipe");
     for (const ing of recipe.ingredients) {
       if (ingredientLooksLikeMeat(ing.name)) hits.add(`meat-in-seafood-recipe:${ing.name}`);
+      for (const term of ["bacon", "ham", "sausage", "sausages", "pepperoni", "salami", "prosciutto", "pancetta"]) {
+        if (hasPhrase(normalize(ing.name), term)) hits.add(term);
+      }
     }
   }
 
