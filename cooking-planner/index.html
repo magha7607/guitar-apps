@@ -7,16 +7,28 @@
     <meta name="description" content="A calm weekly cooking planner for busy Toronto nights. Diet-aware meals, grocery lists, and calendar invites, stored only on this device." />
     <meta name="theme-color" content="#14110e" />
     <meta name="color-scheme" content="dark light" />
+    <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Cook by Eight" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
+    <style>html { background: #14110e; } html[data-theme="light"] { background: #f6f0e6; }</style>
+    <script>
+      try {
+        var saved = JSON.parse(localStorage.getItem("cook-by-eight-v1") || "{}") || {};
+        var forced = new URLSearchParams(location.search).get("theme");
+        var theme = forced === "light" || forced === "dark" ? forced : saved.theme || "dark";
+        if (theme === "system") theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        document.documentElement.dataset.theme = theme === "light" ? "light" : "dark";
+        if (saved.textSize) document.documentElement.dataset.textSize = saved.textSize;
+      } catch (e) {}
+    </script>
   </head>
   <body>
-    <a class="skip" href="#main">Skip to content</a>
     <div id="root"></div>
+    <noscript>Cook by Eight needs JavaScript turned on.</noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

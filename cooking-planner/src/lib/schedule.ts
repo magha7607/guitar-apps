@@ -31,10 +31,7 @@ export function recipeFitsWindow(
   settleMin = SETTLE_MINUTES,
 ): boolean {
   const windowMin = cookWindowMinutes(homeTime, dinnerTime, settleMin);
-  if (windowMin <= 0) return false;
-  const start = parseTime(dinnerTime) - totalMin;
-  const ready = parseTime(homeTime) + settleMin;
-  return totalMin <= windowMin && start >= ready;
+  return windowMin > 0 && totalMin <= windowMin;
 }
 
 export function startCookBy(dinnerTime: string, totalMin: number): string {
@@ -69,7 +66,7 @@ export function explainTimeFit(
     if (fits) {
       recipeLine = `Start cooking by ${startLabel} to eat at ${dinnerLabel}. This meal takes ${recipeTotalMin} min.`;
     } else {
-      recipeLine = `This ${recipeTotalMin}-min meal does not fit. You only have ${Math.max(0, windowMin)} min after settling in.`;
+      recipeLine = `This ${recipeTotalMin}-min meal needs more than the ${Math.max(0, windowMin)} min you have after settling in.`;
     }
   } else if (windowMin > 0) {
     recipeLine = `Start cooking by ${readyLabel} to eat at ${dinnerLabel} if the meal uses the full ${windowMin} min.`;
@@ -96,4 +93,23 @@ export function homeTimeForDay(
   offHomeTime: string,
 ): string {
   return workDays.includes(weekday) ? workHomeTime : offHomeTime;
+}
+
+export const REHEAT_MINUTES = 10;
+
+export interface MealTimes {
+  home: string;
+  start: string;
+  eat: string;
+  minutes: number;
+  late: boolean;
+}
+
+/** Real clock times for one meal. A meal that cannot fit starts after settling in and ends later. */
+export function mealTimes(homeTime: string, dinnerTime: string, minutes: number): MealTimes {
+  const ready = parseTime(homeTime) + SETTLE_MINUTES;
+  const ideal = parseTime(dinnerTime) - minutes;
+  const late = ideal < ready;
+  const start = late ? ready : ideal;
+  return { home: homeTime, start: toHHMM(start), eat: toHHMM(start + minutes), minutes, late };
 }

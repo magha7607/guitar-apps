@@ -1,3 +1,4 @@
+import { memo, useId } from "react";
 import type { Recipe } from "./lib/types";
 
 type Family = "daal" | "curry" | "potato" | "keema" | "paneer" | "burger" | "pasta" | "taco" | "egg" | "soup" | "rice" | "stir" | "pie" | "salad";
@@ -5,16 +6,18 @@ type Family = "daal" | "curry" | "potato" | "keema" | "paneer" | "burger" | "pas
 export function dishFamily(recipe: Recipe): Family {
   const id = recipe.id;
   if (recipe.protein === "burger" || id.includes("burger")) return "burger";
-  if (id.includes("shepherds") || id.includes("pie")) return "pie";
+  if (id.includes("shepherds")) return "pie";
   if (id.includes("biryani") || id.includes("fried-rice") || id.includes("khichdi")) return "rice";
-  if (id.includes("pasta") || id.includes("bolognese") || id.includes("fagioli") || id.includes("meatball")) return "pasta";
-  if (id.includes("taco") || id.includes("burrito") || id.includes("rancheros")) return "taco";
+  if (id.includes("pasta") || id.includes("bolognese") || id.includes("fagioli") || id.includes("meatball") || id.includes("piccata")) return "pasta";
+  if (id.includes("taco") || id.includes("burrito") || id.includes("rancheros") || id.includes("fajita") || id.includes("tortilla")) return "taco";
   if (recipe.protein === "eggs" || id.includes("shakshuka") || id.includes("bhurji") || id.includes("anda")) return "egg";
   if (id.includes("soup") || id.includes("chili") || id.includes("fakes") || id.includes("haleem")) return "soup";
   if (recipe.protein === "paneer" || id.includes("paneer")) return "paneer";
   if (recipe.protein === "mince" || id.includes("keema")) return "keema";
   if (id.includes("aloo") || id.includes("gobi") || id.includes("sabzi") || id.includes("bhindi")) return "potato";
   if (id.includes("salad") || id.includes("bowl") || id.includes("cucumber")) return "salad";
+  if (id.includes("salmon") || id.includes("cod-") || id.includes("lemon-herb")) return "salad";
+  if (id.includes("tofu-karahi") || id.includes("tofu-tikka")) return "curry";
   if (recipe.protein === "tofu" || id.includes("stir") || id.includes("mapo") || id.includes("hotpot")) return "stir";
   if (recipe.protein === "lentils" || id.includes("daal") || id.includes("dal") || id.includes("mujaddara")) return "daal";
   return "curry";
@@ -37,18 +40,20 @@ const TONE: Record<Family, { bg: string; sauce: string; accent: string; plate: s
   salad: { bg: "#DCE8C4", sauce: "#E8C56A", accent: "#C44536", plate: "#F8FBF2" },
 };
 
-export function DishArt({ recipe, className = "" }: { recipe: Recipe; className?: string }) {
+/** Decorative illustration; the dish name is always written next to it. */
+export const DishArt = memo(function DishArt({ recipe }: { recipe: Recipe }) {
   const family = dishFamily(recipe);
   const tone = TONE[family];
+  const gradient = `bg-${useId().replace(/[^a-zA-Z0-9-]/g, "")}`;
   return (
-    <svg className={`dish-svg ${className}`} viewBox="0 0 320 220" role="img" aria-label={`${recipe.title}, illustrated`}>
+    <svg className="dish-svg" viewBox="0 0 320 220" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
       <defs>
-        <linearGradient id={`bg-${recipe.id}`} x1="0" y1="0" x2="1" y2="1">
+        <linearGradient id={gradient} x1="0" y1="0" x2="1" y2="1">
           <stop offset="0" stopColor={tone.bg} />
           <stop offset="1" stopColor={tone.plate} />
         </linearGradient>
       </defs>
-      <rect width="320" height="220" fill={`url(#bg-${recipe.id})`} />
+      <rect width="320" height="220" fill={`url(#${gradient})`} />
       <ellipse cx="160" cy="168" rx="108" ry="22" fill={tone.accent} opacity="0.12" />
       {family === "daal" && <Daal tone={tone} />}
       {family === "curry" && <Curry tone={tone} />}
@@ -66,7 +71,7 @@ export function DishArt({ recipe, className = "" }: { recipe: Recipe; className?
       {family === "salad" && <Salad tone={tone} />}
     </svg>
   );
-}
+});
 
 type Tone = { bg: string; sauce: string; accent: string; plate: string };
 

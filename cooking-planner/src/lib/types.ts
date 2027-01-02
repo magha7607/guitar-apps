@@ -82,6 +82,8 @@ export interface DayPlan {
   servings: number;
   leftoverFrom?: string;
   batchCook?: boolean;
+  /** Extra portions cooked for tomorrow's lunch. */
+  extraServings?: number;
 }
 
 export interface GroceryItem {
@@ -108,6 +110,8 @@ export interface AppStore {
   onboarded: boolean;
   theme: ThemePref;
   textSize: TextSize;
+  /** Recipe ids from recent plans, newest first, so the next plan feels different. */
+  recentRecipeIds: string[];
 }
 
 export const CUISINES: { id: Cuisine; label: string }[] = [
@@ -137,8 +141,8 @@ export const PROTEIN_GROUPS: { id: ProteinGroup; label: string; hint: string }[]
   { id: "vegetarian", label: "Vegetarian", hint: "Paneer, eggs, lentils, beans" },
   { id: "tofu", label: "Tofu", hint: "Tofu-led dishes" },
   { id: "beef", label: "Beef", hint: "Mince and burgers" },
-  { id: "chicken", label: "Chicken", hint: "Off unless you choose it" },
-  { id: "seafood", label: "Seafood", hint: "Off unless you choose it" },
+  { id: "chicken", label: "Chicken", hint: "Chicken breast and thighs" },
+  { id: "seafood", label: "Seafood", hint: "Fish and shrimp" },
 ];
 
 export const DEFAULT_PROTEINS: ProteinGroup[] = ["vegetarian", "tofu", "beef"];

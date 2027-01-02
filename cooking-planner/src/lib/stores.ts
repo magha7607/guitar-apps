@@ -7,8 +7,8 @@ export const BUILTIN_STORES: SavedStore[] = [
   { id: "fortinos", name: "Fortinos", searchTemplate: "https://www.fortinos.ca/en/search?search-bar={q}" },
   { id: "foodbasics", name: "Food Basics", searchTemplate: "https://www.foodbasics.ca/search?filter={q}" },
   { id: "metro", name: "Metro", searchTemplate: "https://www.metro.ca/en/online-grocery/search?filter={q}" },
-  { id: "sobeys", name: "Sobeys", searchTemplate: "https://voila.ca/search?q={q}" },
-  { id: "freshco", name: "FreshCo", searchTemplate: "https://voila.ca/search?q={q}" },
+  { id: "sobeys", name: "Sobeys", searchTemplate: "https://www.sobeys.com/?query={q}&tab=products" },
+  { id: "freshco", name: "FreshCo", searchTemplate: "https://freshco.com/?query={q}&tab=products" },
   { id: "walmart", name: "Walmart", searchTemplate: "https://www.walmart.ca/en/search?q={q}" },
   { id: "costco", name: "Costco", searchTemplate: "https://www.costco.ca/s?keyword={q}" },
   { id: "longos", name: "Longo's" },
@@ -16,8 +16,9 @@ export const BUILTIN_STORES: SavedStore[] = [
   { id: "tt", name: "T&T", searchTemplate: "https://www.tntsupermarket.com/eng/search.html?query={q}" },
   { id: "adonis", name: "Adonis" },
   { id: "nations", name: "Nations Fresh Foods" },
-  { id: "iqbal", name: "Iqbal Foods" },
-  { id: "btrust", name: "Btrust", searchTemplate: "https://www.btrustsupermarket.com/search?q={q}" },
+  { id: "iqbal", name: "Iqbal Foods", searchTemplate: "https://iqbalfoods.ca/shop?query={q}" },
+  // Btrust's own search only returns flyers, so it uses the web search fallback.
+  { id: "btrust", name: "Btrust" },
 ];
 
 export const DEFAULT_FAVOURITES = ["loblaws", "foodbasics", "nofrills", "metro", "iqbal"];
@@ -30,17 +31,37 @@ export function findStore(stores: SavedStore[], id: string): SavedStore {
   return stores.find((s) => s.id === id) ?? BUILTIN_STORES.find((s) => s.id === id) ?? BUILTIN_STORES[0]!;
 }
 
+/** Accepts only http(s) links. A bare domain gets https:// in front. */
+export function normalizeSearchTemplate(raw: string | undefined): string | undefined {
+  const text = raw?.trim();
+  if (!text) return undefined;
+  const hasScheme = /^[a-z][a-z0-9+.-]*:/i.test(text);
+  if (hasScheme && !/^https?:\/\//i.test(text)) return undefined;
+  const candidate = hasScheme ? text : `https://${text}`;
+  try {
+    const url = new URL(candidate.replaceAll("{q}", "item"));
+    if (!url.hostname.includes(".")) return undefined;
+    return candidate;
+  } catch {
+    return undefined;
+  }
+}
+
+export function hasStoreSearch(store: SavedStore): boolean {
+  return Boolean(normalizeSearchTemplate(store.searchTemplate));
+}
+
 export function storeSearchUrl(store: SavedStore | string, item: string): string {
   const resolved = typeof store === "string" ? findStore(BUILTIN_STORES, store) : store;
   const q = encodeURIComponent(item.trim());
-  if (resolved.searchTemplate?.includes("{q}")) return resolved.searchTemplate.replaceAll("{q}", q);
-  if (resolved.searchTemplate) return `${resolved.searchTemplate}${resolved.searchTemplate.includes("?") ? "&" : "?"}q=${q}`;
-  return `https://www.google.com/search?q=${encodeURIComponent(`${item} ${resolved.name}`)}`;
-}
-
-export function storeLabel(store: SavedStore | string): string {
-  if (typeof store === "string") return findStore(BUILTIN_STORES, store).name;
-  return store.name;
+  const template = normalizeSearchTemplate(resolved.searchTemplate);
+  if (template?.includes("{q}")) return template.replaceAll("{q}", q);
+  if (template) {
+    const [base = "", hash] = template.split("#", 2);
+    const joined = base.endsWith("=") ? `${base}${q}` : `${base}${/[?&]$/.test(base) ? "" : base.includes("?") ? "&" : "?"}q=${q}`;
+    return hash === undefined ? joined : `${joined}#${hash}`;
+  }
+  return `https://www.google.com/search?q=${encodeURIComponent(`${item.trim()} ${resolved.name}`)}`;
 }
 
 export function mapsSearchUrl(lat?: number, lng?: number): string {
@@ -54,8 +75,9 @@ export function mapsDirectionsUrl(place: string): string {
 
 export function monogram(name: string): string {
   const parts = name.replace(/['’]/g, "").split(/\s+/).filter(Boolean);
-  if (parts.length === 1) return parts[0]!.slice(0, 2).toUpperCase();
-  return `${parts[0]![0] ?? ""}${parts[1]![0] ?? ""}`.toUpperCase();
+  if (parts.length === 0) return "?";
+  if (parts.length === 1) return [...parts[0]!].slice(0, 2).join("").toUpperCase();
+  return `${[...parts[0]!][0] ?? ""}${[...parts[1]!][0] ?? ""}`.toUpperCase();
 }
 
 export function mergeStores(custom: SavedStore[]): SavedStore[] {

@@ -6,6 +6,14 @@ export function parseTime(hhmm: string): number {
   return h * 60 + m;
 }
 
+export function isValidTime(value: unknown): value is string {
+  return typeof value === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
+}
+
+export function isValidDate(value: unknown): value is string {
+  return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) && isoDate(parseISODate(value)) === value;
+}
+
 export function toHHMM(mins: number): string {
   const wrapped = ((Math.round(mins) % 1440) + 1440) % 1440;
   const h = Math.floor(wrapped / 60);
@@ -41,22 +49,19 @@ export function addDays(iso: string, days: number): string {
   return isoDate(d);
 }
 
-export function startOfWeekSunday(from = new Date()): string {
-  const d = new Date(from.getFullYear(), from.getMonth(), from.getDate());
-  d.setDate(d.getDate() - d.getDay());
-  return isoDate(d);
-}
-
 export function weekdayOf(iso: string): number {
   return parseISODate(iso).getDay();
 }
 
+const DAY_FORMAT = new Intl.DateTimeFormat("en-CA", { weekday: "long", month: "short", day: "numeric" });
+const WEEKDAY_FORMAT = new Intl.DateTimeFormat("en-CA", { weekday: "long" });
+
 export function formatDayLabel(iso: string): string {
-  return parseISODate(iso).toLocaleDateString("en-CA", {
-    weekday: "long",
-    month: "short",
-    day: "numeric",
-  });
+  return DAY_FORMAT.format(parseISODate(iso));
+}
+
+export function formatWeekday(iso: string): string {
+  return WEEKDAY_FORMAT.format(parseISODate(iso));
 }
 
 export function combineLocal(iso: string, hhmm: string): Date {
