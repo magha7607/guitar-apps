@@ -6,6 +6,10 @@ export type PitchReading = {
 const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 const FLAT_NAMES = ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"];
 
+export const PITCH_MIN_HZ = 55;
+export const PITCH_MAX_HZ = 1400;
+export const PITCH_RMS_GATE = 0.0025;
+
 export function freqFromMidi(midi: number, a4 = 440): number {
   return a4 * Math.pow(2, (midi - 69) / 12);
 }
@@ -37,9 +41,31 @@ export function rms(buffer: Float32Array): number {
   return Math.sqrt(sum / buffer.length);
 }
 
+function yinAt(yin: Float32Array, tau: number): number {
+  return tau >= 0 && tau < yin.length ? yin[tau] : 1;
+}
+
+function localTau(yin: Float32Array, tau: number, tauMin: number, tauMax: number): number {
+  let best = Math.max(tauMin, Math.min(tauMax, tau));
+  for (let t = best - 1; t <= best + 1; t++) {
+    if (t >= tauMin && t <= tauMax && yin[t] < yin[best]) best = t;
+  }
+  return best;
+}
+
+/** Prefer the fundamental when a strong harmonic or a weak fundamental causes an octave error. */
+function correctOctave(yin: Float32Array, found: number, tauMin: number, tauMax: number): number {
+  let tau = found;
+  const half = localTau(yin, Math.round(tau / 2), tauMin, tauMax);
+  if (half >= tauMin && half < tau && yinAt(yin, half) < 0.2 && yinAt(yin, half) + 0.04 < yinAt(yin, tau)) {
+    tau = half;
+  }
+  return tau;
+}
+
 /** YIN pitch detector. Uses the cumulative mean normalized difference, not an FFT peak. */
-export function detectPitch(buffer: Float32Array, sampleRate: number, minHz = 55, maxHz = 420): PitchReading | null {
-  if (buffer.length < 512 || rms(buffer) < 0.008) return null;
+export function detectPitch(buffer: Float32Array, sampleRate: number, minHz = PITCH_MIN_HZ, maxHz = PITCH_MAX_HZ): PitchReading | null {
+  if (buffer.length < 512 || rms(buffer) < PITCH_RMS_GATE) return null;
   const half = Math.floor(buffer.length / 2);
   const tauMin = Math.max(2, Math.floor(sampleRate / maxHz));
   const tauMax = Math.min(half - 1, Math.ceil(sampleRate / minHz));
@@ -76,9 +102,11 @@ export function detectPitch(buffer: Float32Array, sampleRate: number, minHz = 55
   if (found < 0) {
     let best = tauMin;
     for (let i = tauMin + 1; i <= tauMax; i++) if (yin[i] < yin[best]) best = i;
-    if (yin[best] > 0.35) return null;
+    if (yin[best] > 0.48) return null;
     found = best;
   }
+
+  found = correctOctave(yin, found, tauMin, tauMax);
 
   const prev = found > 1 ? yin[found - 1] : yin[found];
   const next = found < tauMax ? yin[found + 1] : yin[found];

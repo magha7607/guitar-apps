@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { centsBetween, detectPitch, freqFromMidi, noteFromFreq } from "../src/audio/pitch";
+import { centsBetween, detectPitch, freqFromMidi, noteFromFreq, PITCH_MAX_HZ } from "../src/audio/pitch";
+import { HOLD_MS, PitchSmoother, TuneLock } from "../src/audio/tunerTrack";
 import { TUNINGS, nearestString, stringFrequency, tuningById } from "../src/music/tunings";
 
 function tone(frequency: number, sampleRate: number, length: number, harmonics: number[]): Float32Array {
@@ -134,5 +135,135 @@ describe("alternate tunings", () => {
     }
     expect(seen.has(35)).toBe(true);
     expect(seen.has(36)).toBe(true);
+  });
+
+  it("maps B and high E to the correct string in every tuning", () => {
+    for (const tuning of TUNINGS) {
+      tuning.strings.forEach((string, index) => {
+        if (string.midi < 59) return;
+        const frequency = stringFrequency(string.midi, 440);
+        expect(nearestString(frequency, tuning, 440), `${tuning.id} ${string.label}`).toBe(index);
+      });
+    }
+  });
+});
+
+function seeded(seed: number) {
+  let state = seed >>> 0;
+  return () => {
+    state = (state * 1664525 + 1013904223) >>> 0;
+    return state / 0xffffffff;
+  };
+}
+
+function karplus(frequency: number, sampleRate: number, length: number, decay: number, seed: number): Float32Array {
+  const rand = seeded(seed);
+  const period = Math.max(2, Math.round(sampleRate / frequency));
+  const ring = new Float32Array(period);
+  for (let i = 0; i < period; i++) ring[i] = rand() * 2 - 1;
+  const out = new Float32Array(length);
+  let index = 0;
+  for (let i = 0; i < length; i++) {
+    const current = ring[index];
+    const next = ring[(index + 1) % period];
+    out[i] = current * 0.35;
+    ring[index] = decay * 0.5 * (current + next);
+    index = (index + 1) % period;
+  }
+  return out;
+}
+
+function decayingHarmonics(frequency: number, sampleRate: number, length: number, noise = 0.01): Float32Array {
+  const rand = seeded(Math.round(frequency * 10));
+  const out = new Float32Array(length);
+  for (let i = 0; i < length; i++) {
+    const t = i / sampleRate;
+    const env = Math.exp(-t * 1.6);
+    let sample = 0;
+    const amps = [0.22, 0.7, 0.4, 0.18, 0.08];
+    amps.forEach((amp, harmonic) => {
+      sample += amp * Math.sin(2 * Math.PI * frequency * (harmonic + 1) * t);
+    });
+    out[i] = env * sample + (rand() * 2 - 1) * noise;
+  }
+  return out;
+}
+
+describe("plucked and fretted notes", () => {
+  it("hears Karplus-Strong plucks on the open strings, including B3 and E4", () => {
+    for (const [name, frequency] of STANDARD) {
+      const reading = detectPitch(karplus(frequency, 48000, 8192, 0.996, Math.round(frequency)), 48000);
+      expect(reading, name).not.toBeNull();
+      expect(Math.abs(centsBetween(reading!.frequency, frequency)), name).toBeLessThan(8);
+    }
+  });
+
+  it("hears decaying harmonic plucks with noise at 48 kHz", () => {
+    for (const [name, frequency] of STANDARD) {
+      const reading = detectPitch(decayingHarmonics(frequency, 48000, 8192), 48000);
+      expect(reading, name).not.toBeNull();
+      expect(Math.abs(centsBetween(reading!.frequency, frequency)), name).toBeLessThan(8);
+    }
+  });
+
+  it("hears fretted notes up to E6", () => {
+    const notes = [
+      ["F#4", freqFromMidi(66)],
+      ["B4", freqFromMidi(71)],
+      ["E5", freqFromMidi(76)],
+      ["A5", freqFromMidi(81)],
+      ["E6", freqFromMidi(88)],
+    ] as const;
+    expect(PITCH_MAX_HZ).toBeGreaterThanOrEqual(1400);
+    for (const [name, frequency] of notes) {
+      const reading = detectPitch(decayingHarmonics(frequency, 48000, 8192, 0.008), 48000);
+      expect(reading, name).not.toBeNull();
+      expect(Math.abs(centsBetween(reading!.frequency, frequency)), name).toBeLessThan(12);
+    }
+  });
+
+  it("still hears a quiet high E", () => {
+    const buffer = tone(329.6276, 48000, 8192, [0.012]);
+    const reading = detectPitch(buffer, 48000);
+    expect(reading).not.toBeNull();
+    expect(Math.abs(centsBetween(reading!.frequency, 329.6276))).toBeLessThan(5);
+  });
+});
+
+describe("decay hold and in-tune hysteresis", () => {
+  it("keeps an in-tune decaying note inside the tuned zone", () => {
+    const frequency = 329.6276;
+    const signal = decayingHarmonics(frequency, 48000, 48000, 0.006);
+    const smoother = new PitchSmoother();
+    const lock = new TuneLock();
+    let heldInTune = 0;
+    for (let offset = 0; offset + 8192 <= signal.length; offset += 2048) {
+      const window = signal.subarray(offset, offset + 8192);
+      const reading = detectPitch(window, 48000);
+      const now = (offset / 48000) * 1000;
+      const tracked = smoother.push(reading?.frequency ?? null, reading?.confidence ?? 0, now);
+      if (!tracked) continue;
+      const cents = centsBetween(tracked.frequency, frequency);
+      if (lock.update(cents, now) && Math.abs(cents) < 15) heldInTune++;
+    }
+    expect(heldInTune).toBeGreaterThan(6);
+    expect(lock.inTune).toBe(true);
+  });
+
+  it("holds the last good pitch through a short dropout, then clears", () => {
+    const smoother = new PitchSmoother();
+    expect(smoother.push(246.94, 0.9, 0)?.frequency).toBeCloseTo(246.94, 2);
+    expect(smoother.push(null, 0, 400)?.held).toBe(true);
+    expect(smoother.push(null, 0, HOLD_MS + 20)).toBeNull();
+  });
+
+  it("enters in tune near the target and leaves only after a sustained miss", () => {
+    const lock = new TuneLock();
+    expect(lock.update(3.2, 0)).toBe(true);
+    expect(lock.update(7.2, 40)).toBe(true);
+    expect(lock.update(10, 80)).toBe(true);
+    expect(lock.update(10, 200)).toBe(true);
+    expect(lock.update(10, 400)).toBe(false);
+    expect(lock.update(2, 420)).toBe(true);
   });
 });

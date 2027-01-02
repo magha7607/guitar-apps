@@ -34,7 +34,8 @@ function markerFill(kind: CellMark): { fill: string; text: string } {
   if (kind === "correct") return { fill: "#2f9e6b", text: "#ffffff" };
   if (kind === "wrong") return { fill: "#c4534a", text: "#ffffff" };
   if (kind === "target" || kind === "selected") return { fill: "#d8ab63", text: "#1a140c" };
-  if (kind === "highlight" || kind === "root") return { fill: "#38d9b4", text: "#06241c" };
+  if (kind === "root") return { fill: "#d8ab63", text: "#1a140c" };
+  if (kind === "highlight") return { fill: "#38d9b4", text: "#06241c" };
   return { fill: "#f3ead6", text: "#2a1c12" };
 }
 

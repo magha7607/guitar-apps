@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { pluckHz } from "../audio/engine";
 import { micTuner, type MicStatus } from "../audio/mic";
 import { centsBetween, noteFromFreq } from "../audio/pitch";
+import { smoothCents, TuneLock } from "../audio/tunerTrack";
 import {
   TUNING_GROUPS,
   TUNINGS,
@@ -30,28 +31,37 @@ export function TunerView({
   const [locked, setLocked] = useState<number | null>(null);
   const [frequency, setFrequency] = useState<number | null>(null);
   const [cents, setCents] = useState(0);
+  const [inTune, setInTune] = useState(false);
+  const [pulse, setPulse] = useState(0);
   const smooth = useRef<number | null>(null);
+  const lock = useRef(new TuneLock());
   const tuning = tuningById(tuningId);
 
   useEffect(() => {
     saveTunerPrefs({ a4, tuning: tuningId });
     smooth.current = null;
+    lock.current.reset();
+    setInTune(false);
   }, [a4, tuningId]);
 
   useEffect(() => {
     micTuner.onReading((reading) => {
       if (!reading) {
         smooth.current = null;
+        lock.current.reset();
         setFrequency(null);
+        setInTune(false);
         return;
       }
       setFrequency(reading.frequency);
+      setPulse((value) => value + 1);
     });
     const stopIfHidden = () => {
       if (document.visibilityState === "hidden") {
         micTuner.stop();
         setStatus("idle");
         setFrequency(null);
+        setInTune(false);
       }
     };
     document.addEventListener("visibilitychange", stopIfHidden);
@@ -69,15 +79,17 @@ export function TunerView({
   useEffect(() => {
     if (frequency == null) {
       setCents(0);
+      setInTune(false);
       return;
     }
-    const next = smooth.current == null ? rawCents : smooth.current * 0.65 + rawCents * 0.35;
+    const near = Math.abs(rawCents) <= 12;
+    const next = smoothCents(smooth.current, rawCents, near);
     smooth.current = next;
     setCents(next);
-  }, [frequency, rawCents]);
+    setInTune(lock.current.update(next, performance.now()));
+  }, [frequency, rawCents, pulse]);
 
   const detected = frequency == null ? null : noteFromFreq(frequency, a4, tuning.flats);
-  const inTune = frequency != null && Math.abs(cents) <= 5;
   const hint = frequency == null
     ? status === "listening" ? "Play one string and let it ring." : "Start the tuner, then play one string."
     : inTune ? "In tune" : cents < 0 ? "Tune up" : "Tune down";
@@ -97,6 +109,7 @@ export function TunerView({
     micTuner.stop();
     setStatus("idle");
     setFrequency(null);
+    setInTune(false);
   };
 
   const playString = (index: number) => {
