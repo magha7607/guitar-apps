@@ -27,6 +27,10 @@ describe("health parsing", () => {
     expect(parseNumber("n/a")).toBeNull();
     expect(parseTime("2027-05-31T23:30:00-04:00", TZ)?.date).toBe("2027-05-31");
     expect(parseTime("2027-02-30", TZ)).toBeNull();
+    expect(parseTime("May 31, 2027 at 11:30\u202fPM", TZ)).toEqual(parseTime("2027-05-31T23:30:00", TZ));
+    expect(parseTime("Monday, 31 May 2027 at 12:05 a.m.", TZ)).toEqual(parseTime("2027-05-31T00:05:00", TZ));
+    expect(parseTime("Sept 3, 2026", TZ)?.date).toBe("2026-09-03");
+    expect(parseTime("yesterday", TZ)).toBeNull();
   });
 
   it("accepts simple daily totals and ignores blanks", () => {

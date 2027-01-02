@@ -3,7 +3,7 @@ import { Icon } from "../icons";
 import { Card, Notice, Page, Toggle, useApp } from "../ui";
 
 const STEPS: [string, string][] = [
-  ["Check your opener", "Look at the colour of the Learn button on the motor. Yellow, purple, red, or orange works with ratgdo. A round white button (Security+ 3.0) does not."],
+  ["Check your opener", "Look at the colour of the Learn button on the motor. Yellow, purple, brown, red, or orange works with ratgdo. A white button (Security+ 3.0) does not."],
   ["Install a ratgdo", "Wire a ratgdo32 board to the opener's wall-button terminals and flash the ESPHome firmware from ratgdo.github.io/esphome-ratgdo."],
   ["Give it a fixed address", "Join it to your Wi-Fi and reserve its IP address in your router."],
   ["Connect it privately", "Run a Cloudflare Tunnel on an always-on device at home, then add the GARAGE_VPC binding. The README has the exact commands."],

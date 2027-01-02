@@ -112,10 +112,31 @@ function validDate(d: string) {
   return !Number.isNaN(t) && new Date(t).toISOString().startsWith(d);
 }
 
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+
+/** Rewrite Shortcuts' default wording, such as "Jan 31, 2027 at 8:05 p.m.", as an ISO timestamp. */
+function fromWords(s: string): string {
+  if (s.length > 80) return s;
+  const t = s.toLowerCase().replace(/,/g, " ").replace(/^(mon|tue|wed|thu|fri|sat|sun)[a-z]*\.?\s+/, "");
+  const us = t.match(/^([a-z]{3})[a-z]*\.?\s+(\d{1,2})\s+(\d{4})(.*)$/);
+  const intl = us ? null : t.match(/^(\d{1,2})\s+([a-z]{3})[a-z]*\.?\s+(\d{4})(.*)$/);
+  if (!us && !intl) return s;
+  const [mon, day, year, rest] = us ? [us[1], us[2], us[3], us[4]] : [intl![2], intl![1], intl![3], intl![4]];
+  const month = MONTHS.indexOf(mon) + 1;
+  if (!month) return s;
+  const two = (n: number | string) => String(n).padStart(2, "0");
+  const date = `${year}-${two(month)}-${two(day)}`;
+  const c = rest.match(/(\d{1,2}):(\d{2})(?::(\d{2}))?\s*([ap])?/);
+  if (!c) return rest.trim() ? s : date;
+  let hour = Number(c[1]);
+  if (c[4]) hour = (hour % 12) + (c[4] === "p" ? 12 : 0);
+  return `${date}T${two(hour)}:${c[2]}:${c[3] ?? "00"}`;
+}
+
 /** Read a timestamp. The calendar date is the one on the phone's own clock. */
 export function parseTime(v: unknown, tz: string): { at: number; date: string; offset: number } | null {
   if (typeof v !== "string") return null;
-  const s = v.trim();
+  const s = /^\d{4}-/.test(v.trim()) ? v.trim() : fromWords(v.trim());
   if (validDate(s)) return { at: Date.parse(`${s}T12:00:00Z`), date: s, offset: 0 };
   const m = s.match(/^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}(?::\d{2})?)(\.\d+)?\s*(Z|[+-]\d{2}:?\d{2})?$/i);
   if (!m || !validDate(m[1])) return null;

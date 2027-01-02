@@ -9,6 +9,7 @@ A monorepo of Murtaza's guitar apps. Each app lives in its own top-level folder 
 - [`cooking-planner/`](cooking-planner/) — Cook by Eight, a local-only weeknight cooking planner. Static React + TypeScript + Vite app.
 - [`toronto-game/`](toronto-game/) — Toronto Dreams, a kid-friendly 3D city adventure. Static TypeScript + Vite + Three.js app.
 - [`homepage/`](homepage/) — Personal landing page for murtazaagha.com that links to every project. Static Vite site.
+- [`home-app/`](home-app/) — Home, a private dashboard for home devices and activity. React + TypeScript on Cloudflare Workers.
 
 ## Fret Path
 
@@ -51,3 +52,13 @@ npm run dev
 ```
 
 Toronto Dreams is a static browser game. Progress stays in `localStorage`. Do not publish it without approval.
+
+## Home
+
+```bash
+cd home-app
+npm ci
+npm run dev
+```
+
+Home runs locally in demo mode with simulated devices. Setup for Cloudflare Workers and each device is in [`home-app/README.md`](home-app/README.md). Do not deploy it without approval.

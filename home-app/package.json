@@ -13,6 +13,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "shortcut": "node scripts/make-shortcut.mjs",
+    "deploy": "npm run build && wrangler deploy",
     "brand": "node scripts/make-brand-assets.mjs"
   },
   "dependencies": {
