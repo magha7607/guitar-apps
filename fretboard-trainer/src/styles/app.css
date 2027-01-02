@@ -241,6 +241,26 @@ h1 { margin: 2px 0 0; font-size: 26px; letter-spacing: -0.03em; line-height: 1.1
 .prog-chord span { color: var(--mute); font-size: 12px; }
 .prog-chord.on { border-color: var(--gold); background: color-mix(in srgb, var(--gold) 18%, var(--surface)); }
 .library select { display: block; margin-top: 4px; min-height: 44px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ivory); padding: 0 10px; }
+.tuner { display: flex; flex-direction: column; gap: 12px; }
+.tuner-readout { text-align: center; }
+.tuner-note { margin: 0; font-family: "Instrument Serif", serif; font-size: 72px; line-height: 1; }
+.tuner-strip { position: relative; height: 28px; margin: 16px 8px 8px; border-radius: 99px; background: var(--surface-2); border: 1px solid var(--line); }
+.tuner-zone { position: absolute; top: 0; bottom: 0; left: 45%; width: 10%; background: color-mix(in srgb, var(--teal) 28%, transparent); border-radius: 99px; }
+.tuner-strip b { position: absolute; top: -4px; width: 4px; height: 36px; margin-left: -2px; border-radius: 99px; background: var(--gold); }
+.tuner-strip.in-tune b { background: var(--teal); }
+.tuner-cents, .tuner-hint, .tuner-hz, .tuner-help { margin: 0; }
+.tuner-hz, .tuner-help { color: var(--mute); font-family: "IBM Plex Mono", monospace; font-size: 13px; }
+.tuner-hint { font-weight: 700; }
+.tuner-hint.in-tune, .tuner-strip.in-tune { color: var(--teal); }
+.tuner-strings { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+.tuner-string { min-height: 64px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); color: var(--ivory); }
+.tuner-string b { display: block; font-size: 18px; }
+.tuner-string span { color: var(--mute); font-family: "IBM Plex Mono", monospace; font-size: 11px; }
+.tuner-string.active { border-color: var(--gold); }
+.tuner-string.in-tune { border-color: var(--teal); background: color-mix(in srgb, var(--teal) 16%, var(--surface)); }
+.tuner-group { margin-bottom: 10px; }
+.tuner-a4 { display: block; margin-top: 8px; }
+.tuner-a4 input { display: block; width: 100%; height: 44px; }
 
 .sr-only {
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); border: 0;
@@ -266,6 +286,7 @@ h1 { margin: 2px 0 0; font-size: 26px; letter-spacing: -0.03em; line-height: 1.1
 
 @media (max-width: 900px) {
   .practice-grid, .progress-grid, .metro-full, .chord-layout, .song-layout, .chord-hero, .band-list, .circle-layout { grid-template-columns: 1fr; }
+  .tuner-strings { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .chord-list { flex-direction: row; flex-wrap: nowrap; overflow-x: auto; }
   .chord-list .chip { white-space: nowrap; }
   .metrics { grid-template-columns: repeat(2, 1fr); }
@@ -342,7 +363,11 @@ h1 { margin: 2px 0 0; font-size: 26px; letter-spacing: -0.03em; line-height: 1.1
 
 @media (max-height: 500px) and (orientation: landscape) {
   .app { grid-template-rows: auto minmax(0, 1fr); }
-  .topbar { padding: 2px 8px; }
+  .topbar { padding: 2px 4px; gap: 4px; }
+  .brand strong { font-size: 16px; }
+  .top-actions { gap: 2px; }
+  .top-actions .icon-btn, .metro-chip .quiet { padding: 0 4px; }
+  .dest button { padding: 0 3px; }
   .brand strong { font-size: 18px; }
   .brand span, .stats, .desktop-controls, .tabbar, .metro-open, .kicker { display: none; }
   .dest { display: flex; }
@@ -359,6 +384,14 @@ h1 { margin: 2px 0 0; font-size: 26px; letter-spacing: -0.03em; line-height: 1.1
   .chord-list { flex-direction: column; max-height: 250px; overflow: auto; }
   .chord-diagram { width: 124px; }
   .library h1 { font-size: 16px; }
+  .tuner { display: grid; grid-template-columns: minmax(240px, 0.9fr) minmax(0, 1.1fr); gap: 8px; }
+  .tuner > * { grid-column: 1 / -1; }
+  .tuner > .row { grid-row: 1; }
+  .tuner > .tuner-readout { grid-column: 1; grid-row: 2; }
+  .tuner > .tuner-strings-panel { grid-column: 2; grid-row: 2; }
+  .tuner-note { font-size: 48px; }
+  .tuner-hz, .tuner-help { font-size: 11px; }
+  .dest button { font-size: 11px; padding: 0 4px; }
   .circle-layout { grid-template-columns: 250px minmax(0, 1fr); }
   .circle-wheel { width: 240px; }
   .dest button { font-size: 12px; padding: 0 6px; }
