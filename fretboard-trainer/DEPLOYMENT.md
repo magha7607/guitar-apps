@@ -21,7 +21,7 @@ Local check:
 npm run preview
 ```
 
-The production build uses base path `/`, so it is meant to be served at the root of the site, including `https://trainer.murtazaagha.com/`. Hash routes (`#/train`, `#/practice`, `#/chords`, `#/tabs`, `#/progress`) mean the host does not need SPA rewrite rules. The build includes a Cloudflare Pages `_headers` file. It does not include `_redirects`.
+The production build uses base path `/`, so it is meant to be served at the root of the site, including `https://trainer.murtazaagha.com/`. Hash routes (`#/train`, `#/practice`, `#/chords`, `#/circle`, `#/tabs`, `#/progress`) mean the host does not need SPA rewrite rules. The build includes a Cloudflare Pages `_headers` file. It does not include `_redirects`.
 
 ## Cloudflare Pages
 

@@ -448,6 +448,103 @@ export const CHORDS: Chord[] = [
   }),
 ];
 
+const NOTE_PC: Record<string, number> = {
+  C: 0, "C#": 1, Db: 1, D: 2, "D#": 3, Eb: 3, E: 4, F: 5, "F#": 6, Gb: 6, G: 7, "G#": 8, Ab: 8, A: 9, "A#": 10, Bb: 10, B: 11,
+};
+
+function parseChordName(name: string): { root: string; pc: number; tones: number[]; type: ChordType } | null {
+  const match = name.match(/^([A-G](?:#|b)?)(m|dim|7)?$/);
+  if (!match) return null;
+  const letterPc: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+  const root = match[1];
+  const pc = NOTE_PC[root] ?? (letterPc[root[0]] + (root.endsWith("#") ? 1 : root.endsWith("b") ? -1 : 0) + 12) % 12;
+  if (pc == null || Number.isNaN(pc)) return null;
+  if (match[2] === "m") return { root: match[1], pc, tones: [pc, (pc + 3) % 12, (pc + 7) % 12], type: "minor" };
+  if (match[2] === "dim") return { root: match[1], pc, tones: [pc, (pc + 3) % 12, (pc + 6) % 12], type: "minor" };
+  if (match[2] === "7") return { root: match[1], pc, tones: [pc, (pc + 4) % 12, (pc + 7) % 12, (pc + 10) % 12], type: "seventh" };
+  return { root: match[1], pc, tones: [pc, (pc + 4) % 12, (pc + 7) % 12], type: "major" };
+}
+
+function fingerFor(fret: number, base: number): Finger | null {
+  if (fret === 0) return null;
+  const offset = fret - base;
+  if (offset <= 0) return 1;
+  if (offset === 1) return 2;
+  if (offset === 2) return 3;
+  return 4;
+}
+
+function shapeFrom(name: string, parsed: { pc: number; tones: number[]; type: ChordType }, frets: Array<number | null>): Chord {
+  const sounded = frets.filter((fret): fret is number => fret != null && fret > 0);
+  const startFret = sounded.length ? Math.max(1, Math.min(...sounded)) : 1;
+  const strings = frets.map((fret) => ({
+    fret,
+    finger: fret == null ? null : fingerFor(fret, startFret),
+  })) as Chord["strings"];
+  const barreIndexes = strings.flatMap((string, index) => (string.fret === startFret && string.finger === 1 ? [index] : []));
+  const from = barreIndexes[0];
+  const to = barreIndexes[barreIndexes.length - 1];
+  const barreFits = barreIndexes.length >= 2 && strings.slice(from, to + 1).every((string) => (
+    (string.fret === startFret && string.finger === 1) || (string.fret != null && string.fret > startFret)
+  ));
+  const barres = barreFits ? [{ fret: startFret, from, to, finger: 1 as Finger }] : [];
+  return {
+    id: name,
+    name,
+    type: parsed.type,
+    startFret,
+    strings,
+    barres,
+    tones: parsed.tones,
+    fingering: `Play ${name} with the marked frets. Keep unused strings muted and let every chord tone ring.`,
+    mistakes: "A muted string or a finger lying flat will drop one of the chord tones.",
+  };
+}
+
+function candidateFrets(parsed: { pc: number; tones: number[] }): Array<number | null>[] {
+  const shapes: Array<number | null>[] = [];
+  for (let rootString = 0; rootString <= 2; rootString++) {
+    const rootFret = (parsed.pc - OPEN_MIDI[rootString] + 120) % 12;
+    if (rootFret > 8) continue;
+    const frets: Array<number | null> = Array.from({ length: 6 }, () => null);
+    frets[rootString] = rootFret;
+    let ok = true;
+    for (let string = rootString + 1; string < 6; string++) {
+      let chosen: number | null = null;
+      for (let fret = Math.max(0, rootFret - 1); fret <= rootFret + 3; fret++) {
+        const pc = (OPEN_MIDI[string] + fret) % 12;
+        if (!parsed.tones.includes(pc)) continue;
+        if (chosen == null || Math.abs(fret - rootFret) < Math.abs(chosen - rootFret)) chosen = fret;
+      }
+      if (chosen == null) {
+        ok = false;
+        break;
+      }
+      frets[string] = chosen;
+    }
+    if (ok) shapes.push(frets);
+  }
+  return shapes;
+}
+
+export function chordForName(name: string): Chord | null {
+  const known = CHORDS.find((chord) => chord.name === name || chord.id === name);
+  if (known) return known;
+  const parsed = parseChordName(name);
+  if (!parsed) return null;
+  const shapes = candidateFrets(parsed);
+  const best = shapes.sort((a, b) => {
+    const span = (frets: Array<number | null>) => {
+      const used = frets.filter((fret): fret is number => fret != null);
+      return Math.max(...used) - Math.min(...used.filter((fret) => fret > 0), 0);
+    };
+    return span(a) - span(b);
+  })[0];
+  if (!best) return null;
+  const chord = shapeFrom(name, parsed, best);
+  return chordProblems(chord).length ? null : chord;
+}
+
 export function soundingMidis(chord: Chord): number[] {
   return chord.strings.flatMap((string, index) => (string.fret == null ? [] : [OPEN_MIDI[index] + string.fret]));
 }

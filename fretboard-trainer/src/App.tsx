@@ -21,6 +21,7 @@ import {
 } from "./music/theory";
 import { LESSONS, ROUTINE, type LessonId } from "./practice/content";
 import { ChordsView } from "./views/ChordsView";
+import { CircleView } from "./views/CircleView";
 import { TabsView } from "./views/TabsView";
 import {
   cellIndex,
@@ -34,14 +35,20 @@ import {
   type ThemePref,
 } from "./storage/progress";
 
-type Dest = "explore" | "train" | "practice" | "chords" | "tabs" | "progress" | "metronome";
+type Dest = "explore" | "train" | "practice" | "chords" | "circle" | "tabs" | "progress" | "metronome";
 type TrainMode = "quiz" | "reverse";
-const NAV: Dest[] = ["explore", "train", "practice", "chords", "tabs", "progress"];
+const NAV: Dest[] = ["explore", "train", "practice", "chords", "circle", "tabs", "progress"];
+const NAV_LABEL: Record<string, string> = { circle: "Circle" };
 
 function destFromHash(): Dest {
-  const raw = location.hash.replace(/^#\/?/, "");
-  if (raw === "train" || raw === "practice" || raw === "chords" || raw === "tabs" || raw === "progress" || raw === "metronome") return raw;
+  const raw = location.hash.replace(/^#\/?/, "").split("/")[0];
+  if (raw === "train" || raw === "practice" || raw === "chords" || raw === "circle" || raw === "tabs" || raw === "progress" || raw === "metronome") return raw;
   return "explore";
+}
+
+function chordFromHash(): string | null {
+  const raw = location.hash.replace(/^#\/?/, "");
+  return raw.startsWith("chords/") ? decodeURIComponent(raw.slice("chords/".length)) : null;
 }
 
 function useMedia(query: string) {
@@ -63,6 +70,7 @@ function haptic(enabled: boolean, ok: boolean) {
 export default function App() {
   const [store, setStore] = useState<Store>(() => loadStore());
   const [dest, setDest] = useState<Dest>(() => destFromHash());
+  const [chordFocus, setChordFocus] = useState<string | null>(() => chordFromHash());
   const [sheet, setSheet] = useState(false);
   const [metroOpen, setMetroOpen] = useState(false);
   const [beat, setBeat] = useState(0);
@@ -87,7 +95,10 @@ export default function App() {
   }, [theme]);
 
   useEffect(() => {
-    const onHash = () => setDest(destFromHash());
+    const onHash = () => {
+      setDest(destFromHash());
+      setChordFocus(chordFromHash());
+    };
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
@@ -130,6 +141,12 @@ export default function App() {
     setSheet(false);
   };
 
+  useEffect(() => {
+    document.querySelectorAll<HTMLElement>(".dest button[aria-current='page'], .tabbar button[aria-current='page']").forEach((button) => {
+      button.scrollIntoView({ inline: "nearest", block: "nearest" });
+    });
+  }, [dest]);
+
   const orientation: "horizontal" | "vertical" = (() => {
     if (store.prefs.orientation === "horizontal") return "horizontal";
     if (store.prefs.orientation === "vertical") return "vertical";
@@ -166,7 +183,7 @@ export default function App() {
         <nav className="dest" aria-label="Primary">
           {NAV.map((d) => (
             <button key={d} type="button" aria-current={dest === d ? "page" : undefined} onClick={() => go(d)}>
-              {d[0].toUpperCase() + d.slice(1)}
+              {NAV_LABEL[d] ?? d[0].toUpperCase() + d.slice(1)}
             </button>
           ))}
         </nav>
@@ -188,11 +205,12 @@ export default function App() {
         </div>
       </header>
 
-      <main className={`stage ${dest === "practice" || dest === "progress" || dest === "chords" || dest === "tabs" || metroOpen ? "scroll" : ""}`}>
+      <main className={`stage ${dest === "practice" || dest === "progress" || dest === "chords" || dest === "circle" || dest === "tabs" || metroOpen ? "scroll" : ""}`}>
         {!metroOpen && dest === "explore" ? <ExploreView store={store} setStore={setStore} orientation={orientation} play={play} sheet={sheet} setSheet={setSheet} /> : null}
         {!metroOpen && dest === "train" ? <TrainView store={store} setStore={setStore} orientation={orientation} play={play} sheet={sheet} setSheet={setSheet} mobile={mobile} /> : null}
         {!metroOpen && dest === "practice" ? <PracticeView store={store} orientation={orientation} play={play} /> : null}
-        {!metroOpen && dest === "chords" ? <ChordsView store={store} orientation={orientation} /> : null}
+        {!metroOpen && dest === "chords" ? <ChordsView store={store} orientation={orientation} focusId={chordFocus} /> : null}
+        {!metroOpen && dest === "circle" ? <CircleView store={store} setStore={setStore} orientation={orientation} beat={beat} running={running} onToggleMetro={toggleMetro} onOpenChord={(id) => { location.hash = `#/chords/${encodeURIComponent(id)}`; setChordFocus(id); setDest("chords"); }} /> : null}
         {!metroOpen && dest === "tabs" ? <TabsView store={store} setStore={setStore} beat={beat} running={running} onToggleMetro={toggleMetro} /> : null}
         {!metroOpen && dest === "progress" ? <ProgressView store={store} onContinue={() => go(store.lastPractice?.dest === "practice" ? "practice" : "train")} onGoal={(mins) => setStore((s) => ({ ...s, prefs: { ...s.prefs, dailyGoalMin: mins } }))} /> : null}
         {metroOpen ? (
@@ -210,7 +228,7 @@ export default function App() {
       <nav className="tabbar" aria-label="Primary">
         {NAV.map((d) => (
           <button key={d} type="button" aria-current={dest === d ? "page" : undefined} onClick={() => go(d)}>
-            {d[0].toUpperCase() + d.slice(1)}
+            {NAV_LABEL[d] ?? d[0].toUpperCase() + d.slice(1)}
           </button>
         ))}
       </nav>

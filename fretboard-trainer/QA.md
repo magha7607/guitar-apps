@@ -1,5 +1,25 @@
 # QA — Fretboard Trainer
 
+## Circle of Fifths
+
+Tested against the production build at `http://127.0.0.1:4173/`. Nothing was deployed.
+
+### Navigation
+The bottom bar already had Explore, Train, Practice, Chords, Tabs, and Progress. Circle was added as its own destination, and the mobile tab bar and the landscape header scroll horizontally so every label stays full size. The current destination scrolls into view.
+
+### Verified
+- The SVG circle shows 12 major keys outside and relative minors inside. G shows 1 sharp, F#, relative minor Em, neighbors C and D, and diatonic chords I G through vii° F#dim. Each chord has a Diagram link. Bm opened the Bm diagram in Chords.
+- Progressions include Pop, Folk, Sensitive, Jazz turnaround, 12-bar blues, 50s doo-wop, Minor rock, and Andalusian. Pop defaults to G: G D Em C, with the Campfire strum. Changing the key to C rewrote the chords to C G Am F.
+- Play with metronome kept G highlighted across the first bar.
+- Each progression has an original 4-bar solo, tab, note names, a scale box, and Play solo.
+- Chrome layouts checked: 1440×900 dark and light, 390×844, and 844×390. Wheel labels did not overlap. The page did not overflow horizontally.
+- `npm test` passed, 26 tests. `npm run build` wrote `_headers` and no source maps. The service worker cache is `fretboard-studio-v9`.
+- Explore, Train, Practice, Chords, Tabs, and Progress still open.
+
+### Not verified
+- Audible chord and solo timing by ear.
+- Safari, Firefox, real phones, and screen readers.
+
 ## Filter sheet Apply
 
 - Explore and Train are the only sections with a Filters sheet. Practice, Chords, Tabs, and Progress have none.
