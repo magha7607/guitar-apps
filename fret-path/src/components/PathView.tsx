@@ -141,10 +141,10 @@ function UnitList({ units, done, placed, nextId, onOpen }: {
                   <li key={lesson.id}>
                     <button className={`node-row ${complete ? "done" : ""} ${lesson.id === nextId ? "current" : ""}`} disabled={!available}
                       aria-label={name} onClick={() => onOpen(lesson)}>
-                      <span className="node" aria-hidden="true" style={available ? { background: unit.accent } : undefined}>
-                        {complete ? "✓" : available ? i + 1 : <Lock />}
-                      </span>
-                      <span className="node-label">{lesson.title}</span>
+                      <span className="node" aria-hidden="true" data-n={available ? (complete ? "✓" : i + 1) : undefined} style={available ? { background: unit.accent } : undefined}>
+                        {!available && <Lock />}
+                      </span>{" "}
+                      <span className="node-label">{lesson.title}</span>{" "}
                       <span className="node-state" aria-hidden="true">{action}</span>
                     </button>
                   </li>

@@ -25,7 +25,7 @@ ${path.map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="${i === 3 ? 44 : 34}" 
 
 function card() {
   // A horizontal neck showing frets 5 to 12, high E on top as in tab. The path climbs an A major arpeggio.
-  const x0 = 650, y0 = 110, fw = 66, sh = 54, firstFret = 5;
+  const x0 = 712, y0 = 160, fw = 55, sh = 52, firstFret = 5;
   const open = [40, 45, 50, 55, 59, 64];
   const names = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
   const name = (s, f) => names[(open[s] + f) % 12];
@@ -37,35 +37,40 @@ function card() {
   for (let s = 0; s < 6; s++) for (let f = firstFret; f < firstFret + 10; f++) {
     if ([9, 1, 4].includes((open[s] + f) % 12) && !route.some(([a, b]) => a === s && b === f)) ghosts.push([s, f]);
   }
-  const pts = route.map(([s, f]) => `${fx(f)},${sy(s)}`).join(" ");
+  const pts = route.map(([s, f], i) => {
+    if (i === 0) return `M${fx(f)} ${sy(s)}`;
+    const [ps, pf] = route[i - 1];
+    const my = (sy(ps) + sy(s)) / 2;
+    return `C${fx(pf)} ${my} ${fx(f)} ${my} ${fx(f)} ${sy(s)}`;
+  }).join(" ");
   let cx = 72;
-  const chips = [["Fretboard", 146], ["Intervals", 136], ["Ear training", 166], ["Technique", 150]].map(([c, w]) => {
-    const out = `<rect x="${cx}" y="500" width="${w}" height="48" rx="24" fill="#1b2a31" stroke="#3d5661" stroke-width="2"/><text x="${cx + w / 2}" y="531" text-anchor="middle" font-size="21" font-weight="600" fill="#dbe6ea">${c}</text>`;
-    cx += w + 12;
+  const chips = [["Fretboard", 132], ["Intervals", 122], ["Ear training", 150], ["Technique", 134]].map(([c, w]) => {
+    const out = `<rect x="${cx}" y="470" width="${w}" height="46" rx="23" fill="#1b2a31" stroke="#3d5661" stroke-width="2"/><text x="${cx + w / 2}" y="500" text-anchor="middle" font-size="20" font-weight="600" fill="#dbe6ea">${c}</text>`;
+    cx += w + 10;
     return out;
   }).join("");
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" font-family="${FONT}">
 <defs>
 <linearGradient id="wood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8a4c2a"/><stop offset="1" stop-color="#5e3019"/></linearGradient>
+<radialGradient id="glow" cx="0.82" cy="0.45" r="0.6"><stop offset="0" stop-color="#24404a"/><stop offset="1" stop-color="#10181c"/></radialGradient>
+<filter id="shadow" x="-20%" y="-30%" width="140%" height="160%"><feDropShadow dx="0" dy="18" stdDeviation="20" flood-color="#000" flood-opacity="0.55"/></filter>
 </defs>
-<rect width="1200" height="630" fill="#10181c"/>
-<circle cx="1040" cy="250" r="380" fill="#16242a"/>
-<circle cx="1040" cy="250" r="270" fill="#1b2c33"/>
-<g transform="rotate(-10 960 290)">
-<rect x="${x0 - 20}" y="${y0}" width="900" height="${h}" rx="16" fill="url(#wood)"/>
+<rect width="1200" height="630" fill="url(#glow)"/>
+<g transform="rotate(-8 960 315)">
+<rect x="${x0 - 20}" y="${y0}" width="900" height="${h}" rx="16" fill="url(#wood)" filter="url(#shadow)"/>
 ${[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((i) => `<rect x="${x0 + i * fw - 3}" y="${y0}" width="6" height="${h}" fill="#cfd6de"/>`).join("")}
-${[5, 7, 9].map((f) => `<circle cx="${fx(f)}" cy="${sy(2.5)}" r="10" fill="#e9dcc4" opacity="0.5"/>`).join("")}
+${[5, 7, 9].map((f) => `<circle cx="${fx(f)}" cy="${sy(2.5)}" r="10" fill="#e9dcc4" opacity="0.3"/>`).join("")}
 ${open.map((_, s) => `<line x1="${x0 - 20}" x2="1600" y1="${sy(s)}" y2="${sy(s)}" stroke="#f6efe2" stroke-width="${6 - s * 0.7}" opacity="0.9"/>`).join("")}
-${ghosts.map(([s, f]) => `<circle cx="${fx(f)}" cy="${sy(s)}" r="14" fill="#ffe9a8" opacity="0.75"/>`).join("")}
-<polyline points="${pts}" fill="none" stroke="#10181c" stroke-width="16" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="${pts}" fill="none" stroke="#62d40c" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
-${route.map(([s, f]) => `<circle cx="${fx(f)}" cy="${sy(s)}" r="23" fill="${name(s, f) === "A" ? "#ffc800" : "#62d40c"}" stroke="#10181c" stroke-width="5"/><text x="${fx(f)}" y="${sy(s) + 7}" text-anchor="middle" font-size="20" font-weight="800" fill="#10181c">${name(s, f)}</text>`).join("")}
+${ghosts.map(([s, f]) => `<circle cx="${fx(f)}" cy="${sy(s)}" r="10" fill="#ffe9a8" opacity="0.4"/>`).join("")}
+<path d="${pts}" fill="none" stroke="#10181c" stroke-width="16" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="${pts}" fill="none" stroke="#62d40c" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+${route.map(([s, f]) => `<circle cx="${fx(f)}" cy="${sy(s)}" r="22" fill="${name(s, f) === "A" ? "#ffc800" : "#62d40c"}" stroke="#10181c" stroke-width="5"/><text x="${fx(f)}" y="${sy(s) + 7}" text-anchor="middle" font-size="20" font-weight="800" fill="#10181c">${name(s, f)}</text>`).join("")}
 </g>
-<rect x="72" y="110" width="262" height="46" rx="23" fill="#3a2f0c"/>
-<text x="203" y="141" text-anchor="middle" font-size="22" font-weight="700" fill="#ffd23f">Daily guitar practice</text>
-<text x="66" y="282" font-size="118" font-weight="800" letter-spacing="-4" fill="#f4f7f8">Fret Path</text>
-<text x="72" y="352" font-size="34" font-weight="500" fill="#c3d3d9">Learn the neck, train your ear,</text>
-<text x="72" y="398" font-size="34" font-weight="500" fill="#c3d3d9">and keep your streak going.</text>
+<rect x="72" y="130" width="262" height="46" rx="23" fill="#3a2f0c"/>
+<text x="203" y="161" text-anchor="middle" font-size="22" font-weight="700" fill="#ffd23f">Daily guitar practice</text>
+<text x="66" y="292" font-size="118" font-weight="800" letter-spacing="-4" fill="#f4f7f8">Fret Path</text>
+<text x="72" y="360" font-size="34" font-weight="500" fill="#c3d3d9">Learn the neck, train your ear,</text>
+<text x="72" y="406" font-size="34" font-weight="500" fill="#c3d3d9">and keep your streak going.</text>
 ${chips}
 </svg>`;
 }
