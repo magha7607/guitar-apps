@@ -1,0 +1,11 @@
+# The Worker serves every file and sets these headers itself (worker/api.ts).
+# This copy keeps them in place if the assets are ever served directly.
+/manifest.webmanifest
+  Content-Type: application/manifest+json
+
+/*
+  X-Robots-Tag: noindex, nofollow, noarchive
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: no-referrer
+  Cache-Control: private, no-cache

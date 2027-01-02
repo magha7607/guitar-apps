@@ -1,0 +1,25 @@
+# Copy to .dev.vars only to try real devices locally with `npm run dev -- --live`.
+# Plain `npm run dev` runs in demo mode and needs none of these.
+# In production, set each one with `npx wrangler secret put NAME`.
+
+# openssl rand -base64 48
+TOKEN_ENCRYPTION_KEY=""
+
+NEST_PROJECT_ID=""
+NEST_CLIENT_ID=""
+NEST_CLIENT_SECRET=""
+# Optional, for Nest camera events
+NEST_PUBSUB_SUBSCRIPTION=""
+NEST_PUBSUB_KEY=""
+
+RING_REFRESH_TOKEN=""
+
+TUYA_ACCESS_ID=""
+TUYA_ACCESS_SECRET=""
+TUYA_DEVICE_ID=""
+
+# Only for the tunnel-hostname alternative to the GARAGE_VPC binding
+GARAGE_ACCESS_CLIENT_ID=""
+GARAGE_ACCESS_CLIENT_SECRET=""
+# Optional "user:password" if you enabled auth on the ratgdo web server
+GARAGE_BASIC_AUTH=""
