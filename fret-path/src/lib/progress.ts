@@ -109,8 +109,15 @@ export function addDays(stamp: string, days: number): string {
   return new Date(Date.parse(`${stamp}T00:00:00Z`) + days * 86400000).toISOString().slice(0, 10);
 }
 
+/** True when `day` is one or two days before `stored`, as with travel across time zones. */
+export function slightlyBehind(stored: string | null, day: string): boolean {
+  if (!stored || !isStamp(stored)) return false;
+  const gap = dayGap(stored, day);
+  return gap < 0 && gap >= -2;
+}
+
 export function dailyXpFor(progress: Progress, today: string): number {
-  return progress.dailyDate === today ? progress.dailyXp : 0;
+  return progress.dailyDate === today || slightlyBehind(progress.dailyDate, today) ? progress.dailyXp : 0;
 }
 
 /** The streak as it stands today. A streak whose last goal day is before yesterday has lapsed. */
@@ -141,18 +148,19 @@ export function advanceStreak(
 
 /** Moves progress onto `today`, clearing yesterday's daily XP. */
 export function rollDay(progress: Progress, today: string): Progress {
-  if (progress.dailyDate === today) return progress;
+  if (progress.dailyDate === today || slightlyBehind(progress.dailyDate, today)) return progress;
   return { ...progress, dailyDate: today, dailyXp: 0 };
 }
 
-export function addXp(progress: Progress, gained: number, today: string): Progress {
-  const base = rollDay(progress, today);
+export function addXp(progress: Progress, gained: number, day: string): Progress {
+  const base = rollDay(progress, day);
+  const today = base.dailyDate as string;
   const dailyXp = base.dailyXp + gained;
   const next: Progress = {
     ...base,
     xp: base.xp + gained,
     dailyXp,
-    extras: { ...base.extras, history: { ...base.extras.history, [today]: dailyXp } },
+    extras: dailyXp > 0 ? { ...base.extras, history: { ...base.extras.history, [today]: dailyXp } } : { ...base.extras },
   };
   if (dailyXp >= base.dailyGoal) {
     Object.assign(next, advanceStreak(base.streak, base.lastGoalDate, today));

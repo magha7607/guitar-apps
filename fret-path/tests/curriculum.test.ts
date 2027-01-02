@@ -4,7 +4,8 @@ import { INTERMEDIATE_UNITS, LESSONS, UNITS, lessonAfter, lessonById, lessonUnlo
 import { expectedFindAll, expectedFindFret, type Exercise, type Lesson } from "../src/lib/exercises";
 import { DRILLS, buildDrill } from "../src/lib/intermediate";
 import { riffById, soundingName } from "../src/lib/riffs";
-import { PLACEMENT_SIZE, adaptForSound, explain, fretboardDrill, needsSound, placementLesson, retryOf, reviewLesson, statsFor, usesHearts } from "../src/lib/session";
+import { PLACEMENT_SIZE } from "../src/lib/placement";
+import { adaptForSound, explain, fretboardDrill, needsSound, placementLesson, retryOf, reviewLesson, statsFor, usesHearts } from "../src/lib/session";
 import { isNatural, midiAt, namesMatch, pitchClass, pitchClassOf, type Spot } from "../src/lib/theory";
 
 const LEGACY_IDS = [

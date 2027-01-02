@@ -1,12 +1,21 @@
 "use client";
 
-import { midiAt, noteLabel, type AccidentalStyle } from "@/lib/theory";
+import { memo, useRef, useState, type KeyboardEvent } from "react";
+import { STRING_LABELS, STRING_SHORT, midiAt, noteLabel, noteName, spotLabel, type AccidentalStyle } from "@/lib/theory";
 
-export type Mark = { string: number; fret: number; tone?: "target" | "good" | "bad" | "hint" };
+export type Tone = "target" | "good" | "bad" | "hint" | "root" | "missed";
+export type Mark = { string: number; fret: number; tone?: Tone; label?: string };
 
-const INLAYS = new Set([3, 5, 7, 9, 15]);
+const INLAYS = new Set([3, 5, 7, 9, 15, 17]);
+const STRINGS = [0, 1, 2, 3, 4, 5];
+const TONE_TEXT: Partial<Record<Tone, string>> = { target: "highlighted", good: "correct", bad: "wrong", missed: "missed", hint: "reference", root: "root" };
+const TONE_GLYPH: Partial<Record<Tone, string>> = { good: "✓", bad: "✕" };
 
-export function Fretboard({
+const LEFT = 66;
+const GAP = 50;
+const stringX = (s: number) => LEFT + s * GAP;
+
+export const Fretboard = memo(function Fretboard({
   fretMin,
   fretMax,
   marks,
@@ -15,6 +24,8 @@ export function Fretboard({
   nameStyle = "sharp",
   tuningOffset = 0,
   onTap,
+  selectable = false,
+  label = "Guitar fretboard",
 }: {
   fretMin: number;
   fretMax: number;
@@ -24,146 +35,115 @@ export function Fretboard({
   nameStyle?: AccidentalStyle;
   tuningOffset?: number;
   onTap?: (string: number, fret: number) => void;
+  selectable?: boolean;
+  label?: string;
 }) {
-  const showOpen = fretMin <= 0;
-  const firstFretted = Math.max(1, fretMin);
-  const frets: number[] = [];
-  for (let fret = firstFretted; fret <= fretMax; fret++) frets.push(fret);
+  const svg = useRef<SVGSVGElement>(null);
+  const [focus, setFocus] = useState<string | null>(null);
 
-  const left = 52;
-  const right = 318;
-  const nutY = showOpen ? 58 : 22;
-  const fretH = 36;
-  const height = nutY + frets.length * fretH + 22;
-  const stringX = (string: number) => left + (string * (right - left)) / 5;
-  const spaceTop = (fret: number) => nutY + (fret - firstFretted) * fretH;
-  const spaceMid = (fret: number) => spaceTop(fret) + fretH / 2;
+  const showOpen = fretMin <= 0;
+  const first = Math.max(1, fretMin);
+  const count = fretMax - first + 1;
+  const rowH = count > 10 ? 34 : count > 7 ? 38 : 42;
+  const top = 24;
+  const nutY = showOpen ? top + rowH + 4 : top + 6;
+  const bottom = nutY + count * rowH;
+  const height = bottom + 10;
+  const rows = Array.from({ length: fretMax - Math.max(0, fretMin) + 1 }, (_, i) => Math.max(0, fretMin) + i);
+  const mid = (fret: number) => (fret === 0 ? top + rowH / 2 : nutY + (fret - first) * rowH + rowH / 2);
+
+  const byKey = new Map(marks.map((m) => [`${m.string}:${m.fret}`, m]));
+  const enabled = STRINGS.filter((s) => !activeStrings || activeStrings.includes(s));
+  const interactive = Boolean(onTap);
+  const focusKey = focus && enabled.includes(Number(focus.split(":")[0])) && rows.includes(Number(focus.split(":")[1])) ? focus : `${enabled[0]}:${rows[0]}`;
+
+  function onKey(event: KeyboardEvent, string: number, fret: number) {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      onTap?.(string, fret);
+      return;
+    }
+    let s = string;
+    let f = fret;
+    const i = enabled.indexOf(string);
+    if (event.key === "ArrowDown") f = Math.min(fretMax, fret + 1);
+    else if (event.key === "ArrowUp") f = Math.max(rows[0], fret - 1);
+    else if (event.key === "ArrowRight") s = enabled[Math.min(enabled.length - 1, i + 1)];
+    else if (event.key === "ArrowLeft") s = enabled[Math.max(0, i - 1)];
+    else if (event.key === "Home") f = rows[0];
+    else if (event.key === "End") f = fretMax;
+    else return;
+    event.preventDefault();
+    svg.current?.querySelector<SVGGElement>(`[data-cell="${s}:${f}"]`)?.focus();
+  }
+
+  const describe = (m: Mark) => {
+    const tone = m.tone ?? "target";
+    const name = m.label ?? (showNames ? noteLabel(midiAt(m.string, m.fret, tuningOffset), nameStyle) : "");
+    return `${spotLabel(m)}${name ? ` (${name})` : ""}${TONE_TEXT[tone] ? `, ${TONE_TEXT[tone]}` : ""}`;
+  };
+  const summary = `${label}, frets ${fretMin} to ${fretMax}.${marks.length ? ` Marked: ${marks.slice(0, 30).map(describe).join("; ")}.` : ""}`;
 
   return (
-    <svg className="neck" viewBox={`0 0 348 ${height}`} role="img" aria-label="Guitar fretboard">
-      <rect x="36" y="8" width="300" height={height - 14} rx="16" fill="#7a4326" />
-      <rect x="42" y="12" width="288" height={height - 22} rx="12" fill="#8d5230" />
-      {showOpen && <rect x="44" y={nutY - 7} width="284" height="9" rx="2" fill="#f4e6c4" />}
-      {!showOpen && <rect x="44" y={nutY - 3} width="284" height="4" fill="#d5dde6" />}
-
-      {frets.map((fret) => (
-        <g key={`wire-${fret}`}>
-          <rect x="44" y={spaceTop(fret) + fretH - 2} width="284" height="4" rx="1" fill="#e4e9f0" />
-          <text x="32" y={spaceMid(fret) + 4} textAnchor="end" className="fret-num">
-            {fret}
-          </text>
-          {INLAYS.has(fret) && <circle cx="185" cy={spaceMid(fret)} r="5.5" fill="#f7f1e2" />}
-          {fret === 12 && (
-            <>
-              <circle cx="136" cy={spaceMid(fret)} r="5.5" fill="#f7f1e2" />
-              <circle cx="234" cy={spaceMid(fret)} r="5.5" fill="#f7f1e2" />
-            </>
-          )}
+    <svg
+      ref={svg}
+      className="neck"
+      viewBox={`0 0 348 ${height}`}
+      role={interactive ? "group" : "img"}
+      aria-label={interactive ? `${summary} Use arrow keys to move and Enter to choose.` : summary}
+    >
+      <rect x="40" y={top - 2} width="302" height={height - top} rx="12" fill="#6e3b20" />
+      {rows.map((fret) => (
+        <g key={fret} aria-hidden="true">
+          {fret > 0 && <rect x="42" y={mid(fret) + rowH / 2 - 1.5} width="298" height="3" fill="#cfd6de" />}
+          <text x="32" y={mid(fret) + 5} textAnchor="end" className="fret-num">{fret}</text>
+          {INLAYS.has(fret) && <circle cx={stringX(2.5)} cy={mid(fret)} r="5" fill="#e9dcc4" opacity="0.7" />}
+          {fret === 12 && [1.5, 3.5].map((s) => <circle key={s} cx={stringX(s)} cy={mid(fret)} r="5" fill="#e9dcc4" opacity="0.7" />)}
         </g>
       ))}
-
-      {showOpen && (
-        <text x="32" y="36" textAnchor="end" className="fret-num">
-          0
-        </text>
-      )}
-
-      {[0, 1, 2, 3, 4, 5].map((string) => (
-        <line
-          key={string}
-          x1={stringX(string)}
-          x2={stringX(string)}
-          y1={showOpen ? 18 : 16}
-          y2={height - 16}
-          stroke="#f6efe2"
-          strokeWidth={4.6 - string * 0.55}
-          strokeLinecap="round"
-        />
-      ))}
-
-      {showOpen &&
-        [0, 1, 2, 3, 4, 5].map((string) => (
-          <NoteMark
-            key={`open-${string}`}
-            x={stringX(string)}
-            y={32}
-            string={string}
-            fret={0}
-            marks={marks}
-            enabled={!activeStrings || activeStrings.includes(string)}
-            showNames={showNames}
-            nameStyle={nameStyle}
-            tuningOffset={tuningOffset}
-            onTap={onTap}
-            hitY={14}
-            hitH={40}
-          />
-        ))}
-
-      {frets.map((fret) =>
-        [0, 1, 2, 3, 4, 5].map((string) => (
-          <NoteMark
-            key={`${string}-${fret}`}
-            x={stringX(string)}
-            y={spaceMid(fret)}
-            string={string}
-            fret={fret}
-            marks={marks}
-            enabled={!activeStrings || activeStrings.includes(string)}
-            showNames={showNames}
-            nameStyle={nameStyle}
-            tuningOffset={tuningOffset}
-            onTap={onTap}
-            hitY={spaceTop(fret)}
-            hitH={fretH}
-          />
-        )),
+      <rect x="42" y={nutY - (showOpen ? 5 : 2)} width="298" height={showOpen ? 7 : 3} fill={showOpen ? "#f4e6c4" : "#cfd6de"} />
+      {STRINGS.map((s) => {
+        const on = enabled.includes(s);
+        return (
+          <g key={s} aria-hidden="true">
+            <text x={stringX(s)} y="15" className={`string-name ${on && activeStrings ? "on" : ""}`}>
+              {tuningOffset ? noteName(midiAt(s, 0, tuningOffset), "flat") : STRING_SHORT[s]}
+            </text>
+            <line x1={stringX(s)} x2={stringX(s)} y1={top + 2} y2={bottom + 4} stroke="#f6efe2" strokeWidth={3.6 - s * 0.45} opacity={on ? 0.9 : 0.3} />
+          </g>
+        );
+      })}
+      {rows.map((fret) =>
+        STRINGS.map((s) => {
+          const key = `${s}:${fret}`;
+          const mark = byKey.get(key);
+          const live = interactive && enabled.includes(s);
+          if (!mark && !live) return null;
+          const x = stringX(s);
+          const y = mid(fret);
+          const tone = mark?.tone ?? "target";
+          const text = mark ? (mark.label ?? (showNames ? noteName(midiAt(s, fret, tuningOffset), nameStyle === "flat" ? "flat" : "sharp") : TONE_GLYPH[tone])) : undefined;
+          return (
+            <g
+              key={key}
+              data-cell={key}
+              data-tone={mark ? tone : undefined}
+              className={live ? "cell" : undefined}
+              role={live ? "button" : undefined}
+              tabIndex={live ? (key === focusKey ? 0 : -1) : undefined}
+              aria-label={live ? `${fret === 0 ? `Open ${STRING_LABELS[s]} string` : `${STRING_LABELS[s]} string, fret ${fret}`}${mark?.label ? `, ${mark.label}` : ""}` : undefined}
+              aria-pressed={live && selectable ? tone === "target" && Boolean(mark) : undefined}
+              onClick={live ? () => onTap?.(s, fret) : undefined}
+              onKeyDown={live ? (e) => onKey(e, s, fret) : undefined}
+              onFocus={live ? () => setFocus(key) : undefined}
+            >
+              {live && <rect className="hit" x={x - GAP / 2} y={y - rowH / 2} width={GAP} height={rowH} rx="8" fill="transparent" />}
+              {mark && <circle cx={x} cy={y} r={Math.min(15, rowH / 2 - 2)} className={`dot ${tone}`} />}
+              {text && <text x={x} y={y + 4.5} className={`note-name ${tone}`}>{text}</text>}
+            </g>
+          );
+        }),
       )}
     </svg>
   );
-}
-
-function NoteMark({
-  x,
-  y,
-  string,
-  fret,
-  marks,
-  enabled,
-  showNames,
-  nameStyle,
-  tuningOffset,
-  onTap,
-  hitY,
-  hitH,
-}: {
-  x: number;
-  y: number;
-  string: number;
-  fret: number;
-  marks: Mark[];
-  enabled: boolean;
-  showNames: boolean;
-  nameStyle: AccidentalStyle;
-  tuningOffset: number;
-  onTap?: (string: number, fret: number) => void;
-  hitY: number;
-  hitH: number;
-}) {
-  const mark = marks.find((item) => item.string === string && item.fret === fret);
-  return (
-    <g>
-      {mark && <circle cx={x} cy={y} r="12" className={`dot ${mark.tone ?? "target"}`} />}
-      {showNames && (
-        <text x={x} y={y + 3.5} className="note-name">
-          {noteLabel(midiAt(string, fret, tuningOffset), nameStyle)}
-        </text>
-      )}
-      {onTap && enabled && (
-        <rect x={x - 18} y={hitY} width="36" height={hitH} fill="transparent" onClick={() => onTap(string, fret)}>
-          <title>{fret === 0 ? `String ${string + 1}, open` : `String ${string + 1}, fret ${fret}`}</title>
-        </rect>
-      )}
-    </g>
-  );
-}
+});

@@ -1,12 +1,12 @@
-import { ALL_UNITS, lessonById, unitDone, unlockedUnitIds } from "./curriculum";
+import { ALL_UNITS, INTERMEDIATE_UNITS, lessonById, unitDone, unlockedUnitIds } from "./curriculum";
 import {
   DAILY_GOALS,
   advanceStreak,
-  dayGap,
   emptyExtras,
   emptyProgress,
   isStamp,
   levelForXp,
+  slightlyBehind,
   type Extras,
   type NoteStat,
   type Progress,
@@ -57,6 +57,16 @@ function int(value: unknown, max: number): number {
   return Math.max(0, Math.min(max, Math.floor(Number(value) || 0)));
 }
 
+const ADVANCED_IDS = new Set(INTERMEDIATE_UNITS.flatMap((u) => u.lessons.map((l) => l.id)));
+
+/**
+ * Stored form of extras. Intermediate lessons are mirrored here because app versions
+ * from before they existed drop unknown ids from completed_lessons.
+ */
+export function storedExtras(progress: Progress): Extras & { advancedDone: string[] } {
+  return { ...progress.extras, advancedDone: progress.completedLessons.filter((id) => ADVANCED_IDS.has(id)) };
+}
+
 const knownLesson = (id: string) => id === REVIEW_ID || Boolean(lessonById(id));
 
 function trimHistory(history: Record<string, number>): Record<string, number> {
@@ -84,7 +94,8 @@ export function mergeExtras(current: Extras, incoming: unknown): Extras {
 
 export function rowToProgress(row: Row | undefined, name: string, simulated: boolean): Progress {
   if (!row) return { ...emptyProgress(), name, simulated };
-  const completed = asArray(row.completed_lessons).filter(knownLesson);
+  const mirrored = asArray(asObject(row.extras).advancedDone).filter((id) => ADVANCED_IDS.has(id));
+  const completed = [...new Set([...asArray(row.completed_lessons).filter(knownLesson), ...mirrored])];
   const extras = mergeExtras(emptyExtras(), row.extras);
   extras.bestStreak = Math.max(extras.bestStreak, row.streak);
   return {
@@ -137,10 +148,9 @@ export function mergeProgress(current: Progress, body: Record<string, unknown>, 
   const incomingDaily = int(body.dailyXp, 5000);
 
   // A save dated a day or two earlier (another time zone, a stale tab) must not rewind the day.
-  const gap = current.dailyDate && isStamp(current.dailyDate) ? dayGap(current.dailyDate, today) : 1;
-  const stale = gap < 0 && gap >= -2;
+  const stale = slightlyBehind(current.dailyDate, today);
   const dailyDate = stale ? (current.dailyDate as string) : today;
-  const dailyXp = stale ? current.dailyXp : gap === 0 ? Math.max(current.dailyXp, incomingDaily) : incomingDaily;
+  const dailyXp = stale ? current.dailyXp : current.dailyDate === today ? Math.max(current.dailyXp, incomingDaily) : incomingDaily;
 
   const goal = Number(body.dailyGoal);
   const dailyGoal = DAILY_GOALS.includes(goal) ? goal : current.dailyGoal;

@@ -9,7 +9,7 @@
     "start": "next start --port 43123",
     "test": "node scripts/test.mjs",
     "test:e2e": "node scripts/verify-ui.mjs",
-    "icons": "python3 scripts/make-icons.py"
+    "icons": "node scripts/make-art.mjs"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.4",

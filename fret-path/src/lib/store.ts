@@ -1,4 +1,4 @@
-import { mergeProgress, rowToProgress, type Row } from "./merge";
+import { mergeProgress, rowToProgress, storedExtras, type Row } from "./merge";
 import type { Progress } from "./progress";
 
 export type Query = <T = Record<string, unknown>>(text: string, params?: unknown[]) => Promise<T[]>;
@@ -59,7 +59,7 @@ export async function saveProgress(sql: Query, viewer: Viewer, body: Record<stri
         JSON.stringify(next.badges),
         JSON.stringify(next.noteStats),
         next.soundOn,
-        JSON.stringify(next.extras),
+        JSON.stringify(storedExtras(next)),
         row ? (row.revision ?? 0) : -1,
       ],
     );

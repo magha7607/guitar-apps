@@ -379,7 +379,7 @@ export const INTERMEDIATE_UNITS: Unit[] = [
     accent: "#58cc02",
     lessons: [
       intervalLesson("adv-int-1", "3rds, 4ths and 5ths", [3, 4, 5, 7], 101,
-        card("Intervals around A", "Each label is the distance from A. Learn these four shapes first: they build every major and minor chord.", 60,
+        card("Intervals around A", "Each label is a scale degree counted from A. Learn where these four sit: the 3rds and 5th build every major and minor chord.", 60,
           [{ string: 0, fret: 5 }, ...[3, 4, 5, 7].map((s) => intervalSpot({ string: 0, fret: 5 }, s))], A)),
       intervalLesson("adv-int-2", "2nds, 6ths and 7ths", [2, 9, 10, 11], 102,
         card("Color intervals around A", "The 2, 6, b7 and 7 add color to chords and solos. Play each against the root and listen to its character.", 60,

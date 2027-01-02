@@ -45,6 +45,8 @@ test("yesterday's XP does not carry into today", () => {
   assert.equal(saved.dailyXp, 0);
   assert.equal(saved.streak, 0);
   assert.equal(addXp(p, 10, D).dailyXp, 10);
+  assert.equal(addXp(p, 10, "2027-01-08").dailyXp, 110);
+  assert.equal(addXp(p, 10, "2027-01-08").dailyDate, "2027-01-09");
 });
 
 test("client and server agree on XP and streak", () => {
@@ -173,6 +175,9 @@ test("migration keeps existing rows and old-style writes still work", async () =
   const both = await loadProgress(sql, other);
   assert.deepEqual([...both.completedLessons].sort(), ["adv-int-1", "low-e-1"]);
   assert.equal(both.xp, 20);
+  // An older app version rewriting completed_lessons can't erase intermediate lessons.
+  await sql(`update learner_progress set completed_lessons = '["low-e-1"]' where user_sub = 'u2'`);
+  assert.deepEqual((await loadProgress(sql, other)).completedLessons, ["low-e-1", "adv-int-1"]);
   assert.equal((await loadProgress(sql, { ...viewer, stage: "preview" })).xp, 0);
   await db.close();
 });
@@ -222,4 +227,12 @@ test("sharing uses the bare app link and falls back to copying", async () => {
   assert.equal(await share(payload, { share: async () => { throw new Error("no"); }, clipboard }), "copied");
   assert.ok(copied.endsWith(payload.url));
   assert.equal(await share(payload, {}), "manual");
+});
+
+test("link preview image is a 1200x630 PNG", () => {
+  const png = readFileSync("public/og.png");
+  assert.equal(png.toString("ascii", 1, 4), "PNG");
+  assert.equal(png.readUInt32BE(16), 1200);
+  assert.equal(png.readUInt32BE(20), 630);
+  assert.ok(png.length < 300_000);
 });

@@ -1,12 +1,11 @@
 import { findQ, nameQ } from "./curriculum";
 import { expectedFindAll, expectedFindFret, type Exercise, type Lesson } from "./exercises";
+import { PLACEMENT_SIZE } from "./placement";
 import { deck, mulberry32, shuffle } from "./random";
 import { riffById, soundingName } from "./riffs";
 import { OPEN_MIDI, STRING_LABELS, isNatural, midiAt, noteName, parseNoteKey, pitchClass, spotLabel, type Spot } from "./theory";
 
 export const HEARTS = 5;
-export const PLACEMENT_PASS = 10;
-export const PLACEMENT_SIZE = 12;
 
 export function reviewLesson(keys: string[], seed: number): Lesson {
   const rand = mulberry32(seed);
@@ -98,7 +97,7 @@ function howToFind(spot: Spot): string {
   if (spot.fret === 12) return `Fret 12 repeats the open ${open}.`;
   const anchor = spot.fret > 8 ? 12 : 0;
   const steps = Math.abs(spot.fret - anchor);
-  return `Count ${steps} half ${steps === 1 ? "step" : "steps"} ${anchor === 0 ? "up from" : "down from"} ${open} at fret ${anchor}.`;
+  return `Count ${steps} half ${steps === 1 ? "step" : "steps"} ${anchor === 0 ? `up from the open ${open}` : `down from ${open} at fret 12`}.`;
 }
 
 /** The explanation shown under the verdict. */
