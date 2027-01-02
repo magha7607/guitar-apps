@@ -145,6 +145,8 @@ h1 { margin: 2px 0 0; font-size: 26px; letter-spacing: -0.03em; line-height: 1.1
 .tabbar { display: none; }
 .sheet-toggle { display: none; align-self: flex-start; }
 .sheet { display: none; }
+.sheet-body h2 { margin: 0 0 10px; font-family: "Instrument Serif", serif; font-weight: 400; font-size: 28px; }
+.sheet-apply { width: 100%; min-height: 48px; font-size: 16px; }
 
 .practice-grid { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 16px; min-height: 0; flex: 1; }
 .practice-nav { display: flex; flex-direction: column; gap: 6px; }
@@ -295,11 +297,26 @@ h1 { margin: 2px 0 0; font-size: 26px; letter-spacing: -0.03em; line-height: 1.1
   }
   .tabbar button[aria-current="page"] { color: var(--gold); }
   .sheet.open {
-    display: block;
-    position: fixed; left: 0; right: 0; bottom: calc(56px + env(safe-area-inset-bottom));
-    max-height: 62dvh; overflow: auto;
+    display: flex; flex-direction: column;
+    position: fixed; left: 0; right: 0; bottom: calc(59px + env(safe-area-inset-bottom));
+    max-height: min(72dvh, calc(100dvh - 132px - env(safe-area-inset-bottom)));
+    overflow: hidden;
     background: var(--surface); border-top: 1px solid var(--line); border-radius: 16px 16px 0 0;
-    padding: 14px; z-index: 20; box-shadow: var(--shadow);
+    padding: 0; z-index: 20; box-shadow: var(--shadow);
+  }
+  .sheet-body {
+    flex: 1 1 auto; overflow: auto; min-height: 0; padding: 14px 14px 12px;
+    padding-left: max(14px, env(safe-area-inset-left));
+    padding-right: max(14px, env(safe-area-inset-right));
+    -webkit-overflow-scrolling: touch;
+  }
+  .sheet-actions {
+    flex: 0 0 auto;
+    padding: 10px 14px 12px;
+    padding-left: max(14px, env(safe-area-inset-left));
+    padding-right: max(14px, env(safe-area-inset-right));
+    border-top: 1px solid var(--line);
+    background: var(--surface);
   }
 }
 
@@ -344,10 +361,26 @@ h1 { margin: 2px 0 0; font-size: 26px; letter-spacing: -0.03em; line-height: 1.1
   .lesson .neck-shell { flex: 0 0 auto; min-height: 188px; height: 188px; }
   .lesson .fretboard-horizontal { height: 100%; min-height: 180px; }
   .sheet.open {
-    display: block;
+    display: flex; flex-direction: column;
     position: fixed; left: 0; right: 0; bottom: 0;
-    max-height: 70dvh; overflow: auto;
+    max-height: min(78dvh, calc(100dvh - 48px));
+    overflow: hidden;
     background: var(--surface); border-top: 1px solid var(--line); border-radius: 16px 16px 0 0;
-    padding: 14px; z-index: 20; box-shadow: var(--shadow);
+    padding: 0; z-index: 20; box-shadow: var(--shadow);
   }
+  .sheet-body {
+    flex: 1 1 auto; overflow: auto; min-height: 0; padding: 10px 14px 10px;
+    padding-left: max(14px, env(safe-area-inset-left));
+    padding-right: max(14px, env(safe-area-inset-right));
+  }
+  .sheet-actions {
+    flex: 0 0 auto;
+    padding: 8px 14px calc(8px + env(safe-area-inset-bottom));
+    padding-left: max(14px, env(safe-area-inset-left));
+    padding-right: max(14px, env(safe-area-inset-right));
+    border-top: 1px solid var(--line);
+    background: var(--surface);
+  }
+  .sheet-body h2 { font-size: 22px; margin-bottom: 6px; }
+  .sheet-apply { min-height: 44px; }
 }

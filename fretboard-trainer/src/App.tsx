@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { FilterSheet } from "./components/FilterSheet";
 import { Fretboard, type CellMark } from "./components/Fretboard";
 import { Logo } from "./components/Logo";
 import { playFeedback, pluck, setClickVolume, setNoteVolume } from "./audio/engine";
@@ -271,8 +272,8 @@ function ExploreView(props: {
         <p className="stats">Standard tuning · frets 0 to 15</p>
       </div>
       <div className="desktop-controls">{controls}</div>
-      <button type="button" className="chip sheet-toggle" onClick={() => props.setSheet(!props.sheet)}>Filters</button>
-      <div className={`sheet ${props.sheet ? "open" : ""}`}>{controls}</div>
+      <button type="button" className="chip sheet-toggle" aria-expanded={props.sheet} aria-controls="filter-sheet" onClick={() => props.setSheet(!props.sheet)}>Filters</button>
+      <FilterSheet open={props.sheet} onApply={() => props.setSheet(false)}>{controls}</FilterSheet>
       <div className="neck-shell">
         <Fretboard
           orientation={orientation}
@@ -534,7 +535,7 @@ function TrainView(props: {
           <button type="button" className="chip preset" onClick={() => { setStore((s) => ({ ...s, prefs: { ...s.prefs, strings: [true, true, true, true, true, true], range: "0-12" } })); }}>Intermediate</button>
           <button type="button" className="chip preset" onClick={() => { setStore((s) => ({ ...s, prefs: { ...s.prefs, strings: [true, true, true, true, true, true], range: "0-15" } })); }}>Full neck</button>
         </div>
-        <button type="button" className="chip sheet-toggle" onClick={() => props.setSheet(!props.sheet)}>Filters</button>
+        <button type="button" className="chip sheet-toggle" aria-expanded={props.sheet} aria-controls="filter-sheet" onClick={() => props.setSheet(!props.sheet)}>Filters</button>
       </div>
       <div className="desktop-controls chips">
         <button type="button" className="chip" aria-pressed={store.prefs.spelling === "both"} onClick={() => setStore((s) => ({ ...s, prefs: { ...s.prefs, spelling: s.prefs.spelling === "both" ? "sharps" : "both" } }))}>Sharps and flats</button>
@@ -543,7 +544,7 @@ function TrainView(props: {
         <button type="button" className="chip" onClick={endSession}>End session</button>
         <button type="button" className="chip" onClick={() => props.setSheet(!props.sheet)}>Strings and frets</button>
       </div>
-      <div className={`sheet ${props.sheet ? "open" : ""}`}>{controls}</div>
+      <FilterSheet open={props.sheet} onApply={() => props.setSheet(false)}>{controls}</FilterSheet>
       {props.sheet ? <div className="desktop-controls">{controls}</div> : null}
       {props.mobile && orientation === "vertical" ? (
         <button type="button" className="chip" onClick={() => setFullNeck((v) => !v)}>{fullNeck ? "Focus nearby frets" : "Show full neck"}</button>
