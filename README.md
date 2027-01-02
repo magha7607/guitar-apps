@@ -7,6 +7,7 @@ A monorepo of Murtaza's guitar apps. Each app lives in its own top-level folder 
 - [`fret-path/`](fret-path/) — Fret Path, a mobile guitar practice path for fretboard notes, technique, and short riffs. Progress is saved per signed-in viewer.
 - [`fretboard-trainer/`](fretboard-trainer/) — Studio redesign of the Guitar Fretboard Trainer. This is a static React + TypeScript + Vite app.
 - [`cooking-planner/`](cooking-planner/) — Cook by Eight, a local-only weeknight cooking planner. Static React + TypeScript + Vite app.
+- [`toronto-game/`](toronto-game/) — Toronto Dreams, a kid-friendly 3D city adventure. Static TypeScript + Vite + Three.js app.
 - [`homepage/`](homepage/) — Personal landing page for murtazaagha.com that links to every project. Static Vite site.
 
 ## Fret Path
@@ -40,3 +41,13 @@ npm run dev
 ```
 
 Cook by Eight is a static app. It stores the plan, grocery list, and settings on the device. Do not publish it without approval.
+
+## Toronto Dreams
+
+```bash
+cd toronto-game
+npm ci
+npm run dev
+```
+
+Toronto Dreams is a static browser game. Progress stays in `localStorage`. Do not publish it without approval.
