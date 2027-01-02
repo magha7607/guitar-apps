@@ -61,7 +61,7 @@ export function explainTimeFit(
   if (windowMin <= 0) {
     summary = `Home at ${homeLabel} leaves no cooking time before dinner at ${dinnerLabel}. Plan a leftover or a no-cook plate.`;
   } else {
-    summary = `Home at ${homeLabel}. ${settleMin} min to settle, ready at ${readyLabel}. Dinner at ${dinnerLabel}. Cooking time left: ${windowMin} min.`;
+    summary = `Home at ${homeLabel}. ${settleMin} min to settle, ready at ${readyLabel}. Dinner at ${dinnerLabel}.`;
   }
 
   let recipeLine = "";

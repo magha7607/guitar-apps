@@ -1,4 +1,4 @@
-import type { Recipe } from "../lib/types";
+import type { Recipe } from "./lib/types";
 
 type Family = "daal" | "curry" | "potato" | "keema" | "paneer" | "burger" | "pasta" | "taco" | "egg" | "soup" | "rice" | "stir" | "pie" | "salad";
 

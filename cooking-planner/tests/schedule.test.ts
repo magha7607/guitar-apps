@@ -26,7 +26,8 @@ describe("time-fit scheduling", () => {
     expect(fit.fits).toBe(true);
     expect(fit.recipeLine).toContain("Start cooking by 7:30 PM");
     expect(fit.recipeLine).toContain("eat at 8:00 PM");
-    expect(fit.summary).toContain("Cooking time left: 35 min");
+    expect(fit.summary).toContain("ready at 7:25 PM");
+    expect(fit.summary).not.toMatch(/left/i);
   });
 
   it("explains the settle window even before a recipe is chosen", () => {

@@ -1,3 +1,4 @@
+import { isProteinTag, proteinGroup } from "./protein";
 import type { Recipe } from "./types";
 
 const SEAFOOD_AND_POULTRY = [
@@ -55,6 +56,9 @@ const SEAFOOD_AND_POULTRY = [
   "worcestershire",
 ];
 
+const CHICKEN_TERMS = ["chicken", "poultry"];
+const SEAFOOD_TERMS = SEAFOOD_AND_POULTRY.filter((term) => !CHICKEN_TERMS.includes(term) && term !== "turkey" && term !== "duck" && term !== "goose" && term !== "hen" && term !== "cornish");
+
 const WHOLE_CUTS = [
   "steak",
   "chop",
@@ -101,6 +105,8 @@ const WHOLE_CUTS = [
   "veal",
   "venison",
 ];
+
+const CHICKEN_CUTS = new Set(["breast", "thigh", "thighs", "wing", "wings", "drumstick", "drumsticks", "cutlet", "cutlets"]);
 
 const ALLOWED_MEAT = [
   "ground beef",
@@ -155,22 +161,63 @@ export function ingredientIsAllowedMeat(name: string): boolean {
   return ALLOWED_MEAT.some((term) => n.includes(term));
 }
 
+function recipeBlob(recipe: Recipe): string {
+  return normalize([recipe.title, recipe.leftoverNote ?? "", ...recipe.tags, ...recipe.steps, ...recipe.ingredients.map((i) => i.name)].join(" "));
+}
+
 export function recipeViolations(recipe: Recipe): string[] {
   const hits = new Set<string>();
-  const blobs = [recipe.title, recipe.leftoverNote ?? "", ...recipe.tags, ...recipe.steps];
-  for (const blob of blobs) {
-    for (const hit of textViolations(blob, false)) hits.add(hit);
-  }
-  for (const ing of recipe.ingredients) {
-    for (const hit of textViolations(ing.name, true)) hits.add(hit);
-    if (ingredientLooksLikeMeat(ing.name) && !ingredientIsAllowedMeat(ing.name)) {
-      hits.add(`whole-cut-or-unspecified-meat:${ing.name}`);
+  if (!isProteinTag(recipe.protein)) hits.add(`invalid-protein:${recipe.protein}`);
+  const group = proteinGroup(recipe.protein);
+  const blob = recipeBlob(recipe);
+  const mentionsChicken = CHICKEN_TERMS.some((term) => hasPhrase(blob, term));
+  const mentionsSeafood = SEAFOOD_TERMS.some((term) => hasPhrase(blob, term));
+  const mentionsTofu = hasPhrase(blob, "tofu");
+  const meatIngredients = recipe.ingredients.filter((i) => ingredientLooksLikeMeat(i.name));
+
+  if (group === "vegetarian" || group === "tofu") {
+    for (const term of textViolations(blob, false)) hits.add(term);
+    for (const ing of recipe.ingredients) {
+      for (const hit of textViolations(ing.name, true)) hits.add(hit);
+      if (ingredientLooksLikeMeat(ing.name)) hits.add(`meat:${ing.name}`);
     }
   }
-  if (recipe.protein === "mince" || recipe.protein === "burger") {
-    const meat = recipe.ingredients.filter((i) => ingredientLooksLikeMeat(i.name));
-    if (meat.length === 0) hits.add("missing-mince-or-burger");
+
+  if (group === "tofu" && !mentionsTofu) hits.add("missing-tofu");
+  if (group === "vegetarian" && recipe.protein === "tofu") hits.add("tofu-tagged-as-vegetarian");
+
+  if (group === "beef") {
+    for (const term of SEAFOOD_AND_POULTRY) {
+      if (hasPhrase(blob, term)) hits.add(term);
+    }
+    for (const ing of recipe.ingredients) {
+      for (const hit of textViolations(ing.name, true)) hits.add(hit);
+      if (ingredientLooksLikeMeat(ing.name) && !ingredientIsAllowedMeat(ing.name)) {
+        hits.add(`whole-cut-or-unspecified-meat:${ing.name}`);
+      }
+    }
+    if (meatIngredients.length === 0) hits.add("missing-mince-or-burger");
   }
+
+  if (group === "chicken") {
+    if (!mentionsChicken) hits.add("missing-chicken");
+    if (mentionsSeafood) hits.add("seafood-in-chicken-recipe");
+    for (const ing of recipe.ingredients) {
+      if (ingredientLooksLikeMeat(ing.name)) hits.add(`beef-in-chicken-recipe:${ing.name}`);
+      for (const term of WHOLE_CUTS) {
+        if (!CHICKEN_CUTS.has(term) && hasPhrase(normalize(ing.name), term)) hits.add(term);
+      }
+    }
+  }
+
+  if (group === "seafood") {
+    if (!mentionsSeafood) hits.add("missing-seafood");
+    if (mentionsChicken) hits.add("chicken-in-seafood-recipe");
+    for (const ing of recipe.ingredients) {
+      if (ingredientLooksLikeMeat(ing.name)) hits.add(`meat-in-seafood-recipe:${ing.name}`);
+    }
+  }
+
   return [...hits];
 }
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { RECIPES, recipeById } from "../src/data/recipes";
+import { proteinGroup } from "../src/lib/protein";
 import { DEFAULT_PREFS } from "../src/lib/types";
 import { buildPlan } from "../src/lib/plan";
 import {
@@ -41,7 +42,7 @@ describe("variety rule", () => {
     }
     expect(weekHasRepeats(picked.map((r) => r.id))).toBe(false);
     expect(cuisineRotationBreaks(picked.map((r) => r.cuisine))).toBe(0);
-    expect(proteinRotationBreaks(picked.map((r) => r.protein))).toBe(0);
+    expect(proteinRotationBreaks(picked.map((r) => proteinGroup(r.protein)))).toBe(0);
   });
 
   it("keeps leftover nights tied to an earlier batch instead of inventing a second cook", () => {

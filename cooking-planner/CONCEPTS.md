@@ -1,22 +1,5 @@
-# Cook by Eight design concepts
+# Cook by Eight
 
-Phase 1 prototypes. The live planner stays at `/`. Open `/?concept=a`, `/?concept=b`, or `/?concept=c`. A tiny corner mark is the only switcher.
+Tonight is the only design. Home is one card for tonight’s dinner, with a still timing line: start cooking, eat at the chosen dinner time. There is no countdown clock on the home screen. Cook mode keeps the inline step timers.
 
-## A. Tonight
-
-A phone-first cooking companion. Home is one hero card for tonight’s dinner, with a countdown ring to the start-cooking time and a swipeable week strip underneath. Planning opens as a bottom sheet. Cook mode takes the whole screen: huge step text, progress, an inline timer, and a keep-awake note. Navigation is Tonight, Week, Shop.
-
-## B. The Table
-
-An editorial cookbook. The week is a magazine spread with a large feature and supporting dishes. Recipe pages read like print: serif title, ingredients, method. Planning is conversational, one question per screen. Navigation is a masthead index: This week, Recipe, Plan, Market.
-
-## C. Dayline
-
-A smart evening dashboard. The day is a vertical timeline: shop, arrive home, start cooking, eat at 8. Tonight’s meal sits on that track. Groceries become an aisle map with progress and pantry chips. Navigation is Day, Cook, Aisles.
-
-## Motion notes
-
-- Tonight’s countdown ring eases as the minute changes.
-- Cook mode uses a filling progress bar between steps.
-- Bottom sheets rise from the lower edge; the week strip snaps horizontally.
-- Dayline’s current stop uses a soft pulse on the timeline dot.
+Shop opens on an aisle map with packed progress and pantry chips. A list view is available when that is easier. Planning is a bottom sheet. Recipes, calendar invites, the GTA store picker, light and dark themes, and local storage all live in this same app.
