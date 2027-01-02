@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  KEY_NAMES, QUALITIES, SCALES, chordTones, degreeOf, fretWindow, intervalSpot, pentatonicBox, qualityById, scaleById, scaleSpots, spell, triadVoicing,
+  KEY_NAMES, QUALITIES, diatonicChords, SCALES, chordTones, degreeOf, fretWindow, intervalSpot, pentatonicBox, qualityById, scaleById, scaleSpots, spell, triadVoicing,
 } from "../src/lib/harmony";
 import { deck, mulberry32, withDistractors } from "../src/lib/random";
 import { ladderBpm, tapTempo, clampBpm } from "../src/lib/tempo";
@@ -93,4 +93,11 @@ test("tempo ladder and tap tempo", () => {
   assert.equal(tapTempo([0]), null);
   assert.equal(tapTempo([0, 500, 1000]), 120);
   assert.equal(clampBpm(999), 220);
+});
+
+test("diatonic chords", () => {
+  assert.deepEqual(diatonicChords("G"), ["G", "Am", "Bm", "C", "D", "Em"]);
+  assert.deepEqual(diatonicChords("A"), ["A", "Bm", "C#m", "D", "E", "F#m"]);
+  assert.deepEqual(diatonicChords("F"), ["F", "Gm", "Am", "Bb", "C", "Dm"]);
+  assert.deepEqual(diatonicChords("E"), ["E", "F#m", "G#m", "A", "B", "C#m"]);
 });

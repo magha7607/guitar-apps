@@ -1,6 +1,6 @@
 # Fret Path
 
-A mobile-first guitar practice path: fretboard notes, technique with a metronome, and short Guns N' Roses and Pearl Jam excerpts. A separate Intermediate path covers intervals, triads, chord tones, pentatonic positions, modes, ear training and lead technique with original exercises. The Practice tab adds weak-note review, skill drills, a tempo trainer and a scale explorer.
+A mobile-first guitar practice path: fretboard notes, technique with a metronome, and short Guns N' Roses and Pearl Jam excerpts. A separate Intermediate path covers intervals, the number system, triads, chord tones, pentatonic positions, modes, ear training, lead technique and phrasing with original exercises. The Practice tab adds weak-note review, skill drills, a tempo trainer and a scale explorer.
 
 Progress is saved per signed-in viewer. Local development uses a simulated viewer and an on-disk PGlite database.
 

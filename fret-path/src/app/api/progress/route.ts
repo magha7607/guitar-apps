@@ -20,7 +20,11 @@ function viewerOf(identity: { sub: string; stage?: string; name: string; simulat
 export async function GET(request: Request) {
   const identity = await requireIdentity(request);
   if (identity instanceof Response) return identity;
-  return Response.json(await loadProgress(sql, viewerOf(identity)), { headers });
+  try {
+    return Response.json(await loadProgress(sql, viewerOf(identity)), { headers });
+  } catch {
+    return Response.json({ error: "unavailable" }, { status: 503, headers });
+  }
 }
 
 export async function PUT(request: Request) {

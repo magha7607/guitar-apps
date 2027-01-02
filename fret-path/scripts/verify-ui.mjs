@@ -259,6 +259,13 @@ await noOverflow(page, "practice card"); await tapTargets(page, "practice card")
 await shot(page, "intermediate-card");
 await play(page, "adv-int-1");
 await btn(page, "Back to the path").click();
+for (const [title, id] of [["Move a progression", "adv-key-2"], ["Solo with limits", "adv-solo-2"]]) {
+  await lessonBtn(page, title).click();
+  await settle(page);
+  await noOverflow(page, id); await tapTargets(page, id);
+  await play(page, id);
+  await btn(page, "Back to the path").click();
+}
 await lessonBtn(page, "Dorian").click();
 await play(page, "adv-mode-1");
 await btn(page, "Back to the path").click();
@@ -353,6 +360,13 @@ await put({ dailyDate: today, completedLessons: LESSONS.map((l) => l.id) });
 await page.reload();
 await page.getByRole("heading", { name: "Path complete" }).waitFor();
 await shot(page, "desktop-done");
+assert.equal(await page.locator(".node-row:visible").count(), 0);
+const toggle = page.locator(".unit-head button").first();
+await toggle.click();
+assert.equal(await toggle.getAttribute("aria-expanded"), "true");
+assert.ok(await page.locator(".node-row:visible").count() > 0);
+await toggle.click();
+assert.equal(await page.locator(".node-row:visible").count(), 0);
 
 // ---------- API validation ----------
 for (const body of ["nope", "[]", JSON.stringify({ dailyDate: "2027-02-31" })]) {

@@ -180,3 +180,12 @@ export function fretWindow(spots: Spot[], pad = 1): [number, number] {
   }
   return [min, max];
 }
+
+export const NUMERALS = ["I", "ii", "iii", "IV", "V", "vi"];
+const DIATONIC = ["major", "minor", "minor", "major", "major", "minor"];
+
+/** The six main chords of a major key, I through vi. */
+export function diatonicChords(key: string): string[] {
+  const steps = scaleById("major").steps;
+  return DIATONIC.map((q, i) => chordName(spell(key, steps[i]), q));
+}

@@ -1,6 +1,6 @@
 "use client";
 
-import { memo } from "react";
+import { useState } from "react";
 import { Bar, plural } from "@/components/basics";
 import { INTERMEDIATE_UNITS, UNITS, lessonUnlocked, nextLesson, unitDone, unitForLesson } from "@/lib/curriculum";
 import type { Lesson, Unit } from "@/lib/exercises";
@@ -104,10 +104,13 @@ export function PathView({ progress, today, track, setTrack, onOpen }: {
 function UnitList({ units, done, placed, nextId, onOpen }: {
   units: Unit[]; done: string[]; placed: boolean; nextId?: string; onOpen: (l: Lesson) => void;
 }) {
+  const [expanded, setExpanded] = useState<string[]>([]);
   return (
     <>
       {units.map((unit, u) => {
         const finished = unit.lessons.filter((l) => done.includes(l.id)).length;
+        const complete = unitDone(unit, done);
+        const shown = !complete || expanded.includes(unit.id);
         const open = lessonUnlocked(unit.lessons[0].id, done, placed) || finished > 0;
         return (
           <section key={unit.id} className={`unit ${open ? "" : "is-locked"}`} aria-labelledby={`u-${unit.id}`}>
@@ -116,10 +119,18 @@ function UnitList({ units, done, placed, nextId, onOpen }: {
                 <h2 id={`u-${unit.id}`}>{unit.title}</h2>
                 <p className="muted small">{unit.subtitle}</p>
               </div>
-              <span className="small strong nowrap">{unitDone(unit, done) ? "✓ Done" : open ? `${finished}/${unit.lessons.length}` : "Locked"}</span>
+              {complete ? (
+                <button className="ghost small nowrap" aria-expanded={shown} aria-controls={`n-${unit.id}`}
+                  aria-label={`Done, ${shown ? "hide" : "show"} lessons in ${unit.title}`}
+                  onClick={() => setExpanded((cur) => (shown ? cur.filter((id) => id !== unit.id) : [...cur, unit.id]))}>
+                  <span aria-hidden="true">✓</span> Done <span aria-hidden="true">{shown ? "▴" : "▾"}</span>
+                </button>
+              ) : (
+                <span className="small strong nowrap">{open ? `${finished}/${unit.lessons.length}` : "Locked"}</span>
+              )}
             </div>
             {!open && u > 0 && <p className="sr-only">Finish {units[u - 1].title} to unlock.</p>}
-            <ol className="nodes">
+            <ol className="nodes" id={`n-${unit.id}`} hidden={!shown}>
               {unit.lessons.map((lesson, i) => {
                 const complete = done.includes(lesson.id);
                 const available = lessonUnlocked(lesson.id, done, placed);

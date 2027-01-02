@@ -1,6 +1,8 @@
 import { sequence, type Exercise, type Highlight, type Lesson, type Sound, type Unit } from "./exercises";
 import {
   KEY_NAMES,
+  NUMERALS,
+  diatonicChords,
   ascendingMidis,
   chordName,
   chordTones,
@@ -160,6 +162,14 @@ export function findChordToneQ(rand: Rand, key: string, qualityId: string): Exer
     noStats: true,
     explain: `The ${ORDINAL[step]} of ${name} is ${spell(key, step)} (${chordTones(key, qualityId).join(" ")}).`,
   };
+}
+
+export function numberQ(rand: Rand, key: string, degree: number, reverse = false): Exercise {
+  const chords = diatonicChords(key);
+  const explain = `In ${key} major: ${chords.map((c, i) => `${NUMERALS[i]} ${c}`).join(", ")}.`;
+  return reverse
+    ? { kind: "quiz", prompt: `In ${key} major, which number is ${chords[degree]}?`, answer: NUMERALS[degree], choices: withDistractors(NUMERALS[degree], NUMERALS, rand), explain }
+    : { kind: "quiz", prompt: `What is the ${NUMERALS[degree]} chord in ${key} major?`, answer: chords[degree], choices: withDistractors(chords[degree], chords, rand), explain };
 }
 
 const INVERSIONS = ["Root position", "1st inversion", "2nd inversion"];
@@ -387,6 +397,47 @@ export const INTERMEDIATE_UNITS: Unit[] = [
     ],
   },
   {
+    id: "adv-keys",
+    title: "Chords in a key",
+    subtitle: "Use numbers to learn and move progressions",
+    accent: "#ff86c8",
+    lessons: [
+      lesson("adv-key-1", "The number system", [
+        {
+          kind: "practice",
+          prompt: "Six chords in G major",
+          detail: "Build a chord on each note of the major scale. I, IV and V are major. ii, iii and vi are minor. In G that is G, Am, Bm, C, D and Em. Play each as a barre chord from these roots.",
+          bpm: 72,
+          marks: at([[0, 3], [0, 5], [0, 7], [1, 3], [1, 5], [1, 7]]).map((s, i) => ({ ...s, label: NUMERALS[i], root: i === 0 })),
+          frets: [2, 8],
+          sound: sequence([43, 45, 47, 48, 50, 52], 0.4),
+        },
+        ...([["G", 4], ["G", 5], ["C", 3], ["C", 1], ["D", 5], ["A", 4], ["E", 1], ["F", 3]] as const).map(([k, d], i) => numberQ(mulberry32(170 + i), k, d)),
+      ]),
+      lesson("adv-key-2", "Move a progression", [
+        {
+          kind: "practice",
+          prompt: "I, V, vi, IV in any key",
+          detail: "Learn progressions as numbers. In G, I–V–vi–IV is G, D, Em, C. In A it is A, E, F#m, D. Play both, one bar per chord, then work out the same numbers in D.",
+          bpm: 80,
+          marks: [
+            { string: 0, fret: 3, label: "I", root: true },
+            { string: 1, fret: 5, label: "V" },
+            { string: 1, fret: 7, label: "vi" },
+            { string: 1, fret: 3, label: "IV" },
+          ],
+          frets: [2, 8],
+          sound: [[43, 47, 50], [50, 54, 57], [52, 55, 59], [48, 52, 55]].map((midis, i) => ({ midis, at: i * 0.9 })),
+        },
+        ...([["G", 5], ["C", 4], ["D", 3], ["A", 1]] as const).map(([k, d], i) => numberQ(mulberry32(180 + i), k, d, true)),
+        quiz("G, C, D is I–IV–V in G. What is it in A?", "A, D, E", ["A, D, F#m", "A, E, D", "A, C, E"], "Count up the A major scale: D is 4 and E is 5.", 185),
+        quiz("Em, C, G, D is vi–IV–I–V in G. What is it in C?", "Am, F, C, G", ["Am, F, G, C", "Dm, F, C, G", "Em, F, C, G"], "In C major, vi is Am, IV is F, I is C and V is G.", 186),
+        quiz("Which chord is the relative minor of D major?", "Bm", ["Em", "F#m", "Dm"], "The relative minor starts on the 6th note of the major scale, three frets below the major root.", 187),
+        quiz("A song in E minor uses the same notes as which major key?", "G major", ["E major", "C major", "D major"], "E is the 6th note of G major, so the two keys share their notes.", 188),
+      ]),
+    ],
+  },
+  {
     id: "adv-triads",
     title: "Triads and inversions",
     subtitle: "Small chords anywhere on the neck",
@@ -470,14 +521,49 @@ export const INTERMEDIATE_UNITS: Unit[] = [
       ]),
     ],
   },
+  {
+    id: "adv-solo",
+    title: "Phrasing and improvising",
+    subtitle: "Turn scale shapes into solos",
+    accent: "#ffd23f",
+    lessons: [
+      lesson("adv-solo-1", "Call and response", [
+        card("Ask, then answer", "Play a short phrase in A minor and leave a full bar of silence. Then answer it with the same rhythm but end on a different note. Space makes a phrase memorable.", 76,
+          at([[3, 5], [3, 7], [4, 5], [4, 8]]), A, sequence([60, 62, 64, 67, 64], 0.4)),
+        card("Add the blue note", "The b5 (Eb) turns minor pentatonic into the blues scale. Pass through it between the 4th and 5th. Holding it for long sounds sour.", 70,
+          at([[1, 5], [1, 6], [1, 7], [2, 5], [2, 7], [3, 5], [3, 7], [3, 8], [4, 5]]), A, sequence([50, 51, 52, 55, 57, 60, 62, 63, 64], 0.3)),
+        quiz("Which note does the blues scale add to minor pentatonic?", "b5", ["2", "6", "7"], "The b5, or blue note, sits between the 4th and the 5th.", 191),
+        quiz("What is the blue note in E minor?", "Bb", ["A", "B", "Db"], "B is the 5th of E. Lower it one half step to get Bb.", 192),
+        quiz("Over an Am chord, which note sounds most at rest?", "A", ["D", "B", "F"], "The root of the chord underneath is the most settled place to land.", 193),
+        quiz("The band moves to a C chord. Which note is its 3rd, a strong target?", "E", ["D", "A", "G"], "E is the 3rd of C major. Targeting the 3rd outlines the chord clearly.", 194),
+      ]),
+      lesson("adv-solo-2", "Solo with limits", [
+        card("Three notes only", "Improvise for one minute using only C, D and E on the G and B strings. With few notes to choose from, you have to vary rhythm, bends and space.", 80, at([[3, 5], [3, 7], [4, 5]]), A),
+        {
+          kind: "practice",
+          prompt: "Follow the chords",
+          detail: "Loop Am, F and G on a backing track, two bars each. On beat 1 of every chord, land on its root or 3rd. The board shows those target notes around the 5th fret.",
+          bpm: 80,
+          marks: at([[2, 7], [3, 4], [3, 5], [4, 6], [4, 8], [5, 5], [5, 7], [5, 8]]).map((s) => ({ ...s, label: KEY_NAMES[pitchClass(midiAt(s.string, s.fret))] })),
+          frets: [3, 9],
+          sound: [[45, 57, 60, 64], [41, 57, 60, 65], [43, 55, 59, 62]].map((midis, i) => ({ midis, at: i * 1.2 })),
+        },
+        quiz("Over the F chord, which pair is root and 3rd?", "F and A", ["F and C", "A and C", "F and G"], "F major is F A C. A belongs to both F major and A minor pentatonic.", 195),
+        quiz("Over the G chord, which note is the 3rd?", "B", ["D", "C", "A"], "G major is G B D. B is outside A minor pentatonic, so adding it highlights the change.", 196),
+        { kind: "find-fret", prompt: "Land on C, the 3rd of Am, on the G string.", string: 3, fretMin: 3, fretMax: 10, pitchClasses: [0], noStats: true, explain: "C is the minor 3rd of A and gives the chord its color." },
+        { kind: "find-fret", prompt: "Land on B, the 3rd of G, on the high E string.", string: 5, fretMin: 3, fretMax: 10, pitchClasses: [11], noStats: true, explain: "Fret 7 on the high E string puts the 3rd of G right inside box 1." },
+      ]),
+    ],
+  },
 ];
 
 // ---------- free practice ----------
 
-export type DrillId = "intervals" | "chord-tones" | "triads" | "ear-intervals" | "ear-chords";
+export type DrillId = "intervals" | "numbers" | "chord-tones" | "triads" | "ear-intervals" | "ear-chords";
 
 export const DRILLS: { id: DrillId; title: string; detail: string; ear?: boolean }[] = [
   { id: "intervals", title: "Intervals", detail: "Name, find and spell intervals from any root." },
+  { id: "numbers", title: "Number system", detail: "Name the chords in any major key by number." },
   { id: "chord-tones", title: "Chord tones", detail: "Find the 3rd, 5th and 7th of any chord." },
   { id: "triads", title: "Triads", detail: "Read triads and inversions on the top strings." },
   { id: "ear-intervals", title: "Intervals by ear", detail: "Identify the distance between two notes.", ear: true },
@@ -493,6 +579,9 @@ export function buildDrill(id: DrillId, seed: number, count = 10): Lesson {
   if (id === "intervals") {
     const builders = [nameIntervalQ, findIntervalQ, spellIntervalQ];
     exercises = range(count).map((i) => builders[i % 3](rand, key(), interval()));
+  } else if (id === "numbers") {
+    const degree = deck([1, 2, 3, 4, 5], rand);
+    exercises = range(count).map((i) => numberQ(rand, key(), degree(), i % 2 === 1));
   } else if (id === "chord-tones") {
     exercises = range(count).map((i) => (i % 2 ? findChordToneQ : chordToneQ)(rand, key(), quality()));
   } else if (id === "triads") {
